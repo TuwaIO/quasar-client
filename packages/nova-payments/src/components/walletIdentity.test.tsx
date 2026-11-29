@@ -29,6 +29,7 @@ const { CheckoutWalletIcon, WalletWait } = await import('./ScreenParts');
 const { WalletPrompt } = await import('./WalletPrompt');
 const { PayScreen } = await import('./PayScreen');
 const { MethodScreen } = await import('./MethodScreen');
+const { ConfirmWalletScreen } = await import('./ConfirmWalletScreen');
 const { RadioCards } = await import('./RadioCards');
 const { RefundSteps } = await import('./RefundButton');
 
@@ -141,6 +142,33 @@ describe('the checkout names and shows the wallet as it calls itself', () => {
   it('in the wallet card of the pay step', () => {
     payStep();
     const tree = render(PayScreen, {});
+    expect(textOf(tree)).toContain('Switch Wallet');
+    expect(iconsOf(tree)).toEqual([{ walletId: 'switchwallet', icon: ICON }]);
+  });
+
+  // A wallet Nova has no icon of showed a grey question mark here, between the method step and the pay step that
+  // showed its own icon
+  it('in the wallet card of the step that confirms the wallet', () => {
+    ctx = fixture.checkoutContextValue(
+      {},
+      {
+        screen: 'confirmWallet',
+        now: Date.now(),
+        state: {
+          phase: 'selectMethod',
+          checkout: fixture.checkout,
+          methodId: 'usdc-base',
+          payer: `${BASE}:${PAYER}`,
+          payerProof: 'required',
+          confirmedWallets: [],
+          quote: null,
+          error: null,
+        } as never,
+        wallet: switchWallet,
+        adapterFor: () => ({ family: 'eip155', switchChain: vi.fn() }) as never,
+      },
+    );
+    const tree = render(ConfirmWalletScreen, {});
     expect(textOf(tree)).toContain('Switch Wallet');
     expect(iconsOf(tree)).toEqual([{ walletId: 'switchwallet', icon: ICON }]);
   });

@@ -1,4 +1,4 @@
-import { cn, WalletIcon } from '@tuwaio/nova-core';
+import { cn } from '@tuwaio/nova-core';
 import { useEffect, useRef, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
@@ -14,6 +14,7 @@ import { mono, smallAction } from './classes';
 import { FingerPrintIcon } from './icons';
 import {
   ChainLink,
+  CheckoutWalletIcon,
   DetailRow,
   DetailsCard,
   FooterNote,
@@ -118,7 +119,8 @@ export function ConfirmWalletScreen() {
           {wallet && (
             <div className="novapay:flex novapay:items-center novapay:gap-2.5 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:px-3 novapay:py-2">
               <span className="novapay:h-7 novapay:w-7 novapay:shrink-0">
-                <WalletIcon walletName={wallet.walletId} />
+                {/* The icon the wallet gives itself, as on the method and pay steps: Nova has none of many wallets */}
+                <CheckoutWalletIcon walletId={wallet.walletId} icon={wallet.icon} />
               </span>
               <span className="novapay:flex novapay:min-w-0 novapay:flex-1 novapay:flex-col">
                 <span className="novapay:text-[13px] novapay:font-semibold">{walletName}</span>
