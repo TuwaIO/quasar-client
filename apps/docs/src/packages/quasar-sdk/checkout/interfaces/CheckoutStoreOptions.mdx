@@ -48,7 +48,7 @@ instead.
 
 Defined in: [checkout/store.ts:550](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L550)
 
-Where the store keeps the hand-overs of transactions the wallet sent that Quasar has not taken yet
+Where the store keeps the hand-overs of transactions the wallet sent that Quasar has not recorded yet
 ([CheckoutState.submit](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs#submit)), so that the next [CheckoutState.load](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs#load) of the same checkout hands them over
 again. Defaults to the browser's `localStorage` (every tab of the browser: the link opened again in a new tab still
 hands over a transaction the closed one sent), or none with your own `api`; `null` keeps nothing. The entry is

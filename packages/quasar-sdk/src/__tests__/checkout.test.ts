@@ -2139,7 +2139,7 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
   });
 
   // N7a: an hour of hand-overs without an answer: the page stops promising that it keeps trying
-  it('says that Quasar never received the payment once the hand-overs give up', async () => {
+  it('says that Quasar has no record of the payment once the hand-overs give up', async () => {
     vi.useFakeTimers();
     answer({ pendingPayments: 0, rejectedPayments: [] }, { submit: () => Promise.reject(new TypeError('Failed')) });
     const checkout = storeWith(null);
@@ -2153,7 +2153,11 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
       txKey: '0xfeed',
       error: { code: 'payment_unconfirmed', reason: 'submit_failed' },
     });
-    expect(checkout.getState().error?.message).toMatch(/contact the merchant/);
+    // What the page knows: Quasar has no record of the payment, never that it did not receive the money, which went
+    // from the buyer to the merchant
+    expect(checkout.getState().error?.message).toBe(
+      'Quasar has no record of this payment. If it left your wallet, contact the merchant with the transaction hash.',
+    );
     const submits = () => paths().filter((path: string) => path.endsWith('/submit'));
     const calls = submits().length;
     await vi.advanceTimersByTimeAsync(10 * 60_000);

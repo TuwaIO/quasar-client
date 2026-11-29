@@ -37,8 +37,8 @@ export interface RefundState {
   /** Why the last action failed; cleared by the next one. */
   error: CheckoutError | null;
   /**
-   * The transaction the wallet sent for this refund that Quasar has not taken yet. While it is set, never ask a wallet
-   * again: hand it over with {@link RefundState.submit}, or the buyer is refunded twice.
+   * The transaction the wallet sent for this refund that Quasar has not recorded yet. While it is set, never ask a
+   * wallet again: hand it over with {@link RefundState.submit}, or the buyer is refunded twice.
    */
   sentTransaction: SentRefundTransaction | null;
   /**
@@ -156,7 +156,7 @@ export function refundAction<Args extends unknown[], Result>(
 /** The store {@link createRefundStore} returns: a vanilla Zustand store. */
 export type RefundStore = StoreApi<RefundState>;
 
-/** The `localStorage` entry of the refund transactions Quasar has not taken yet. */
+/** The `localStorage` entry of the refund transactions Quasar has not recorded yet. */
 const HAND_OVERS_KEY = 'quasar-sdk:refundHandOvers';
 
 /** How long a submitted refund is read every `pollMs`. */
@@ -221,7 +221,7 @@ function errorOf(error: unknown): CheckoutError {
  * Actions or its own routes calling `quasar.payments`).
  *
  * Side effects: the calls the app supplies; while `confirming`, `get` every `pollMs` for five minutes and every 30 seconds
- * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not taken
+ * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
  * ({@link RefundStoreOptions.handOverStorage}).
  *
  * @param options - The three calls and the poll interval.
@@ -339,8 +339,8 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       start: async (invoiceId, params = {}) => {
         stop();
         set({ phase: 'requesting', error: null, refund: null, instructions: null, sentTransaction: null });
-        // A transaction went out for an earlier refund of this invoice and Quasar never took it. Quasar still keeps that
-        // refund open and knows nothing of the transaction, so a new one would refund the buyer twice
+        // A transaction went out for an earlier refund of this invoice and Quasar never recorded it. Quasar still keeps
+        // that refund open and knows nothing of the transaction, so a new one would refund the buyer twice
         const kept = keptTransactions().find((entry) => entry.invoiceId === invoiceId);
         if (kept) {
           try {

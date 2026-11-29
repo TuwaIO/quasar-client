@@ -88,7 +88,7 @@ Why Quasar refused an action, when it says (`details.reason` of the refusal: `si
 `payer_proof_invalid`, `feed_unavailable` of `price_unavailable`…). Why Quasar rejected the payment, for
 `payment_failed`, `payment_mismatch` and `payment_unconfirmed`: a reason of
 [CheckoutRejectedPayment](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutrejectedpayment--docs) (`reverted`, `no_matching_transfer`, `not_found`, `timeout`…), `submit_retrying`
-while the store retries handing over a transaction Quasar has not received yet ([CheckoutState.submit](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs#submit)), or
+while the store retries handing over a transaction Quasar has not recorded yet ([CheckoutState.submit](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs#submit)), or
 `submit_failed` once it gave up after an hour; left out when Quasar did not say. Two reasons of
 `payment_unconfirmed` are about a payment that left the wallet, and the page offers no payment for them:
 - `tx_already_used` (with `status` `409`): Quasar tracks the transaction for another invoice whose page handed it

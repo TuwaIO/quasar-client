@@ -109,7 +109,7 @@ export interface CheckoutError {
    * `payer_proof_invalid`, `feed_unavailable` of `price_unavailable`…). Why Quasar rejected the payment, for
    * `payment_failed`, `payment_mismatch` and `payment_unconfirmed`: a reason of
    * {@link CheckoutRejectedPayment} (`reverted`, `no_matching_transfer`, `not_found`, `timeout`…), `submit_retrying`
-   * while the store retries handing over a transaction Quasar has not received yet ({@link CheckoutState.submit}), or
+   * while the store retries handing over a transaction Quasar has not recorded yet ({@link CheckoutState.submit}), or
    * `submit_failed` once it gave up after an hour; left out when Quasar did not say. Two reasons of
    * `payment_unconfirmed` are about a payment that left the wallet, and the page offers no payment for them:
    * - `tx_already_used` (with `status` `409`): Quasar tracks the transaction for another invoice whose page handed it
@@ -538,7 +538,7 @@ export interface CheckoutStoreOptions {
    */
   api?: CheckoutApi;
   /**
-   * Where the store keeps the hand-overs of transactions the wallet sent that Quasar has not taken yet
+   * Where the store keeps the hand-overs of transactions the wallet sent that Quasar has not recorded yet
    * ({@link CheckoutState.submit}), so that the next {@link CheckoutState.load} of the same checkout hands them over
    * again. Defaults to the browser's `localStorage` (every tab of the browser: the link opened again in a new tab still
    * hands over a transaction the closed one sent), or none with your own `api`; `null` keeps nothing. The entry is
@@ -700,7 +700,7 @@ const REFUSED_OFFERED_AGAIN_MS = [60_000, 5 * 60_000, 15 * 60_000];
  */
 const RE_READ_REASONS: ReadonlySet<string> = new Set(['timeout', 'not_found', 'replaced', 'nonce_spent']);
 
-/** The `localStorage` entry of the hand-overs Quasar has not taken yet, by checkout token. */
+/** The `localStorage` entry of the hand-overs Quasar has not recorded yet, by checkout token. */
 const HAND_OVERS_KEY = 'quasar-sdk:checkoutHandOvers:';
 
 /**
@@ -784,13 +784,13 @@ function confirmedBy(proofs: readonly KnownProof[], payer: string): boolean {
   });
 }
 
-/** Pauses between the hand-overs of a transaction Quasar has not received yet, in milliseconds; the last repeats. */
+/** Pauses between the hand-overs of a transaction Quasar has not recorded yet, in milliseconds; the last repeats. */
 const SUBMIT_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000];
 
 /** How long the store retries handing over a transaction the wallet sent. */
 const SUBMIT_RETRY_FOR_MS = 60 * 60_000;
 
-/** Payments refusals that do not refuse the transaction: Quasar may take it on a later hand-over. */
+/** Payments refusals that do not refuse the transaction: Quasar may record it on a later hand-over. */
 const RETRYABLE_REFUSALS: ReadonlySet<string> = new Set(['too_many_pending']);
 
 /** Whether `/submit` refused the transaction because Quasar tracks it for another invoice of the app. */
@@ -1042,7 +1042,7 @@ function unconfirmedError(reason?: string, rechecked = false): CheckoutError {
   };
 }
 
-/** The error while the store hands over again a transaction Quasar has not received ({@link CheckoutState.submit}). */
+/** The error while the store hands over again a transaction Quasar has not recorded ({@link CheckoutState.submit}). */
 const retryingError = (): CheckoutError => ({
   code: 'payment_unconfirmed',
   message:
@@ -1061,7 +1061,7 @@ const invoiceFullError = (): CheckoutError => ({
 const submitFailedError = (): CheckoutError => ({
   code: 'payment_unconfirmed',
   message:
-    'Quasar did not receive the payment. If it left your wallet, contact the merchant with the transaction hash.',
+    'Quasar has no record of this payment. If it left your wallet, contact the merchant with the transaction hash.',
   reason: 'submit_failed',
 });
 
@@ -1262,7 +1262,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
   /** Whether the last `expired` event said a payment is on its way: Quasar then keeps the stream open. */
   let streamFollows = false;
   /**
-   * The next hand-over of each transaction Quasar has not received yet, by `txKey` ({@link CheckoutState.submit}): a
+   * The next hand-over of each transaction Quasar has not recorded yet, by `txKey` ({@link CheckoutState.submit}): a
    * payment made after it never stops it, the wallet sent both.
    */
   const submitRetries = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1955,7 +1955,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
       keepHandOver(body);
       // An invoice already settled keeps its outcome on the page: Quasar records the transaction for the merchant
       const quiet = () => SETTLED.has(get().invoiceStatus ?? '');
-      // An expired or cancelled one keeps it too, and follows the payment once Quasar takes it
+      // An expired or cancelled one keeps it too, and follows the payment once Quasar records it
       const closed = () => CLOSED.has(get().invoiceStatus ?? '');
       // The invoice took all the transactions it follows, and the wallet has sent this one: it may have paid, so no second
       // payment. Quasar keeps its hash for the merchant, and the buyer contacts the merchant. Kept in the tab: Quasar does not
@@ -2026,7 +2026,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           else if (!quiet()) fail(error, before === 'submitting' ? 'awaitingPayment' : before);
           return false;
         }
-        // The wallet sent the transaction and Quasar has not received it: never offer to pay again meanwhile
+        // The wallet sent the transaction and Quasar has not recorded it: never offer to pay again meanwhile
         if (!quiet()) {
           update({
             txKey: body.txKey,
@@ -2102,9 +2102,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
     };
 
     /**
-     * Hands over again, oldest first, the transactions kept for the checkout that Quasar has not taken (the page closed
-     * or reloaded before it answered, in this tab or another); the ones Quasar lists already (rejected, or among the
-     * payments sent in time) are forgotten, and so are the ones kept too long ({@link HAND_OVER_KEPT_MS}).
+     * Hands over again, oldest first, the transactions kept for the checkout that Quasar has not recorded (the page
+     * closed or reloaded before it answered, in this tab or another); the ones Quasar lists already (rejected, or among
+     * the payments sent in time) are forgotten, and so are the ones kept too long ({@link HAND_OVER_KEPT_MS}).
      */
     const resendKept = (view: CheckoutView) => {
       const kept = keptHandOvers();
