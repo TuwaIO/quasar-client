@@ -61,7 +61,7 @@ describe('checkoutScreen', () => {
   });
 
   // The buyer cancelled, went back to the methods and then confirmed in the wallet: the pay step has nothing to render
-  it('shows that Quasar takes the payment when the buyer has gone back from the price', () => {
+  it('shows that Quasar records the payment when the buyer has gone back from the price', () => {
     expect(checkoutScreen({ phase: 'submitting', checkout: view(), quote: null })).toBe('confirm');
   });
 

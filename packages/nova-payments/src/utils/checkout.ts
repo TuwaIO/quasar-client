@@ -334,7 +334,7 @@ export const QUOTE_WARNING_MS = 60_000;
  * @param params.phase - The phase of the payment; a price is locked only in `awaitingPayment`.
  * @param params.quotePayer - The payer the price is locked for.
  * @param params.payer - The payer the active wallet gives for the method of that price, or `null`.
- * @returns `keep`: nothing changes; `lock`: lock the price again for `payer`; `release`: release it, back to the methods.
+ * @returns `keep`: nothing changes; `lock`: lock the price again for `payer`; `release`: end the lock, back to the methods.
  */
 export function lockedPriceOnWallet(params: {
   phase: string;

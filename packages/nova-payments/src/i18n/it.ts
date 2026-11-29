@@ -401,7 +401,7 @@ export const itLabels: NovaPaymentsLabels = {
     nameHashField: 'Hash della transazione',
     nameHashSend: 'Controlla questa transazione',
     nameHashInvalid: 'Questa non è una transazione di questa rete.',
-    nameHashRefused: 'Quasar non ha potuto accettare questa transazione. Contatta il venditore con il suo hash.',
+    nameHashRefused: 'Quasar non ha potuto registrare questa transazione. Contatta il venditore con il suo hash.',
     unconfirmedPayAgain: 'Il pagamento non è partito dal mio wallet',
     cancelledTitle: 'Questa fattura è stata annullata',
     cancelledText: "{merchant} l'ha annullata; non ti è stato addebitato nulla.",

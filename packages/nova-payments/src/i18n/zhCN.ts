@@ -363,7 +363,7 @@ export const zhCNLabels: NovaPaymentsLabels = {
     nameHashField: '交易哈希',
     nameHashSend: '检查这笔交易',
     nameHashInvalid: '这不是此网络的交易。',
-    nameHashRefused: 'Quasar 无法接受这笔交易。请携带其哈希联系卖家。',
+    nameHashRefused: 'Quasar 无法记录这笔交易。请携带其哈希联系卖家。',
     unconfirmedPayAgain: '款项未从我的钱包转出',
     cancelledTitle: '此发票已取消',
     cancelledText: '{merchant} 已取消此发票；您没有被扣款。',

@@ -778,7 +778,7 @@ export function ConfirmStep({
     unreachable: text.unreachable,
   };
   const notSent = Boolean(flow.problem);
-  // The wallet sent it and Quasar has not taken it yet: hand the same transaction over again
+  // The wallet sent it and Quasar has not recorded it yet: hand the same transaction over again
   const handOver = Boolean(flow.txKey);
   return (
     <>

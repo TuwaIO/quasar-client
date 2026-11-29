@@ -286,7 +286,7 @@ export const FailedOnChain: Story = {
   },
 };
 
-/** The wallet sent the refund but Quasar did not take it: the same transaction is handed over again, never sent twice. */
+/** The wallet sent the refund but Quasar did not record it: the same transaction is handed over again, never sent twice. */
 export const NotHandedOver: Story = {
   args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, outcome: 'notTaken' },
   play: async ({ canvasElement }) => {

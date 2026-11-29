@@ -134,7 +134,7 @@ export interface RefundFlow {
   fee: NativeFee | null | undefined;
   /** Why the refund was not sent, until the next try. */
   problem: RefundProblem | null;
-  /** The transaction the wallet sent; while Quasar has not taken it, {@link RefundFlow.send} hands it over again. */
+  /** The transaction the wallet sent; while Quasar has not recorded it, {@link RefundFlow.send} hands it over again. */
   txKey: string | null;
   /** The explorer link of a transaction of the refund, when the chain has one. */
   transactionUrl: (hash: string) => string | undefined;
@@ -298,7 +298,7 @@ export function useRefund({
     setProblem(null);
     if (!transfer) return setProblem('noRecipient');
     if (!wallet || !adapter) return setProblem('unsupported');
-    // Quasar did not take the transaction the wallet sent: hand it over again under the wallet that sent it, never send a
+    // Quasar did not record the transaction the wallet sent: hand it over again under the wallet that sent it, never send a
     // second one
     if (state.sentTransaction) {
       await store.getState().submit(state.sentTransaction);

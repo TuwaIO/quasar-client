@@ -81,6 +81,19 @@ describe('checkout languages', () => {
     expect(es.confirm.afterDeadline).toBe('Tu pago se envió antes de que venciera el plazo y se está confirmando.');
   });
 
+  // Quasar records the transaction a buyer names: it neither takes nor accepts the money, the seller does
+  it.each([
+    ['en', /\bcould not record\b/],
+    ['uk', /не зміг записати/],
+    ['de', /nicht erfassen/],
+    ['es', /no pudo registrar/],
+    ['it', /non ha potuto registrare/],
+    ['zh-CN', /无法记录/],
+  ])('says in %s that Quasar could not record the transaction the buyer named', async (locale, record) => {
+    const { outcome } = await loadLabels(locale);
+    expect(outcome.nameHashRefused).toMatch(record);
+  });
+
   it('overrides some labels of a group and keeps the rest', () => {
     const merged = mergeLabels(defaultLabels, { common: { close: 'Done' }, steps: { pay: 'Payment' } });
     expect(merged.common).toEqual({ ...defaultLabels.common, close: 'Done' });

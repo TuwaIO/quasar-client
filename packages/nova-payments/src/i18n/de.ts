@@ -411,7 +411,7 @@ export const deLabels: NovaPaymentsLabels = {
     nameHashField: 'Transaktions-Hash',
     nameHashSend: 'Diese Transaktion prüfen',
     nameHashInvalid: 'Das ist keine Transaktion dieses Netzwerks.',
-    nameHashRefused: 'Quasar konnte diese Transaktion nicht annehmen. Wenden Sie sich mit ihrem Hash an den Verkäufer.',
+    nameHashRefused: 'Quasar konnte diese Transaktion nicht erfassen. Wenden Sie sich mit ihrem Hash an den Verkäufer.',
     unconfirmedPayAgain: 'Die Zahlung hat mein Wallet nicht verlassen',
     cancelledTitle: 'Diese Rechnung wurde storniert',
     cancelledText: '{merchant} hat sie storniert; es wurde nichts berechnet.',

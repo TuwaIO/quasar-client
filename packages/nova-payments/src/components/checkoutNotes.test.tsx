@@ -400,7 +400,7 @@ describe('an invoice that expired while the payment of this page was confirming'
     expect(showsHash(tree, '0xabc')).toBe(true);
   });
 
-  // N7a: the store gave up handing the transaction over, so Quasar never received it
+  // N7a: the store gave up handing the transaction over, so Quasar never recorded it
   it('says that Quasar has no record of a payment the store gave up sending it', () => {
     show('expired', { status: 'expired', amountPaid: null });
     const unconfirmed = { code: 'payment_unconfirmed', message: '', reason: 'submit_failed' };
@@ -709,7 +709,7 @@ describe('a payment Quasar could not confirm', () => {
     expect(showsHash(tree, '0xnew')).toBe(true);
   });
 
-  // N7a: after an hour of hand-overs without an answer the store gives up; Quasar never received the transaction
+  // N7a: after an hour of hand-overs without an answer the store gives up; Quasar never recorded the transaction
   it('says that Quasar has no record of a payment the store gave up sending it', () => {
     const tree = unconfirmedScreen(undefined, { reason: 'submit_failed', rechecked: false, txKey: '0xabc' });
     const text = textOf(tree);

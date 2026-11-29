@@ -175,7 +175,7 @@ export function leftTheWalletText(
   return note ? formatLabel(labels.outcome[note], { merchant }) : null;
 }
 
-/** Phases in which nothing has been sent yet: leaving releases the price and loses no payment. */
+/** Phases in which nothing has been sent yet: leaving ends the price lock and loses no payment. */
 const NOTHING_SENT: CheckoutPhase[] = ['buyer', 'selectMethod', 'quoting', 'awaitingPayment'];
 
 /**

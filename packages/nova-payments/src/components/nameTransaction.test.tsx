@@ -71,7 +71,7 @@ describe('naming the transaction the wallet shows', () => {
     expect(errors()).toEqual([defaultLabels.outcome.nameHashInvalid]);
   });
 
-  it('says so when Quasar does not take it, in the language of the checkout', async () => {
+  it('says so when Quasar does not record it, in the language of the checkout', async () => {
     const { open, type, send, errors } = setup(
       'eip155',
       vi.fn(async () => false),
@@ -82,7 +82,7 @@ describe('naming the transaction the wallet shows', () => {
     expect(errors()).toEqual([defaultLabels.outcome.nameHashRefused]);
   });
 
-  it('shows nothing without a locked price, as Quasar takes a transaction only then', () => {
+  it('shows nothing without a locked price, as Quasar records a transaction only then', () => {
     ctx = fixture.checkoutContextValue({}, { checkout: { ...fixture.checkout, quote: null } as never });
     expect(render(NameTransaction, {})).toBeNull();
   });

@@ -65,7 +65,7 @@ describe('payInvoice', () => {
     expect(actions.submit).toHaveBeenCalledWith({ txKey: '0xtransfer', connectorType: 'evm:metamask' });
   });
 
-  it('says when the wallet is done, before Quasar takes the payment', async () => {
+  it('says when the wallet is done, before Quasar records the payment', async () => {
     const { actions, store, adapter } = fakes();
     const order: string[] = [];
     actions.submit.mockImplementation(async () => (order.push('submit'), true));
@@ -202,7 +202,7 @@ describe('payInvoice', () => {
     expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', connectorType: 'evm:metamask' });
   });
 
-  it('names the transaction the wallet sent before Quasar takes it, and none for a gasless signature', async () => {
+  it('names the transaction the wallet sent before Quasar records it, and none for a gasless signature', async () => {
     const { actions, store, adapter } = fakes();
     const order: string[] = [];
     actions.submit.mockImplementation(async () => (order.push('submit'), true));

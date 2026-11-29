@@ -389,7 +389,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     nameHashField: 'Transaction hash',
     nameHashSend: 'Check this transaction',
     nameHashInvalid: 'This is not a transaction of this network.',
-    nameHashRefused: 'Quasar could not take this transaction. Contact the seller with its hash.',
+    nameHashRefused: 'Quasar could not record this transaction. Contact the seller with its hash.',
     unconfirmedPayAgain: 'The payment did not leave my wallet',
     cancelledTitle: 'This invoice was cancelled',
     cancelledText: '{merchant} cancelled it; nothing was charged.',

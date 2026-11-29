@@ -68,7 +68,7 @@ describe('needsLeaveConfirm', () => {
 
 // A payment another invoice took or Quasar has not recorded yet left the wallet
 describe('needsLeaveConfirm on the rest of an underpaid invoice', () => {
-  it('closes without a question: part of the money was sent, and nothing about the price is released', () => {
+  it('closes without a question: part of the money was sent, and no price lock ends', () => {
     expect(needsLeaveConfirm('awaitingPayment', null, 'underpaid')).toBe(false);
     expect(needsLeaveConfirm('quoting', null, 'underpaid')).toBe(false);
     expect(needsLeaveConfirm('awaitingPayment', null, 'open')).toBe(true);

@@ -849,7 +849,7 @@ export type NovaPaymentsLabels = {
     nameHashSend: string;
     /** The text is no transaction of the network of the payment (default: `This is not a transaction of this network.`) */
     nameHashInvalid: string;
-    /** Quasar did not take it (default: `Quasar could not take this transaction. Contact the seller with its hash.`) */
+    /** Quasar did not record it (default: `Quasar could not record this transaction. Contact the seller with its hash.`) */
     nameHashRefused: string;
     /**
      * The button that goes back to the payment once the buyer checked the wallet (default: `The payment did not leave
@@ -1153,7 +1153,7 @@ export type NovaPaymentsLabels = {
      * recorded its transaction yet. Send the transaction to Quasar again: the refund is not sent twice.`)
      */
     notHandedOver: string;
-    /** Title of a refund its wallet sent and Quasar has not taken yet, in any window that holds its transaction (default: `Refund sent`) */
+    /** Title of a refund its wallet sent and Quasar has not recorded yet, in any window that holds its transaction (default: `Refund sent`) */
     sentTitle: string;
     /** Button that sends the transaction to Quasar again (default: `Send to Quasar again`) */
     handOver: string;

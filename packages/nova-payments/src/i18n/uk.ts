@@ -393,7 +393,7 @@ export const ukLabels: NovaPaymentsLabels = {
     nameHashField: 'Хеш транзакції',
     nameHashSend: 'Перевірити цю транзакцію',
     nameHashInvalid: 'Це не транзакція цієї мережі.',
-    nameHashRefused: 'Quasar не зміг прийняти цю транзакцію. Зверніться до продавця з її хешем.',
+    nameHashRefused: 'Quasar не зміг записати цю транзакцію. Зверніться до продавця з її хешем.',
     unconfirmedPayAgain: 'Платіж не пішов із мого гаманця',
     cancelledTitle: 'Цей рахунок скасовано',
     cancelledText: 'Продавець {merchant} скасував його; нічого не списано.',

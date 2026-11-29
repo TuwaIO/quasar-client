@@ -70,7 +70,7 @@ const setup = () => {
 afterEach(unmount);
 
 describe('usePayment', () => {
-  it('waits for the wallet, then hands the payment to Quasar', async () => {
+  it('waits for the wallet, then sends Quasar the transaction', async () => {
     const { transfer, submit, renderHook } = setup();
     const paying = renderHook().pay();
     expect(renderHook().status).toBe('wallet');

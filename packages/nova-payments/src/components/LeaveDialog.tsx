@@ -8,7 +8,7 @@ import { PrimaryButton, SecondaryButton } from './ScreenParts';
 
 /**
  * The question when the buyer closes the checkout before anything is sent: the invoice stays open until its deadline,
- * reopened from the email or the seller's site, and the locked price is released. It is a Nova dialog of its own, over
+ * reopened from the email or the seller's site, and the price lock ends. It is a Nova dialog of its own, over
  * the checkout: one backdrop dims the whole screen, the checkout and its frame included (a layer inside the checkout
  * left its frame sharp around the dimmed content); on a phone it slides up from the bottom like the other Nova dialogs.
  * "Stay and pay", Escape or a click outside keep the checkout and give the focus back where it was, "Leave" closes it.
