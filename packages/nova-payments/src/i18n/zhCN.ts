@@ -231,7 +231,7 @@ export const zhCNLabels: NovaPaymentsLabels = {
     wrongNetwork: '请将 {wallet} 切换到 {network}，然后再次确认。',
     tooManyWallets: '确认此发票的钱包过多。请使用其中一个钱包付款，或向 {merchant} 索取新发票。',
     switchDeclined: '您在 {wallet} 中拒绝了切换到 {network}。请同意切换以确认此钱包，或选择其他方式。',
-    willSwitch: '您的钱包当前在 {current}：它会先请求切换到 {network}。',
+    willSwitch: '您的钱包当前在 {current}：签名前会切换到 {network}，部分钱包会先请您同意。',
     confirmToPay: '确认此钱包以付款',
     payNote: '使用此钱包付款前需要先进行一次免费签名：它确认此钱包支付此发票，不会转移资金。',
     signInRequest: '{wallet} 可能会将其显示为 {site} 的登录请求。',

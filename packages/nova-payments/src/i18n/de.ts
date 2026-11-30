@@ -258,7 +258,8 @@ export const deLabels: NovaPaymentsLabels = {
       'Zu viele Wallets haben diese Rechnung bestätigt. Zahlen Sie mit einem davon oder bitten Sie {merchant} um eine neue Rechnung.',
     switchDeclined:
       'Sie haben den Wechsel zu {network} in {wallet} abgelehnt. Stimmen Sie zu, um diese Wallet zu bestätigen, oder wählen Sie eine andere Methode.',
-    willSwitch: 'Ihre Wallet ist auf {current}: Sie fragt zuerst nach dem Wechsel zu {network}.',
+    willSwitch:
+      'Ihr Wallet ist auf {current}: Vor dem Signieren wechselt es zu {network}, und manche Wallets fragen zuerst um Erlaubnis.',
     confirmToPay: 'Wallet bestätigen, um zu zahlen',
     payNote:
       'Für die Zahlung mit diesem Wallet ist zuerst eine kostenlose Signatur nötig: Sie bestätigt, dass das Wallet diese Rechnung bezahlt, und bewegt kein Geld.',

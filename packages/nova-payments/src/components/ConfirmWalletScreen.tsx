@@ -149,6 +149,12 @@ export function ConfirmWalletScreen() {
               </button>
             </div>
           )}
+          {/* Right under the card that names the wallet's network, where it is read with it */}
+          {wallet && family === 'eip155' && wallet.chainId !== method.chainId && (
+            <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+              {formatLabel(labels.payerProof.willSwitch, { current: networkName(wallet.chainId), network })}
+            </p>
+          )}
 
           <GroupLabel>{labels.payerProof.summary}</GroupLabel>
           <DetailsCard>
@@ -168,11 +174,6 @@ export function ConfirmWalletScreen() {
             <p className="novapay:m-0 novapay:flex novapay:items-start novapay:gap-2 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
               <FingerPrintIcon aria-hidden className="novapay:h-4 novapay:w-4 novapay:shrink-0" />
               <span>{formatLabel(labels.payerProof.passkey, values)}</span>
-            </p>
-          )}
-          {wallet && family === 'eip155' && wallet.chainId !== method.chainId && (
-            <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
-              {formatLabel(labels.payerProof.willSwitch, { current: networkName(wallet.chainId), network })}
             </p>
           )}
           {confirmedOther && (

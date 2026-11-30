@@ -499,6 +499,10 @@ export type NovaPaymentsLabels = {
     /** Too many wallets confirmed the invoice (`too_many_payers`): `{merchant}` */
     tooManyWallets: string;
     switchDeclined: string;
+    /**
+     * Under the card of an EVM wallet on another network than the method's: it moves to that network before it signs,
+     * and some wallets ask first: `{current}`, `{network}`
+     */
     willSwitch: string;
     /**
      * The main button of the pay step when the buyer pays the gas (or through the paymaster) of a method the gasless

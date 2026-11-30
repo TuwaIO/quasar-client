@@ -250,7 +250,8 @@ export const itLabels: NovaPaymentsLabels = {
       'Troppi wallet hanno confermato questa fattura. Paga da uno di questi oppure chiedi a {merchant} una nuova fattura.',
     switchDeclined:
       'Hai rifiutato il passaggio a {network} in {wallet}. Approvalo per confermare questo wallet o scegli un altro metodo.',
-    willSwitch: 'Il tuo wallet è su {current}: prima chiederà di passare a {network}.',
+    willSwitch:
+      'Il tuo wallet è su {current}: passerà a {network} prima di firmare, e alcuni wallet chiedono prima il consenso.',
     confirmToPay: 'Conferma questo wallet per pagare',
     payNote:
       'Per pagare da questo wallet serve prima una firma gratuita: conferma che il wallet paga questa fattura e non sposta fondi.',

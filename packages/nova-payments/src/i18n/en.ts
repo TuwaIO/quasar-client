@@ -245,7 +245,7 @@ export const defaultLabels: NovaPaymentsLabels = {
       'Too many wallets have confirmed this invoice. Pay from one of them, or ask {merchant} for a new invoice.',
     switchDeclined:
       'You declined the switch to {network} in {wallet}. Approve it to confirm this wallet, or choose another method.',
-    willSwitch: 'Your wallet is on {current}: it first asks to switch to {network}.',
+    willSwitch: 'Your wallet is on {current}: it moves to {network} before signing, and some wallets ask first.',
     confirmToPay: 'Confirm this wallet to pay',
     payNote:
       'Paying from this wallet needs a free signature first: it confirms that the wallet pays this invoice and moves no money.',

@@ -248,7 +248,8 @@ export const esLabels: NovaPaymentsLabels = {
       'Demasiadas billeteras han confirmado esta factura. Paga desde una de ellas o pide a {merchant} una factura nueva.',
     switchDeclined:
       'Rechazaste el cambio a {network} en {wallet}. Apruébalo para confirmar esta billetera o elige otro método.',
-    willSwitch: 'Tu billetera está en {current}: primero pedirá cambiar a {network}.',
+    willSwitch:
+      'Tu billetera está en {current}: pasará a {network} antes de firmar, y algunas billeteras piden permiso primero.',
     confirmToPay: 'Confirmar esta billetera para pagar',
     payNote:
       'Para pagar desde esta billetera primero hace falta una firma gratuita: confirma que la billetera paga esta factura y no mueve fondos.',
