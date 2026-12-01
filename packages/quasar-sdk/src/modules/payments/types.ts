@@ -618,7 +618,8 @@ export interface GetEventsParams {
 /**
  * How a refund is priced: at today's price of the invoice amount (`fiat_value`), the whole payment as received
  * (`exact_received`), or the overpaid excess alone, as received (`excess`: no credit note, no refunded total, the invoice
- * keeps its status).
+ * keeps its status). A refund in the network's coin sent from an invoice address without sponsored gas is less the
+ * network fee that the address pays; the refund preview says how much.
  */
 export type RefundMode = 'fiat_value' | 'exact_received' | 'excess';
 
@@ -628,7 +629,9 @@ export interface RefundParams {
   amount?: string;
   /**
    * `fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent
-   * back) or `excess` (all of the overpaid excess left, {@link InvoiceDetails.refundExcess}).
+   * back) or `excess` (all of the overpaid excess left, {@link InvoiceDetails.refundExcess}). A refund in the network's
+   * coin sent from an invoice address without sponsored gas is less the network fee that the address pays; the refund
+   * preview says how much.
    */
   mode?: RefundMode;
   /** Why; printed on the credit note. */
@@ -637,6 +640,14 @@ export interface RefundParams {
    * Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).
    */
   to?: string;
+  /**
+   * For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
+   * its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,
+   * its amount in the invoice currency falls in the same proportion (rounded down), and `networkFee` says what the fee
+   * took off; a larger number changes nothing. A refund in a token is refused with `send_at_most_coin_only`, and one
+   * that would be worth less than a cent with `nothing_left_after_fee`.
+   */
+  sendAtMost?: string;
 }
 
 /** A refund. You send it from your wallet; Quasar verifies the transaction and issues the credit note. */
@@ -661,6 +672,12 @@ export interface Refund {
   mode: RefundMode;
   /** Token amount to send, in base units. */
   cryptoAmount: string;
+  /**
+   * What the network fee took off a refund in the coin whose sender pays its gas from what it holds
+   * ({@link RefundParams.sendAtMost}), in base units: `cryptoAmount` is that much less than the refund was priced at.
+   * `null` when it sends what it was priced at; absent from an engine that does not send it yet.
+   */
+  networkFee?: string | null;
   /** CAIP-19 asset to send. */
   assetId: string;
   /** CAIP-2 chain to send on. */
@@ -814,6 +831,12 @@ export interface RefundPreview {
   atPaymentRate: string | null;
   /** Whether `exact_received` would be taken now: it returns the whole invoice, so nothing may be refunded yet. */
   exactPossible: boolean;
+  /**
+   * What the network fee would take off a refund in the coin whose sender pays its gas from what it holds
+   * ({@link RefundParams.sendAtMost}), in base units; `null` when it would send what it is priced at, absent from an
+   * engine that does not send it yet.
+   */
+  networkFee?: string | null;
 }
 
 /** What {@link PaymentsModule.submitRefund} takes. */

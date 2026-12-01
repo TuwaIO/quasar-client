@@ -242,6 +242,28 @@ describe('quasar.payments', () => {
     expect(await sent(3).body()).toEqual({});
   });
 
+  // An invoice address pays the gas of a refund in the coin from what it holds: the refund sends at most what is left
+  // after that gas, and says what the fee took
+  it('previews and asks for a refund in the coin that sends at most what its sender can', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json({ amount: '175.49', cryptoAmount: '583327228261572', networkFee: '231000', exactPossible: true }),
+      )
+      .mockResolvedValueOnce(
+        json(
+          { refund: { id: 'ref_1', status: 'requested', cryptoAmount: '583327228261572', networkFee: '231000' } },
+          201,
+        ),
+      );
+    const params = { mode: 'exact_received' as const, sendAtMost: '583327228261572' };
+    const preview = await quasar.payments.previewRefund('inv_1', params);
+    const { refund } = await quasar.payments.refund('inv_1', params);
+    expect(await sent(0).body()).toEqual(params);
+    expect(await sent(1).body()).toEqual(params);
+    const fees: (string | null | undefined)[] = [preview.networkFee, refund.networkFee];
+    expect(fees).toEqual(['231000', '231000']);
+  });
+
   it('downloads documents byte for byte, with their type and file name', async () => {
     const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
     fetchMock

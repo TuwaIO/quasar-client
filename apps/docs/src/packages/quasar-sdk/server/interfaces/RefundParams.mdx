@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundParams
 
-Defined in: [modules/payments/types.ts:626](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L626)
+Defined in: [modules/payments/types.ts:627](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L627)
 
 What [PaymentsModule.refund](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#refund) takes.
 
@@ -14,7 +14,7 @@ What [PaymentsModule.refund](?path=/docs/packages-quasar-sdk-server-classes-paym
 
 > `optional` **amount?**: `string`
 
-Defined in: [modules/payments/types.ts:628](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L628)
+Defined in: [modules/payments/types.ts:629](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L629)
 
 Amount in the invoice currency; everything left when omitted. Leave it out with `exact_received` and `excess`.
 
@@ -24,10 +24,12 @@ Amount in the invoice currency; everything left when omitted. Leave it out with 
 
 > `optional` **mode?**: [`RefundMode`](?path=/docs/packages-quasar-sdk-server-type-aliases-refundmode--docs)
 
-Defined in: [modules/payments/types.ts:633](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L633)
+Defined in: [modules/payments/types.ts:636](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L636)
 
 `fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent
-back) or `excess` (all of the overpaid excess left, [InvoiceDetails.refundExcess](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#refundexcess)).
+back) or `excess` (all of the overpaid excess left, [InvoiceDetails.refundExcess](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#refundexcess)). A refund in the network's
+coin sent from an invoice address without sponsored gas is less the network fee that the address pays; the refund
+preview says how much.
 
 ***
 
@@ -35,9 +37,23 @@ back) or `excess` (all of the overpaid excess left, [InvoiceDetails.refundExcess
 
 > `optional` **reason?**: `string`
 
-Defined in: [modules/payments/types.ts:635](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L635)
+Defined in: [modules/payments/types.ts:638](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L638)
 
 Why; printed on the credit note.
+
+***
+
+### sendAtMost?
+
+> `optional` **sendAtMost?**: `string`
+
+Defined in: [modules/payments/types.ts:650](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L650)
+
+For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
+its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,
+its amount in the invoice currency falls in the same proportion (rounded down), and `networkFee` says what the fee
+took off; a larger number changes nothing. A refund in a token is refused with `send_at_most_coin_only`, and one
+that would be worth less than a cent with `nothing_left_after_fee`.
 
 ***
 
@@ -45,6 +61,6 @@ Why; printed on the credit note.
 
 > `optional` **to?**: `string`
 
-Defined in: [modules/payments/types.ts:639](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L639)
+Defined in: [modules/payments/types.ts:642](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L642)
 
 Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).
