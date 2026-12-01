@@ -16,7 +16,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['i18n/**/*.test.ts', 'typedoc/**/*.test.ts', '.storybook/**/*.test.ts'],
+          include: ['i18n/**/*.test.ts', 'typedoc/**/*.test.ts', '.storybook/**/*.test.ts', 'tests/**/*.test.ts'],
         },
       },
       {
