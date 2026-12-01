@@ -618,8 +618,8 @@ export interface GetEventsParams {
 /**
  * How a refund is priced: at today's price of the invoice amount (`fiat_value`), the whole payment as received
  * (`exact_received`), or the overpaid excess alone, as received (`excess`: no credit note, no refunded total, the invoice
- * keeps its status). A refund in the network's coin sent from an invoice address without sponsored gas is less the
- * network fee that the address pays; the refund preview says how much.
+ * keeps its status). A refund in the network's coin sent from an invoice address without sponsored gas is less what the
+ * address sets aside for its network fee, the most that fee can cost; the refund preview says how much.
  */
 export type RefundMode = 'fiat_value' | 'exact_received' | 'excess';
 
@@ -630,8 +630,8 @@ export interface RefundParams {
   /**
    * `fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent
    * back) or `excess` (all of the overpaid excess left, {@link InvoiceDetails.refundExcess}). A refund in the network's
-   * coin sent from an invoice address without sponsored gas is less the network fee that the address pays; the refund
-   * preview says how much.
+   * coin sent from an invoice address without sponsored gas is less what the address sets aside for its network fee,
+   * the most that fee can cost; the refund preview says how much.
    */
   mode?: RefundMode;
   /** Why; printed on the credit note. */
@@ -643,9 +643,9 @@ export interface RefundParams {
   /**
    * For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
    * its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,
-   * its amount in the invoice currency falls in the same proportion (rounded down), and `networkFee` says what the fee
-   * took off; a larger number changes nothing. A refund in a token is refused with `send_at_most_coin_only`, and one
-   * that would be worth less than a cent with `nothing_left_after_fee`.
+   * its amount in the invoice currency falls in the same proportion (rounded to the nearest cent), and `networkFee` says
+   * what was set aside for the fee; a larger number changes nothing. A refund in a token is refused with
+   * `send_at_most_coin_only`, and one that would be worth less than a cent with `nothing_left_after_fee`.
    */
   sendAtMost?: string;
 }
@@ -673,8 +673,9 @@ export interface Refund {
   /** Token amount to send, in base units. */
   cryptoAmount: string;
   /**
-   * What the network fee took off a refund in the coin whose sender pays its gas from what it holds
-   * ({@link RefundParams.sendAtMost}), in base units: `cryptoAmount` is that much less than the refund was priced at.
+   * What was set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds
+   * ({@link RefundParams.sendAtMost}), the most that fee can cost, in base units: `cryptoAmount` is that much less than
+   * the refund was priced at.
    * `null` when it sends what it was priced at; absent from an engine that does not send it yet.
    */
   networkFee?: string | null;
@@ -832,9 +833,9 @@ export interface RefundPreview {
   /** Whether `exact_received` would be taken now: it returns the whole invoice, so nothing may be refunded yet. */
   exactPossible: boolean;
   /**
-   * What the network fee would take off a refund in the coin whose sender pays its gas from what it holds
-   * ({@link RefundParams.sendAtMost}), in base units; `null` when it would send what it is priced at, absent from an
-   * engine that does not send it yet.
+   * What would be set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds
+   * ({@link RefundParams.sendAtMost}), the most that fee can cost, in base units; `null` when it would send what it is
+   * priced at, absent from an engine that does not send it yet.
    */
   networkFee?: string | null;
 }

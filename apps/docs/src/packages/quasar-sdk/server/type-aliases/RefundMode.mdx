@@ -10,5 +10,5 @@ Defined in: [modules/payments/types.ts:624](https://github.com/TuwaIO/quasar-cli
 
 How a refund is priced: at today's price of the invoice amount (`fiat_value`), the whole payment as received
 (`exact_received`), or the overpaid excess alone, as received (`excess`: no credit note, no refunded total, the invoice
-keeps its status). A refund in the network's coin sent from an invoice address without sponsored gas is less the
-network fee that the address pays; the refund preview says how much.
+keeps its status). A refund in the network's coin sent from an invoice address without sponsored gas is less what the
+address sets aside for its network fee, the most that fee can cost; the refund preview says how much.

@@ -28,8 +28,8 @@ Defined in: [modules/payments/types.ts:636](https://github.com/TuwaIO/quasar-cli
 
 `fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent
 back) or `excess` (all of the overpaid excess left, [InvoiceDetails.refundExcess](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#refundexcess)). A refund in the network's
-coin sent from an invoice address without sponsored gas is less the network fee that the address pays; the refund
-preview says how much.
+coin sent from an invoice address without sponsored gas is less what the address sets aside for its network fee,
+the most that fee can cost; the refund preview says how much.
 
 ***
 
@@ -51,9 +51,9 @@ Defined in: [modules/payments/types.ts:650](https://github.com/TuwaIO/quasar-cli
 
 For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
 its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,
-its amount in the invoice currency falls in the same proportion (rounded down), and `networkFee` says what the fee
-took off; a larger number changes nothing. A refund in a token is refused with `send_at_most_coin_only`, and one
-that would be worth less than a cent with `nothing_left_after_fee`.
+its amount in the invoice currency falls in the same proportion (rounded to the nearest cent), and `networkFee` says
+what was set aside for the fee; a larger number changes nothing. A refund in a token is refused with
+`send_at_most_coin_only`, and one that would be worth less than a cent with `nothing_left_after_fee`.
 
 ***
 
