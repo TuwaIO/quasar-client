@@ -264,6 +264,22 @@ describe('quasar.payments', () => {
     expect(fees).toEqual(['231000', '231000']);
   });
 
+  // A transfer held for its sender goes back from the invoice address that got it, which pays the gas from it too
+  it('asks for the refund of a held transfer in the coin with the most its sender can send', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(
+        {
+          refund: { id: 'ref_2', unmatchedTransfer: 'ut_1', cryptoAmount: '583327228261572', networkFee: '231000' },
+          instructions: {},
+        },
+        201,
+      ),
+    );
+    const { refund } = await quasar.payments.refundUnmatchedTransfer('ut_1', { sendAtMost: '583327228261572' });
+    expect(await sent(0).body()).toEqual({ sendAtMost: '583327228261572' });
+    expect(refund.networkFee).toBe('231000');
+  });
+
   it('downloads documents byte for byte, with their type and file name', async () => {
     const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
     fetchMock

@@ -320,6 +320,15 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   const _checkInvoice: z.ZodType<Invoice> = Invoice;
   registry.register('Invoice', Invoice);
 
+  // A refund in the coin sent from an invoice address pays the gas of its transaction from what the address holds
+  const lessFeeSentence =
+    "A refund in the network's coin sent from an invoice address without sponsored gas is less what the address sets aside for its network fee, the most that fee can cost; the refund preview says how much.";
+  const sendAtMostField = () =>
+    z.string().optional().openapi({
+      description:
+        "For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more, its amount in the invoice currency falls in the same proportion (rounded to the nearest cent), and `networkFee` says what was set aside for the fee; a larger number changes nothing. A refund in a token is refused with `send_at_most_coin_only`, and one that would be worth less than a cent with `nothing_left_after_fee`.",
+    });
+
   const Refund = z
     .object({
       id: z.string(),
@@ -332,10 +341,13 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       amount: z.string(),
       currency: z.string(),
       mode: z.enum(['fiat_value', 'exact_received', 'excess']).openapi({
-        description:
-          '`fiat_value` (an amount in the invoice currency at the price of the day), `exact_received` (the payment as it came) or `excess` (the overpaid excess alone, as it came: no credit note, no refunded total, the invoice keeps its status).',
+        description: `\`fiat_value\` (an amount in the invoice currency at the price of the day), \`exact_received\` (the payment as it came) or \`excess\` (the overpaid excess alone, as it came: no credit note, no refunded total, the invoice keeps its status). ${lessFeeSentence}`,
       }),
       cryptoAmount: z.string(),
+      networkFee: z.string().nullable().optional().openapi({
+        description:
+          'What was set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds (`sendAtMost`), the most that fee can cost, in base units: `cryptoAmount` is that much less than the refund was priced at. `null` for any other refund.',
+      }),
       assetId: z.string(),
       chainId: z.string(),
       to: z.string().openapi({ description: 'The payer: refunds go back to the address that paid.' }),
@@ -566,6 +578,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       exactPossible: z.boolean().openapi({
         description:
           'Whether `exact_received` would be taken now: it returns the whole invoice, so nothing may be refunded yet.',
+      }),
+      networkFee: z.string().nullable().optional().openapi({
+        description:
+          'What would be set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds (`sendAtMost`), the most that fee can cost, in base units; `null` when it would send what it is priced at.',
       }),
     })
     .openapi('RefundPreview');
@@ -973,24 +989,27 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
               description:
                 'In the invoice currency; everything left when omitted. Leave it out with `exact_received` and `excess` (`invalid_request` otherwise).',
             }),
-            mode: z.enum(['fiat_value', 'exact_received', 'excess']).optional().openapi({
-              description:
-                '`fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent back) or `excess` (all of the overpaid excess left, as received, outside what the invoice may refund).',
-            }),
+            mode: z
+              .enum(['fiat_value', 'exact_received', 'excess'])
+              .optional()
+              .openapi({
+                description: `\`fiat_value\` (default), \`exact_received\` (the whole payment as received, less the overpaid excess already sent back) or \`excess\` (all of the overpaid excess left, as received, outside what the invoice may refund). ${lessFeeSentence}`,
+              }),
             reason: z.string().optional(),
             to: z.string().optional().openapi({
               description:
                 'Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).',
             }),
+            sendAtMost: sendAtMostField(),
           }),
         ),
       },
       responses: {
         200: { description: 'What the refund would send.', ...json(RefundPreview) },
-        400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`'),
+        400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`, `send_at_most_coin_only`'),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          '`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`, `sender_blocked`: the AML check blocks the wallet the refund would go to; `refund_destination_required`; `nothing_overpaid`, `excess_refunded`, `excess_refund_under_way` (`details.refundId`) as the refund would be.',
+          '`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`, `sender_blocked`: the AML check blocks the wallet the refund would go to; `refund_destination_required`; `nothing_overpaid`, `excess_refunded`, `excess_refund_under_way` (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent; as the refund would be.',
         ),
         ...common,
       },
@@ -1017,24 +1036,27 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
               description:
                 'In the invoice currency; everything left when omitted. Leave it out with `exact_received` and `excess` (`invalid_request` otherwise).',
             }),
-            mode: z.enum(['fiat_value', 'exact_received', 'excess']).optional().openapi({
-              description:
-                '`fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent back) or `excess` (all of the overpaid excess left, as received, outside what the invoice may refund).',
-            }),
+            mode: z
+              .enum(['fiat_value', 'exact_received', 'excess'])
+              .optional()
+              .openapi({
+                description: `\`fiat_value\` (default), \`exact_received\` (the whole payment as received, less the overpaid excess already sent back) or \`excess\` (all of the overpaid excess left, as received, outside what the invoice may refund). ${lessFeeSentence}`,
+              }),
             reason: z.string().optional(),
             to: z.string().optional().openapi({
               description:
                 'Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).',
             }),
+            sendAtMost: sendAtMostField(),
           }),
         ),
       },
       responses: {
         201: { description: 'The refund and what to send where.', ...json(RefundStart) },
-        400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`'),
+        400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`, `send_at_most_coin_only`'),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`: the payment to refund is not known; `sender_blocked`: the AML check blocks the wallet the refund would go to; `refund_top_up_waiting`: a top-up of a short refund waits for its transaction; `idempotency_key_reused`: the key was used for another invoice, mode or amount; `refund_not_waiting`: the key was used for a refund already sent, finished, failed or taken back (`details.refund`): a new refund needs a new key; `refund_destination_required`: the payment came from a contract, give `to`; `nothing_overpaid`: `excess` of an invoice that was not overpaid; `excess_refunded`: the overpaid excess went back already; `excess_refund_under_way`: a refund of the excess waits for its transaction (`details.refundId`), also for `exact_received` meanwhile; `refund_may_have_landed`: an earlier refund's transaction may have reached the buyer, check it (`details.refundId`).",
+          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`: the payment to refund is not known; `sender_blocked`: the AML check blocks the wallet the refund would go to; `refund_top_up_waiting`: a top-up of a short refund waits for its transaction; `idempotency_key_reused`: the key was used for another invoice, mode or amount; `refund_not_waiting`: the key was used for a refund already sent, finished, failed or taken back (`details.refund`): a new refund needs a new key; `refund_destination_required`: the payment came from a contract, give `to`; `nothing_overpaid`: `excess` of an invoice that was not overpaid; `excess_refunded`: the overpaid excess went back already; `excess_refund_under_way`: a refund of the excess waits for its transaction (`details.refundId`), also for `exact_received` meanwhile; `refund_may_have_landed`: an earlier refund's transaction may have reached the buyer, check it (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent.",
         ),
         ...common,
       },
@@ -1093,15 +1115,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
               description:
                 'Where it goes instead of its sender: needed when a contract sent it (`refund_destination_required`).',
             }),
+            sendAtMost: sendAtMostField(),
           }),
         ),
       },
       responses: {
         201: { description: 'The refund and what to send where.', ...json(RefundStart) },
-        400: invalid(),
+        400: invalid('`send_at_most_coin_only`'),
         404: refused('`unmatched_transfer_not_found`.'),
         409: refused(
-          '`unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_blocked` (AML blocked its sender), `refund_destination_required`.',
+          '`unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_blocked` (AML blocked its sender), `refund_destination_required`, `nothing_left_after_fee`.',
         ),
         ...common,
       },

@@ -464,16 +464,25 @@ export class PaymentsModule {
    * `refunding`, then `refunded` once the refund is confirmed.
    *
    * @param unmatchedTransferId - The unmatched transfer.
-   * @param params - `to`: where it goes instead of its sender, needed when a contract sent it.
+   * @param params - `to`: where it goes instead of its sender, needed when a contract sent it; `sendAtMost`: for a
+   *   transfer in the network's coin sent back from the invoice address that got it, the most the address can send
+   *   after the gas it pays from what it holds, as {@link RefundParams.sendAtMost} of a refund of an invoice.
    * @returns The refund and what to send where.
-   * @throws {QuasarSDKError} `unmatched_transfer_not_found` (404); `unmatched_transfer_not_refundable` (it is not
-   *   `awaiting_refund`), `sender_blocked` (AML blocked the wallet that sent it) or `refund_destination_required` (a
-   *   contract sent it; give `to`) (409); a timeout or a network error.
+   * @throws {QuasarSDKError} `send_at_most_coin_only` (400, `sendAtMost` for a token); `unmatched_transfer_not_found`
+   *   (404); `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_blocked` (AML blocked the wallet
+   *   that sent it), `refund_destination_required` (a contract sent it; give `to`) or `nothing_left_after_fee` (what the
+   *   address can send after the fee is worth less than a cent) (409); a timeout or a network error.
    */
-  async refundUnmatchedTransfer(unmatchedTransferId: string, params: { to?: string } = {}): Promise<RefundStart> {
+  async refundUnmatchedTransfer(
+    unmatchedTransferId: string,
+    params: { to?: string; sendAtMost?: string } = {},
+  ): Promise<RefundStart> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/unmatched-transfers/${segment(unmatchedTransferId)}/refund`, {
       method: 'POST',
-      body: params.to === undefined ? {} : { to: params.to },
+      body: {
+        ...(params.to !== undefined && { to: params.to }),
+        ...(params.sendAtMost !== undefined && { sendAtMost: params.sendAtMost }),
+      },
     });
   }
 

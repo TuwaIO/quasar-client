@@ -197,7 +197,7 @@ The invoice, its checkout token and its payment page (also in the invoice view w
 
 > **getCreditNote**(`invoiceId`, `ref`, `format?`): `Promise`\<[`PaymentDocument`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentdocument--docs)\>
 
-Defined in: [modules/payments/index.ts:503](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L503)
+Defined in: [modules/payments/index.ts:512](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L512)
 
 Downloads a credit note of an invoice (`GET /v1/payments/invoices/:id/documents/credit-note/:ref`).
 
@@ -237,7 +237,7 @@ The bytes, media type and file name.
 
 > **getDocument**(`invoiceId`, `kind`): `Promise`\<[`PaymentDocument`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentdocument--docs)\>
 
-Defined in: [modules/payments/index.ts:490](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L490)
+Defined in: [modules/payments/index.ts:499](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L499)
 
 Downloads a stored document of an invoice byte for byte as issued
 (`GET /v1/payments/invoices/:id/documents/:kind`).
@@ -470,7 +470,7 @@ One page; pass `nextCursor` as `cursor` for the next.
 
 > **listMethods**(): `Promise`\<\{ `data`: [`PaymentMethod`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentmethod--docs)[]; `object`: `"list"`; \}\>
 
-Defined in: [modules/payments/index.ts:526](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L526)
+Defined in: [modules/payments/index.ts:535](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L535)
 
 Lists the app's active payment methods, in their order (`GET /v1/payments/methods`).
 
@@ -583,7 +583,7 @@ What [PaymentsModule.refund](#refund) would be refused with, a timeout or a netw
 
 > **quote**(`params`): `Promise`\<[`PaymentQuote`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentquote--docs)\>
 
-Defined in: [modules/payments/index.ts:516](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L516)
+Defined in: [modules/payments/index.ts:525](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L525)
 
 Prices an amount in a payment method now (`POST /v1/payments/quotes`); nothing is locked.
 
@@ -663,7 +663,7 @@ The refund and what to send where.
 
 > **refundUnmatchedTransfer**(`unmatchedTransferId`, `params?`): `Promise`\<[`RefundStart`](?path=/docs/packages-quasar-sdk-server-interfaces-refundstart--docs)\>
 
-Defined in: [modules/payments/index.ts:473](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L473)
+Defined in: [modules/payments/index.ts:476](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L476)
 
 Asks for the refund of an unmatched transfer, the whole of it to the wallet that sent it
 (`POST /v1/payments/unmatched-transfers/:id/refund`): send it from your wallet, then hand the transaction over with
@@ -680,7 +680,13 @@ The unmatched transfer.
 
 ##### params?
 
-`to`: where it goes instead of its sender, needed when a contract sent it.
+`to`: where it goes instead of its sender, needed when a contract sent it; `sendAtMost`: for a
+  transfer in the network's coin sent back from the invoice address that got it, the most the address can send
+  after the gas it pays from what it holds, as [RefundParams.sendAtMost](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#sendatmost) of a refund of an invoice.
+
+###### sendAtMost?
+
+`string`
 
 ###### to?
 
@@ -694,9 +700,10 @@ The refund and what to send where.
 
 #### Throws
 
-`unmatched_transfer_not_found` (404); `unmatched_transfer_not_refundable` (it is not
-  `awaiting_refund`), `sender_blocked` (AML blocked the wallet that sent it) or `refund_destination_required` (a
-  contract sent it; give `to`) (409); a timeout or a network error.
+`send_at_most_coin_only` (400, `sendAtMost` for a token); `unmatched_transfer_not_found`
+  (404); `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_blocked` (AML blocked the wallet
+  that sent it), `refund_destination_required` (a contract sent it; give `to`) or `nothing_left_after_fee` (what the
+  address can send after the fee is worth less than a cent) (409); a timeout or a network error.
 
 ***
 
