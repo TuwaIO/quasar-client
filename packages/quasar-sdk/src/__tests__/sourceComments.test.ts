@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,18 +28,52 @@ const TESTS = /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
 /** Every source file of the packages and of the docs site; tests stay out. */
 const FILES = CODE.filter((file) => !TESTS.test(file));
 
-/**
- * The comments of a source as a reader reads them: the lines of one comment joined, without the `/**`, `*` and `//`
- * that open them, so that a mark a line break cut in two ("owner" at the end of a line, its date on the next) reads
- * whole. Each comment comes with the line it starts on.
+/*
+ * Comments live outside the sources too, and the same rules hold there: the Storybook of the docs site, its
+ * translations, its typedoc plugins and its tests, the scripts of the repository and its instructions. A folder of
+ * them that moves or goes fails the guard as it starts, so that it never reads less without a word.
  */
-function commentsOf(source: string): { line: number; text: string }[] {
+/** Every file of a folder, in all its folders. */
+const filesIn = (dir: string): string[] =>
+  (readdirSync(join(ROOT, dir), { recursive: true }) as string[]).map((file) => join(dir, file));
+const isFolder = (path: string) => statSync(join(ROOT, path)).isDirectory();
+const OUTSIDE = [
+  ...['apps/docs/.storybook', 'apps/docs/i18n', 'apps/docs/typedoc', 'apps/docs/tests', 'scripts'].flatMap(filesIn),
+  'AGENTS.md',
+].filter((file) => /\.(?:[cm]?[jt]sx?|css|mdx|md|html)$/.test(file) && !isFolder(file));
+
+/**
+ * How the comments of a kind of file open: code (`/**`, `*`, `//`), a page (its comments `<!--` to `-->`, and those of
+ * its scripts and styles, as code), and the prose of a document, every line of which is text.
+ */
+type CommentKind = 'code' | 'markup' | 'prose';
+const kindOf = (file: string): CommentKind =>
+  file.endsWith('.md') ? 'prose' : file.endsWith('.html') ? 'markup' : 'code';
+
+/**
+ * The comments of a source as a reader reads them: the lines of one comment joined, without the `/**`, `*`, `//` or
+ * `<!--` that open them, so that a mark a line break cut in two ("owner" at the end of a line, its date on the next)
+ * reads whole; a paragraph of a document likewise. Each comment comes with the line it starts on.
+ */
+function commentsOf(source: string, kind: CommentKind = 'code'): { line: number; text: string }[] {
+  if (kind === 'markup') {
+    const markup = [...source.matchAll(/<!--([\s\S]*?)-->/g)].map((match) => ({
+      line: source.slice(0, match.index).split('\n').length,
+      text: match[1]
+        .split('\n')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(' '),
+    }));
+    return [...markup, ...commentsOf(source)].sort((a, b) => a.line - b.line);
+  }
   const comments: { line: number; text: string }[] = [];
   let start = 0;
   let parts: string[] = [];
   const lines = source.split('\n');
+  const opening = kind === 'prose' ? /^(?=.*\S)(.*)$/ : /^\s*(?:\/\*+|\*+(?!\/)|\/\/+)(.*)$/;
   for (let index = 0; index <= lines.length; index++) {
-    const comment = index < lines.length ? /^\s*(?:\/\*+|\*+(?!\/)|\/\/+)(.*)$/.exec(lines[index]) : null;
+    const comment = index < lines.length ? opening.exec(lines[index]) : null;
     if (comment) {
       if (parts.length === 0) start = index + 1;
       parts.push(comment[1].replace(/\*+\/\s*$/, '').trim());
@@ -52,12 +86,13 @@ function commentsOf(source: string): { line: number; text: string }[] {
 }
 
 /** What `find` names in a file: on each of its lines, and in each of its comments read whole. */
-const findingsOf = (file: string, find: (text: string) => string[]) => {
+const findingsOf = (file: string, find: (text: string, kind: CommentKind) => string[]) => {
   const source = readFileSync(join(ROOT, file), 'utf8');
+  const kind = kindOf(file);
   return [
-    ...source.split('\n').flatMap((line, index) => find(line).map((what) => `${file}:${index + 1}: ${what}`)),
-    ...commentsOf(source).flatMap(({ line, text }) =>
-      find(text).map((what) => `${file}:${line}: ${what}, in the comment read whole`),
+    ...source.split('\n').flatMap((line, index) => find(line, kind).map((what) => `${file}:${index + 1}: ${what}`)),
+    ...commentsOf(source, kind).flatMap(({ line, text }) =>
+      find(text, kind).map((what) => `${file}:${line}: ${what}, in the comment read whole`),
     ),
   ];
 };
@@ -75,11 +110,15 @@ const CLAIMS: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 
 const claimsOf = (line: string) => CLAIMS.filter(([, pattern]) => pattern.test(line)).map(([what]) => what);
+/** The files read for claims: the sources, and what lies outside them but its tests. */
+const READ_FOR_CLAIMS = [...FILES, ...OUTSIDE.filter((file) => !TESTS.test(file))];
 
 describe('the comments of the sources', () => {
   it('claim no check by a lawyer, no item of a review and no confirmation of the owner on a date', () => {
-    const found = FILES.flatMap((file) => findingsOf(file, claimsOf));
+    const found = READ_FOR_CLAIMS.flatMap((file) => findingsOf(file, claimsOf));
     expect(found).toEqual([]);
+    expect(READ_FOR_CLAIMS).toEqual(expect.arrayContaining(['AGENTS.md', 'scripts/generate-openapi.ts']));
+    expect(READ_FOR_CLAIMS).not.toContain('apps/docs/tests/fontLicences.test.ts');
   });
 
   it('reads the sources of every package and of the docs site, but not the pages typedoc writes', () => {
@@ -130,26 +169,30 @@ describe('the comments of the sources', () => {
  * A comment or the name of a test says what the code does and why in its own words, never by the mark an item had in a
  * review, an audit or a plan ("(M3)", "(H1, L2)", "Review F2, F5", "Q3: …", "N-perf-backend-7", "(WEB-02)",
  * "CHECKOUT-3", a section of a plan "(14.5)"): the mark means nothing without the list it came from, and it stays when
- * the code it was about changes. Names are not marks: Cloudflare's R2, the X11 of a browser's user agent, the number of
- * a consent statement ("No. 18"), the terms and rules of EN 16931 and Peppol ("BT-10", "BR-06", "R010"), the codes of
- * standards ("EIP-55", "CAIP-2") and of an error ("ERR-7"), a version ("docs-ui (0.10)", "(3.90.2)"). Nor does it say
- * where the code came from: the pull request, the batch, the commit, the audit or the check that asked for it, the
- * stand, the live test or the test run that showed the fault, the owner who asked or decided ("Review of PR #129:",
- * "Found in a security audit:", "Its review:", "The finding:", "Found on the stand:", "Seen live:",
- * "(e2e finding 111)", "(the owner, live test)", "(the owner's decision)", "in the owner's order"), nor by the date of
- * a review, of a test or a decision of the owner or of a run of a gate ("Review 2026-11-10:",
- * "Showcase review, 2026-10-29:", "(owner test 2026-11-05)", "(gate 2026-11-08, …)"). A comment is read whole, its
- * lines joined, as a line break may cut a mark in two. The stand is an environment of TUWA's own and the code of the
- * Community Edition is public: a comment gives the reason, and a fact or a measure stays without the place it was seen
- * in. A review, a stand, an owner or a finding the code is about is no such origin: the review of the week, of a
- * country or of a payment held for one, the Community stand, the local test stand, the owner of an organization, a
- * wallet or a token account, an AML finding. The tests are read too: their names say what they hold.
+ * the code it was about changes. Names are not marks: Cloudflare's R2, the X11 of a browser's user agent, the severity
+ * of an alert ("P0/P1"), the number of a consent statement ("No. 18"), the terms and rules of EN 16931 and Peppol
+ * ("BT-10", "BR-06", "R010"), the codes of standards ("EIP-55", "CAIP-2") and of an error ("ERR-7"), a version
+ * ("docs-ui (0.10)", "(3.90.2)"). Nor does it say where the code came from: the pull request, the batch, the commit,
+ * the audit or the check that asked for it, the stand, the live test or the test run that showed the fault, the owner
+ * who asked or decided ("Review of PR #129:", "Found in a security audit:", "Its review:", "The finding:",
+ * "Found on the stand:", "Seen live:", "(e2e finding 111)", "(the owner, live test)", "(the owner's decision)",
+ * "in the owner's order"), nor by the date of a review, of a test or a decision of the owner, of a run of a gate or of
+ * what staging or the stand showed ("Review 2026-11-10:", "Showcase review, 2026-10-29:", "(owner test 2026-11-05)",
+ * "(gate 2026-11-08, …)", "on 2026-10-16 a full staging disk"). A comment is read whole, its lines joined, as a line
+ * break may cut a mark in two. The stand is an environment of TUWA's own and the code of the Community Edition is
+ * public: a comment gives the reason, and a fact or a measure stays without the place it was seen in. A review, a
+ * stand, an owner or a finding the code is about is no such origin: the review of the week, of a country or of a
+ * payment held for one, the Community stand, the local test stand, the owner of an organization, a wallet or a token
+ * account, an AML finding. The tests are read too: their names say what they hold.
  */
 const SELF = relative(ROOT, fileURLToPath(import.meta.url));
 /** Every source file and test of the packages and of the docs site, but this file, whose examples carry marks. */
 const FILES_AND_TESTS = CODE.filter((file) => file !== SELF);
+/** The files read for marks: the sources and their tests, and what lies outside them. */
+const READ_FOR_MARKS = [...FILES_AND_TESTS, ...OUTSIDE];
 
-const MARK = String.raw`(?!(?:R2|X11)\b)[A-Z]\d{1,2}[a-z]?\b`;
+const MARK = String.raw`(?!(?:R2|X11|P[0-4])\b)[A-Z]\d{1,2}[a-z]?\b`;
+const SECTION = 'a section of a plan by its number';
 const MARKS = String.raw`${MARK}(?:\s*(?:[,/–-]|and)\s*(?:${MARK}|\d{1,2}\b))*`;
 const ITEM_MARKS: ReadonlyArray<readonly [string, RegExp]> = [
   ['a mark in parentheses', new RegExp(String.raw`(?<![\w$])\((?:[Rr]eview\s+)?${MARKS}\)`)],
@@ -162,7 +205,13 @@ const ITEM_MARKS: ReadonlyArray<readonly [string, RegExp]> = [
   ['a run of a gate on a date', /\bgate\s+\d{4}-\d\d-\d\d/],
   // A section of a plan by its number: "(14.5)", "organization (17.6), shared". A version has a part more or starts
   // with 0 ("(3.90.2)", "(0.10)"), and a call or a scale has a name before its parenthesis ("daysAgo(1.1)")
-  ['a section of a plan by its number', /(?<![\w$.])\([1-9]\d?\.\d{1,2}\)/],
+  [SECTION, /(?<![\w$.])\([1-9]\d?\.\d{1,2}\)/],
+  // What staging or the stand showed on a day, as the origin of the code: "on 2026-10-16 a full staging disk stopped
+  // the queues", "the SSH sign-ins on staging from 2026-10-16". The reason holds whatever day it was seen on
+  [
+    'what staging or the stand showed on a date',
+    /\b(?:staging|the stand)\b[^.;]{0,60}\b\d{4}-\d\d-\d\d\b|\b\d{4}-\d\d-\d\d\b[^.;]{0,60}\b(?:staging|the stand)\b/,
+  ],
   [
     'a mark that opens the name of a test',
     new RegExp(String.raw`\b(?:it|describe|test)(?:\.\w+)?\(\s*['"\x60]${MARK}:`),
@@ -193,7 +242,11 @@ const ITEM_MARKS: ReadonlyArray<readonly [string, RegExp]> = [
   ['a finding of a test run by its number', /\bfindings? \d+\b|\(e2e (?:finding\b|[\w-]+,)/],
 ];
 
-const marksOf = (line: string) => ITEM_MARKS.filter(([, pattern]) => pattern.test(line)).map(([what]) => what);
+/** The marks a text carries. A document numbers its own sections ("### 12.2"), so its "(12.2)" is no plan's. */
+const marksOf = (line: string, kind: CommentKind = 'code') =>
+  ITEM_MARKS.filter(([what, pattern]) => !(kind === 'prose' && what === SECTION) && pattern.test(line)).map(
+    ([what]) => what,
+  );
 
 describe('the comments and the names of the tests', () => {
   it.each([
@@ -207,7 +260,7 @@ describe('the comments and the names of the tests', () => {
     ],
     ['/*\n * the one cut in two (H1,\n * L2) reads whole\n */', 'a mark in parentheses'],
   ])('reads a comment whole, where a line break cut a mark in two: %j', (source, what) => {
-    expect(source.split('\n').flatMap(marksOf)).not.toContain(what);
+    expect(source.split('\n').flatMap((line) => marksOf(line))).not.toContain(what);
     expect(commentsOf(source).flatMap(({ text }) => marksOf(text))).toContain(what);
   });
 
@@ -229,14 +282,69 @@ describe('the comments and the names of the tests', () => {
   });
 
   it('name no item of a review or a plan by its mark', () => {
-    const found = FILES_AND_TESTS.flatMap((file) => findingsOf(file, marksOf));
+    const found = READ_FOR_MARKS.flatMap((file) => findingsOf(file, marksOf));
     expect(found).toEqual([]);
+  });
+
+  it('reads the comments outside the sources too, AGENTS.md among them', () => {
+    expect(OUTSIDE).toEqual(
+      expect.arrayContaining([
+        'AGENTS.md',
+        'apps/docs/.storybook/main.ts',
+        'apps/docs/.storybook/manager-head.html',
+        'apps/docs/i18n/uk/Introduction.mdx',
+        'apps/docs/typedoc/readmeText.mjs',
+        'apps/docs/typedoc/packages-overview.md',
+        'apps/docs/tests/fontLicences.test.ts',
+        'scripts/openapi/payments.ts',
+      ]),
+    );
+    expect(OUTSIDE.filter((file) => file.includes('/src/'))).toEqual([]);
+    expect(() => filesIn('apps/docs/a-folder-that-moved')).toThrow(/ENOENT/);
+  });
+
+  it('reads the comments of a page whole, and a document by its paragraphs', () => {
+    expect(['apps/docs/.storybook/manager-head.html', 'AGENTS.md', 'scripts/generate-openapi.ts'].map(kindOf)).toEqual([
+      'markup',
+      'prose',
+      'code',
+    ]);
+    const page = [
+      '<!-- A comment of a page',
+      '     on two lines -->',
+      '<link rel="icon" href="icon.svg" />',
+      '<script>',
+      '  // A comment of its script',
+      '</script>',
+    ];
+    expect(commentsOf(page.join('\n'), 'markup')).toEqual([
+      { line: 1, text: 'A comment of a page on two lines' },
+      { line: 5, text: 'A comment of its script' },
+    ]);
+    expect(commentsOf('# Title\n\nA paragraph\nof two lines.\n', 'prose')).toEqual([
+      { line: 1, text: '# Title' },
+      { line: 3, text: 'A paragraph of two lines.' },
+    ]);
+    expect(
+      commentsOf('<!-- a full staging\n     disk on 2026-10-16 -->', 'markup').flatMap(({ text }) => marksOf(text)),
+    ).toEqual(['what staging or the stand showed on a date']);
+  });
+
+  it('lets a document number its own sections, and nothing else', () => {
+    expect(marksOf('as section (12.2) below says', 'prose')).toEqual([]);
+    expect(marksOf('as section (12.2) below says')).toEqual([SECTION]);
+    expect(marksOf('one free signature before an EVM payment (F8): the wallet', 'prose')).toEqual([
+      'a mark in parentheses',
+    ]);
   });
 
   it('reads the tests too, but not this file', () => {
     expect(FILES_AND_TESTS).toContain('packages/nova-payments/src/utils/walletErrors.test.ts');
     expect(FILES_AND_TESTS).toContain('packages/quasar-sdk/src/__tests__/checkout.test.ts');
     expect(FILES_AND_TESTS).not.toContain(SELF);
+    expect(READ_FOR_MARKS).toEqual(
+      expect.arrayContaining(['AGENTS.md', 'apps/docs/.storybook/sameVersions.test.ts', 'scripts/generate-openapi.ts']),
+    );
   });
 
   it.each([
@@ -467,6 +575,24 @@ describe('the comments and the names of the tests', () => {
     ['// TESTS-API-7: the route answered 500 to a refusal', 'an item of a review list'],
     ['// The stream of the checkout closes on a final status (STREAM-1)', 'an item of a review list'],
     ['* api-guard-docs-2: the guard names the weight of each route', 'an item of a review list'],
+    [
+      '// on 2026-10-16 a full staging disk stopped the queues that way without one alert.',
+      'what staging or the stand showed on a date',
+    ],
+    [
+      '<!-- reading only /var lost the SSH sign-ins on staging from 2026-10-16 -->',
+      'what staging or the stand showed on a date',
+    ],
+    ['// the refund went out twice on the stand on 2026-11-20', 'what staging or the stand showed on a date'],
+    [
+      '// No hosted error tracker (owner 2026-11-10): server errors are',
+      'the stand, a live test or the owner as the origin',
+    ],
+    [
+      'refused (other 4xx: `error` set, back to the payment) or `destroy` (F8); after the hour',
+      'a mark in parentheses',
+    ],
+    ['Review N1–N9 ("every transfer that reached a merchant is recorded"):', 'a mark called a review'],
   ])('finds %j', (line, what) => {
     expect(marksOf(line)).toContain(what);
   });
@@ -547,6 +673,10 @@ describe('the comments and the names of the tests', () => {
     'transform: scaleX(0.92);',
     '// Target Size (Minimum), success criterion 2.5.8 (2.5.8) of WCAG 2.2',
     '// The gate of the deploy refuses a release whose manifest names no digest',
+    '- staging uses 86400 seconds (24 hours / daily) and production uses 21600 seconds (6 hours)',
+    '// a full disk stops the queues that way without one alert.',
+    '// Sources, read on 2026-10-15: the lists of the networks and their feeds; staging reads them too',
+    '- a page to the engineer on call for an outage of the engine (P0/P1), a ticket for the rest',
   ])('leaves alone %j', (line) => {
     expect(marksOf(line)).toEqual([]);
   });
@@ -559,10 +689,19 @@ describe('the comments and the names of the tests', () => {
  * comma, a semicolon or a colon.
  */
 const TAIL = /^\s*(?:\*|\/\/)\s*[.,;:]\s+[^\s*]/;
+/** The files read for tails: those with the comments of code, in the sources and outside them, a document left out. */
+const READ_FOR_TAILS = [...FILES_AND_TESTS, ...OUTSIDE.filter((file) => kindOf(file) !== 'prose')];
 
 describe('the comments a mark was taken out of', () => {
+  it('reads the code outside the sources too, and no document', () => {
+    expect(READ_FOR_TAILS).toEqual(
+      expect.arrayContaining(['apps/docs/.storybook/manager-head.html', 'apps/docs/typedoc/readmeText.mjs']),
+    );
+    expect(READ_FOR_TAILS).not.toContain('AGENTS.md');
+  });
+
   it('open no line with the punctuation the mark left behind', () => {
-    const found = FILES_AND_TESTS.flatMap((file) =>
+    const found = READ_FOR_TAILS.flatMap((file) =>
       readFileSync(join(ROOT, file), 'utf8')
         .split('\n')
         .flatMap((line, index) => (TAIL.test(line) ? [`${file}:${index + 1}`] : [])),

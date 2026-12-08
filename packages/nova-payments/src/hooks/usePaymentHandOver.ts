@@ -56,13 +56,13 @@ const addressOf = (account: string) => account.split(':').at(-1) ?? account;
 
 /**
  * Hands the invoice's payments to the app's Pulsar store, where Nova Transactions shows their toasts. A payment the
- * wallet sends goes over at once, the checkout open or not: handed over only when the checkout closed before Quasar
- * settled it, a payment showed no toast. A payment the page did not send (a QR code, a relayed signature, another tab)
- * goes over once Quasar records it, with its hash and the wallet that paid: only while the page watched the invoice
- * take it, never for an invoice paid before the page opened it, and not when this page sent a payment of its own (a new
- * hash is a speed-up, which Pulsar's tracker of that payment follows). Each payment goes over once. How a payment
- * ended, as Quasar knows it, ends its transaction in the store (`updateTxParams` of `pulsar`): Pulsar reads it through
- * the page's own nodes, which may not answer.
+ * wallet sends goes over at once, the checkout open or not: a payment handed over only when the checkout closed before
+ * Quasar settled it showed no toast. A payment the page did not send (a QR code, a relayed signature, another tab) goes
+ * over once Quasar records it, with its hash and the wallet that paid: only while the page watched the invoice take
+ * it, never for an invoice paid before the page opened it, and not when this page sent a payment of its own (a new hash
+ * is a speed-up, which Pulsar's tracker of that payment follows). Each payment goes over once. How a payment ended, as
+ * Quasar knows it, ends its transaction in the store (`updateTxParams` of `pulsar`): Pulsar reads it through the
+ * page's own nodes, which may not answer.
  *
  * Side effects: on hand-over, a pending transaction in the Pulsar store and its tracker; on its end, what became of it.
  *
