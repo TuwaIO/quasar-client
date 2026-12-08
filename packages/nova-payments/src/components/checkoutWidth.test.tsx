@@ -31,7 +31,7 @@ function frameClasses(display: CheckoutContextValue['display']) {
 
 afterEach(() => unmount());
 
-// Showcase review, 2026-10-29: on a 768 px window with page padding the inline checkout kept 760 px and overflowed
+// On a 768 px window with page padding the inline checkout kept 760 px and overflowed
 describe('the width of the checkout', () => {
   it.each(['inline'] as const)('%s: 760 px, never wider than its place', (display) => {
     const { frame, section } = checkoutWidthClasses(display);
@@ -132,8 +132,7 @@ describe('the Solana Pay step in a narrow screen area', () => {
   });
 });
 
-// Owner test 2026-11-09, finding 2: "SOL · Solana Devnet · kPBj…F1DX" broke inside, the address over two lines and a
-// "·" at the start of the second line
+// "SOL · Solana Devnet · kPBj…F1DX" broke inside, the address over two lines and a "·" at the start of the second line
 describe('the line under the amount of the QR code', () => {
   it('keeps every part in one piece, each with the "·" after it, and wraps only between them', () => {
     const quote = {

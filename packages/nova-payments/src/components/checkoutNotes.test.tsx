@@ -43,13 +43,13 @@ const NOT_RECEIVED =
 const CLOSED =
   'Quasar did not find this payment on the network within 24 hours and no longer checks it. If it left your wallet, contact Cosmos with the transaction hash.';
 
-/** A transaction another invoice handed over first, while Quasar decides (M3). */
+/** A transaction another invoice handed over first, while Quasar decides. */
 const TAKEN_ELSEWHERE =
   'This transaction was handed over for another invoice first. Quasar credits it to the invoice the wallet that sent it confirmed, and this page shows the result while it follows the payment. Do not pay again; if your payment does not show here, contact Cosmos with the transaction hash.';
-/** A transaction Quasar credited to another invoice (M3). */
+/** A transaction Quasar credited to another invoice. */
 const PAYS_ANOTHER =
   'This transaction pays another invoice. If it was your payment for this one, contact Cosmos with the transaction hash.';
-/** A confirmed payment Quasar has not recorded, without promising retries (M1). */
+/** A confirmed payment Quasar has not recorded, without promising retries. */
 const SETTLEMENT_FAILED =
   'The network confirmed your payment, but Quasar has not recorded it. Do not pay again; contact Cosmos with the transaction hash.';
 /** The errors of a payment that left the wallet and may still pay the invoice, with what the checkout says. */

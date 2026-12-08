@@ -364,10 +364,10 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
       await refuseSafe();
       await onChain(evm.chainId);
       if (evm.token === 'native') {
-        // The gas limit comes from the app's RPC, not the wallet: OneKey's own limit left a payment to a merchant with an
-        // EIP-7702 delegation out of gas (owner test 2026-11-05, finding 5). A failed estimate leaves it to the wallet.
-        // A token transfer runs no code of the recipient, and its gas stays the wallet's (review 11-10: MetaMask's own
-        // margin covers a balance slot written from zero, which 25% over an earlier estimate may not)
+        // The gas limit comes from the app's RPC, not the wallet: OneKey's own limit left a payment to a merchant with
+        // an EIP-7702 delegation out of gas. A failed estimate leaves it to the wallet. A token transfer runs no code
+        // of the recipient, and its gas stays the wallet's: MetaMask's own margin covers a balance slot written from
+        // zero, which 25% over an earlier estimate may not
         const gas = await gasLimit(config, account as Address, evm);
         return sendTransaction(config, {
           account: account as Address,

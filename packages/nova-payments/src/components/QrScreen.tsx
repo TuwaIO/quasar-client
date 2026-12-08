@@ -156,7 +156,7 @@ export function QrScreen() {
               </span>
             </div>
             {/* Each part in one piece with its "·", wrapping only between them: the address broke over two lines with a
-                "·" at the start of the second (owner test 2026-11-09, finding 2) */}
+                "·" at the start of the second */}
             <div
               data-qr-line
               className={cn(

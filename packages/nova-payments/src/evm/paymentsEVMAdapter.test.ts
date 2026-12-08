@@ -132,9 +132,9 @@ describe('paymentsEVMAdapter', () => {
     });
   });
 
-  // Owner test 2026-11-05, finding 5: OneKey sent 0.0033 ETH to a merchant whose address is a MetaMask smart account
-  // (EIP-7702 delegation), with a gas limit of 21 862 it chose itself. Receiving ETH there runs the delegated code and
-  // costs 24 393: the transaction reverted out of gas, and the buyer paid the fee for nothing
+  // OneKey sent 0.0033 ETH to a merchant whose address is a MetaMask smart account (EIP-7702 delegation), with a gas
+  // limit of 21 862 it chose itself. Receiving ETH there runs the delegated code and costs 24 393: the transaction
+  // reverted out of gas, and the buyer paid the fee for nothing
   it("gives the wallet the gas limit the app's RPC estimates, with headroom, so a delegated recipient gets its gas", async () => {
     const adapter = paymentsEVMAdapter(config);
     wagmi.estimateGas.mockResolvedValue(24_393n);
@@ -152,8 +152,8 @@ describe('paymentsEVMAdapter', () => {
     expect(gas).toBeGreaterThan(24_393n);
   });
 
-  // Review 11-10: a token transfer runs no code of the recipient, and the wallet's own margin (MetaMask's 1.5) covers a
-  // balance slot written from zero, which a 25% margin on an estimate made while it held tokens does not
+  // A token transfer runs no code of the recipient, and the wallet's own margin (MetaMask's 1.5) covers a balance slot
+  // written from zero, which a 25% margin on an estimate made while it held tokens does not
   it("leaves the gas of a token transfer to the wallet's own estimate", async () => {
     const adapter = paymentsEVMAdapter(config);
     wagmi.writeContract.mockResolvedValue('0xtoken');

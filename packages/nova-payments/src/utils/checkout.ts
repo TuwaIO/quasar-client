@@ -112,8 +112,8 @@ export function checkoutScreen(
   if (choices.labelsReady === false && state.phase !== 'error') return 'loading';
   // `unconfirmed` is newer than some `@tuwaio/quasar-sdk` alphas: compare it as a string
   if ((state.phase as string) === 'unconfirmed') {
-    // The payment left the wallet and only Quasar is out of reach for a moment: nothing to check or do. A warning with "The
-    // payment did not leave my wallet" under it, seen live, told a buyer whose money had gone the opposite
+    // The payment left the wallet and only Quasar is out of reach for a moment: nothing to check or do. A warning with
+    // "The payment did not leave my wallet" under it told a buyer whose money had gone the opposite
     return unconfirmedFollowUp(state.error) === 'retrying' ? 'confirm' : 'unconfirmed';
   }
   // The payment the buyer was watching failed for good and the invoice still takes one: the status stays where it was

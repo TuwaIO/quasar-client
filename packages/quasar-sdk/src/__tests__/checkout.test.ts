@@ -1192,7 +1192,7 @@ describe('createCheckoutStore: payments on their way and why they failed', () =>
         rejectedPayments: [rejection('0xfaster', 'no_matching_transfer', true, { original: '0xfeed' })],
       }),
     );
-    // It succeeded on chain without paying the invoice: it may have moved money (F9)
+    // It succeeded on chain without paying the invoice: it may have moved money
     expect(spedUp.getState()).toMatchObject({
       paymentOnTheWay: false,
       error: { code: 'payment_mismatch', reason: 'no_matching_transfer' },

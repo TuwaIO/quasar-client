@@ -43,7 +43,7 @@ describe('walletErrorKind', () => {
     expect(walletErrorKind({ message: 'wrapped', cause: { name } })).toBe(kind);
   });
 
-  // MetaMask's own refusal of an account: the live test of automatic payments got "Something went wrong" for it
+  // MetaMask's own refusal of an account, which the page read as "Something went wrong"
   it('knows an account the wallet has not allowed here', () => {
     expect(walletErrorKind({ code: 4100, message: 'not authorized' })).toBe('notAuthorized');
     expect(walletErrorKind({ name: 'UnauthorizedProviderError', cause: { code: 4100 } })).toBe('notAuthorized');

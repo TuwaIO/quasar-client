@@ -7,9 +7,9 @@ import { errorChain } from '@tuwaio/orbit-core';
 /**
  * Why a wallet request did not go through: `declined` by the buyer, `unsupported` by the wallet, `wrongNetwork` when it
  * was on another network than the request, `switchFailed` when it did not switch to the network of the request,
- * `notAuthorized` when it has not allowed
- * the account for the site (EIP-1193 4100), `alreadyPending` when another request of the site still waits in it,
- * `sentUnconfirmed` when it sent a payment that is not confirmed yet (it may still land), or `failed`.
+ * `notAuthorized` when it has not allowed the account for the site (EIP-1193 4100), `alreadyPending` when another
+ * request of the site still waits in it, `sentUnconfirmed` when it sent a payment that is not confirmed yet (it may
+ * still land), or `failed`.
  */
 export type PaymentWalletErrorKind =
   | 'declined'
@@ -75,18 +75,17 @@ const field = (value: unknown, key: string): unknown =>
  * Why a wallet request failed, from the error the wallet library threw and the causes it wraps, whichever of them names
  * it: EIP-1193 code `4001` and viem's `UserRejectedRequestError`, and the "user rejected" messages of Wallet Standard
  * wallets, are `declined`. A request the wallet already has waiting (code `-32002`) is `alreadyPending`, also inside a
- * failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the network of the payment is not in the
- * wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code) and `ConnectorNotConnectedError` (that
- * config has no connection of the wallet) are `unsupported`, as is a wallet that does not know the request (codes 4200,
- * -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are `wrongNetwork`; `SwitchChainError`,
+ * failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the network of the payment is not in
+ * the wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code) and `ConnectorNotConnectedError`
+ * (that config has no connection of the wallet) are `unsupported`, as is a wallet that does not know the request (codes
+ * 4200, -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are `wrongNetwork`; `SwitchChainError`,
  * `SwitchChainNotSupportedError` and codes `4900` and `4901` (the wallet reaches no network, or not the network of the
- * request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that the page never
- * says a payment failed, or that a fee was spent, about a request that never left the wallet.
+ * request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that the page never says a payment
+ * failed, or that a fee was spent, about a request that never left the wallet.
  *
  * Side effects: in development (`NODE_ENV` is `development`), a failure it cannot name logs to the console, and a
- * `ConnectorNotConnectedError` logs a `console.error`:
- * the app gave `NovaPaymentsProvider` an EVM adapter built on another wagmi config than the one its wallet connection
- * (its Satellite EVM adapter) uses.
+ * `ConnectorNotConnectedError` logs a `console.error`: the app gave `NovaPaymentsProvider` an EVM adapter built on
+ * another wagmi config than the one its wallet connection (its Satellite EVM adapter) uses.
  *
  * @param error - What the wallet library threw.
  * @returns The kind.

@@ -14,10 +14,10 @@ import {
   underpaidRest,
 } from './outcome';
 
-/** What the checkout says about a transaction another invoice handed over first (M3). */
+/** What the checkout says about a transaction another invoice handed over first. */
 const TAKEN_ELSEWHERE =
   'This transaction was handed over for another invoice first. Quasar credits it to the invoice the wallet that sent it confirmed, and this page shows the result while it follows the payment. Do not pay again; if your payment does not show here, contact Cosmos with the transaction hash.';
-/** What the checkout says about a confirmed payment Quasar has not recorded, without promising retries (M1). */
+/** What the checkout says about a confirmed payment Quasar has not recorded, without promising retries. */
 const SETTLEMENT_FAILED =
   'The network confirmed your payment, but Quasar has not recorded it. Do not pay again; contact Cosmos with the transaction hash.';
 

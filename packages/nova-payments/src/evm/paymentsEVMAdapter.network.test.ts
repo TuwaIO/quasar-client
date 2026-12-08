@@ -1,9 +1,9 @@
 /**
  * @file The network of the wallet before a request bound to one, through the real wagmi: its mock connector keeps the
- * network the wallet is on and switches it, and what it forwards to a node (signatures, transactions, reads) is answered
- * here. Owner test 2026-11-05, finding 6: MetaMask on a phone, through WalletConnect, stayed on another network; wagmi
- * refused the signature before the wallet saw it (`ConnectorChainMismatchError`), and the buyer got an error with
- * nothing in the wallet.
+ * network the wallet is on and switches it, and what it forwards to a node (signatures, transactions, reads) is
+ * answered here. When MetaMask on a phone, through WalletConnect, stayed on another network, wagmi refused the
+ * signature before the wallet saw it (`ConnectorChainMismatchError`), and the buyer got an error with nothing in the
+ * wallet.
  */
 import type { TransferAuthorizationTypedData } from '@tuwaio/quasar-sdk/checkout';
 import { type Config, connect, createConfig, getConnection, http, mock } from '@wagmi/core';

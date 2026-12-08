@@ -86,8 +86,8 @@ const setup = (initial: Partial<State> = {}) => {
 
 afterEach(unmount);
 
-// Owner test 2026-11-09, finding 3: no Pulsar toast for any crypto payment. A payment went to Pulsar only when the
-// checkout closed before Quasar settled it, and a QR payment never did
+// No Pulsar toast came for any crypto payment while a payment went to Pulsar only when the checkout closed before
+// Quasar settled it, and a QR payment never did
 describe('usePaymentHandOver', () => {
   it('hands a payment to Pulsar as soon as the wallet sends it, with the checkout open', async () => {
     const { renderHook, injected } = setup();
