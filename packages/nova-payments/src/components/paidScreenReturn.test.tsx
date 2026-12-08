@@ -61,9 +61,8 @@ function paid(
 
 afterEach(() => unmount());
 
-// After paying for quota in the dashboard, the checkout counted down and loaded the billing page again
-// (its successUrl), closing everything at once. A checkout opened as a modal belongs to the page under it
-// Found on the stand: a receipt opened from its link hours after the payment said it came just now
+// A receipt opened from its link hours after the payment said it came just now: it shows when the invoice was paid,
+// whenever it is opened
 describe('the time of a paid invoice', () => {
   const textOf = (tree: unknown) =>
     fixture
@@ -170,8 +169,8 @@ describe('the transfers of a paid invoice', () => {
     ]);
   });
 
-  // The owner's pass of the stand, an invoice paid in two transfers: each amount stood at the right edge, the link of
-  // its transaction under it at the left (the link is a block of its own), unlike the sender's link at the right
+  // An invoice paid in two transfers: each amount stood at the right edge, the link of its transaction under it at the
+  // left (the link is a block of its own), unlike the sender's link at the right
   it('keeps the transaction of each transfer at the right edge, under its amount, as the sender', () => {
     paid('page', 0);
     const checkout = {
@@ -209,6 +208,8 @@ describe('the transfers of a paid invoice', () => {
   });
 });
 
+// After paying for quota in the dashboard, the checkout counted down and loaded the billing page again
+// (its successUrl), closing everything at once. A checkout opened as a modal belongs to the page under it
 describe('the way back after paying', () => {
   it('in a modal: Close, no countdown and no link that loads the page again', () => {
     const { tree, close, links } = paid('modal', 0);

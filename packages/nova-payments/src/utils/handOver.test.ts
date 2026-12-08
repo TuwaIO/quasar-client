@@ -62,9 +62,9 @@ describe('handOverPayment', () => {
     ]);
   });
 
-  // The owner's pass of the stand: a transfer from a wallet that had not confirmed the invoice went through and paid
-  // nothing, and its toast read "Success · Payment to TUWA" beside the page's "Your payment could not be confirmed". The
-  // toast names the transfer in each of its states; the page tells what it did to the invoice
+  // A transfer from a wallet that had not confirmed the invoice went through and paid nothing, and its toast read
+  // "Success · Payment to TUWA" beside the page's "Your payment could not be confirmed". The toast names the
+  // transfer in each of its states; the page tells what it did to the invoice
   it('names the transfer, not the payment, in each state of its toast, in the language of the checkout', async () => {
     const { ukLabels } = await import('../i18n/uk');
     const { adapter, pulsar } = setup();

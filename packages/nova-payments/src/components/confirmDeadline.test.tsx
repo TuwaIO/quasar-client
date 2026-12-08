@@ -329,8 +329,8 @@ describe('the minutes left announced to screen readers', () => {
     expect(heardAt('confirm')).toBe('');
   });
 
-  // The owner's pass of the stand: the live region still said "1 minute left to pay" minutes after the invoice expired,
-  // where a screen reader reading the page would find it
+  // The live region still said "1 minute left to pay" minutes after the invoice expired, where a screen reader reading
+  // the page would find it
   it('are left behind once the deadline passed', () => {
     const liveRegion = () =>
       fixture
