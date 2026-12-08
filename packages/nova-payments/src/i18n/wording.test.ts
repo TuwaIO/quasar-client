@@ -69,3 +69,27 @@ describe('what the checkout says of Quasar and the money', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+/**
+ * The stem of the word the page gives a payment Quasar could not confirm, in each language of the checkout: «Unconfirmed»,
+ * «Не підтверджено», «Unbestätigt», «Sin confirmar», «Non confermato», 未确认.
+ */
+const VERDICT_STEM: Record<string, RegExp> = {
+  en: /confirm/i,
+  uk: /підтверд/i,
+  de: /bestätig/i,
+  es: /confirm/i,
+  it: /conferm/i,
+  'zh-CN': /确认/,
+};
+
+// The toast of a transfer that went through stands beside the page, which may say that Quasar could not confirm the
+// payment: the toast tells what the network did, the page what it did to the invoice. «Transfer confirmed» beside
+// «Unconfirmed» told the buyer both
+describe('the title of a transfer that went through', () => {
+  it.each(Object.keys(VERDICT_STEM))('in %s names the merchant and no confirmation', async (locale) => {
+    const { txTitle } = (await loadLabels(locale)).pay;
+    expect(txTitle).toContain('{merchant}');
+    expect(txTitle).not.toMatch(VERDICT_STEM[locale]);
+  });
+});
