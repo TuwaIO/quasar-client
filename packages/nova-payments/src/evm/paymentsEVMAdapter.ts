@@ -143,6 +143,12 @@ async function isSafeThroughWalletConnect(connector: ReturnType<typeof getConnec
 /** How long the page waits for the bundler's price. */
 const GAS_PRICE_TIMEOUT_MS = 10_000;
 
+/**
+ * How long the page waits for a wallet to answer a network switch: the buyer may still be approving it in the wallet,
+ * and a wallet that never answers would hold the payment step for good.
+ */
+const SWITCH_TIMEOUT_MS = 60_000;
+
 /** One JSON-RPC request without params to the checkout's paymaster route, which also answers the bundler's price. */
 async function routeRequest(url: string, method: string): Promise<unknown> {
   const response = await fetch(url, {
@@ -168,12 +174,13 @@ async function routeRequest(url: string, method: string): Promise<unknown> {
  * one-time account: a key made in memory for the payment, delegated (EIP-7702) to `Simple7702Account` of EntryPoint 0.8,
  * whose user operation makes the one call Quasar authorized, through the checkout's paymaster route (the merchant's
  * paymaster and bundler); the key is never stored or sent. Before each of the four wallet requests, a wallet that reports
- * another network than the request's is asked to switch (wagmi would refuse the request before the wallet saw it); a
- * switch that fails is a `PaymentWalletError` of the kind `switchFailed`, a refused one stays `declined`, both with
- * `step: 'switch'`. A Safe wallet
- * is refused: it returns a Safe transaction hash, not the transaction Quasar follows. After a payment that reverted,
- * it tells whether its transfer ran out of the gas its wallet gave it, and the limit to set instead (`outOfGas`). Pass
- * it in `adapters` of `NovaPaymentsProvider`.
+ * another network than the request's is asked to switch (wagmi would refuse the request before the wallet saw it), and
+ * its network is read from it again once it answers: a switch that fails, that the wallet answers and does not make, or
+ * that it does not answer within a minute is a `PaymentWalletError` of the kind `switchFailed`, a refused one stays
+ * `declined`, both with `step: 'switch'`, and the request is never made. `switchChain` switches the same way. A Safe
+ * wallet is refused: it returns a Safe transaction hash, not the transaction Quasar follows. After a payment that
+ * reverted, it tells whether its transfer ran out of the gas its wallet gave it, and the limit to set instead
+ * (`outOfGas`). Pass it in `adapters` of `NovaPaymentsProvider`.
  *
  * Side effects: RPC reads through the wagmi transports (`eth_estimateGas` before each transfer; the one-time account's
  * nonce and code; the transaction, its receipt and an `eth_estimateGas` of a payment that reverted); wallet prompts,
@@ -202,10 +209,60 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     }
   };
 
-  // wagmi refuses a request bound to a network when the wallet is on another one (`ConnectorChainMismatchError`), before
-  // the wallet sees it, and the page may not know: MetaMask on a phone, through WalletConnect, stayed on another network
-  // and the buyer got an error with nothing in the wallet (owner test 2026-11-05, finding 6). So the wallet is asked to
-  // switch first, and only when the network it reports is another one: a switch to where it is would prompt for nothing
+  // A switch the wallet answered is not always a switch it made: Phantom, asked for a network turned off in its Active
+  // networks, says that it moved there, answers the switch and moves back at once, and wagmi's switch ends at the first
+  // `chainChanged` to that network. So the network is read again from the wallet after the switch, and no request goes
+  // to a wallet on another network than the request's: a confirmation would be signed there, a payment sent there. A
+  // refusal stays a refusal, of the switch and not of the request that never showed; a request already waiting stays
+  // one; anything else, and a switch the wallet never answers, is a switch that did not happen
+  const switchTo = async (chainId: number) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unanswered = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(
+          new PaymentWalletError('switchFailed', `The wallet did not answer the switch to ${chainId}`, {
+            step: 'switch',
+          }),
+        );
+      }, SWITCH_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([switchChain(config, { chainId }), unanswered]);
+    } catch (error) {
+      if (error instanceof PaymentWalletError && error.step === 'switch') throw error;
+      const kind = walletErrorKind(error);
+      if (kind === 'declined') {
+        throw new PaymentWalletError('declined', `The wallet declined the switch to ${chainId}`, {
+          cause: error,
+          step: 'switch',
+        });
+      }
+      if (kind !== 'failed' && kind !== 'switchFailed') throw error;
+      throw new PaymentWalletError('switchFailed', `The wallet did not switch to ${chainId}`, {
+        cause: error,
+        step: 'switch',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    let reported: number | undefined;
+    try {
+      reported = await getConnection(config).connector?.getChainId();
+    } catch {
+      // A wallet that does not tell its network: wagmi's own check decides
+      return;
+    }
+    if (reported !== undefined && reported !== chainId) {
+      throw new PaymentWalletError('switchFailed', `The wallet stayed on ${reported}, not ${chainId}`, {
+        step: 'switch',
+      });
+    }
+  };
+
+  // wagmi refuses a request bound to a network when the wallet is on another one (`ConnectorChainMismatchError`),
+  // before the wallet sees it, and the page may not know: MetaMask on a phone, through WalletConnect, stayed on another
+  // network and the buyer got an error with nothing in the wallet. So the wallet is asked to switch first, and only
+  // when the network it reports is another one: a switch to where it is would prompt for nothing
   const onChain = async (chainId: number) => {
     let current: number | undefined;
     try {
@@ -215,24 +272,7 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
       return;
     }
     if (current === undefined || current === chainId) return;
-    try {
-      await switchChain(config, { chainId });
-    } catch (error) {
-      // A refusal stays a refusal, of the switch and not of the request that never showed; a request already waiting
-      // stays one; anything else is a switch that did not happen
-      const kind = walletErrorKind(error);
-      if (kind === 'declined') {
-        throw new PaymentWalletError('declined', `The wallet declined the switch to ${chainId}`, {
-          cause: error,
-          step: 'switch',
-        });
-      }
-      if (kind !== 'failed') throw error;
-      throw new PaymentWalletError('switchFailed', `The wallet did not switch to ${chainId}`, {
-        cause: error,
-        step: 'switch',
-      });
-    }
+    await switchTo(chainId);
   };
 
   // A batch's transaction still reaches Quasar when it comes. A failed read says nothing about the batch: a dropped session or
@@ -316,7 +356,7 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     },
 
     switchChain: async (chainId) => {
-      await switchChain(config, { chainId: evmChainId(chainId) });
+      await switchTo(evmChainId(chainId));
     },
 
     sendTransfer: async ({ instructions, account }) => {

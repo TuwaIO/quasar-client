@@ -269,6 +269,8 @@ export type NovaPaymentsLabels = {
     solanaHintSolflare: string;
     /** In other Solana wallets: `{wallet}` (default: `Choose the network in the settings of {wallet}.`) */
     solanaHintOther: string;
+    /** Under a switch Phantom did not make, on a network it has: where it turns the network on (default: `In Phantom, turn the network on in Settings › Active networks. For a test network, also turn on Settings › Developer Settings › Testnet Mode.`) */
+    evmHintPhantom: string;
     /** Heading of a short balance (default: `Not enough`) */
     notEnough: string;
     /** The balance: `{amount}`, `{network}` (default: `Your wallet has {amount} on {network}`) */

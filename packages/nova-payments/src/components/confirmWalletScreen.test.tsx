@@ -46,6 +46,7 @@ function step(
     phase?: string;
     error?: { code: string; message: string; reason?: string } | null;
     connectorType?: string;
+    walletId?: string;
     walletChainId?: string;
     confirmedWallets?: string[];
     storePayer?: string;
@@ -85,8 +86,13 @@ function step(
         family: 'eip155',
         address: PAYER,
         chainId: options.walletChainId ?? BASE,
-        name: options.connectorType === 'evm:coinbase' ? 'Coinbase Wallet' : 'MetaMask',
-        walletId: 'metamask',
+        name:
+          options.walletId === 'phantom'
+            ? 'Phantom'
+            : options.connectorType === 'evm:coinbase'
+              ? 'Coinbase Wallet'
+              : 'MetaMask',
+        walletId: options.walletId ?? 'metamask',
         connectorType: options.connectorType ?? 'evm:metamask',
       } as never,
       setConfirmWallet: vi.fn(),
@@ -116,6 +122,26 @@ const MOVES_BEFORE_SIGNING: Record<CheckoutLocale, string> = {
 // A free signature before an EVM payment the buyer's wallet sends, right after the wallet and the
 // method, before the price; one per invoice and wallet
 describe('the step that confirms the paying wallet', () => {
+  // Phantom answers a switch to a network turned off in its Active networks and stays where it was: only the buyer can
+  // turn the network on
+  it('tells a buyer of Phantom where to turn the network on, under a switch the wallet did not make', () => {
+    const values = { wallet: 'Phantom', network: 'Base', merchant: 'Cosmos' };
+    const hint = defaultLabels.pay.evmHintPhantom;
+    expect(hint).toContain('Settings › Active networks');
+    const errors = (tree: unknown) =>
+      fixture.ofType(tree, ScreenError).map((element) => {
+        const props = (element as ReactElement<Props>).props;
+        return { text: props.children, hint: props.hint ?? null };
+      });
+    const { tree } = step({ walletId: 'phantom', walletChainId: 'eip155:1', flow: { problem: 'switchFailed' } });
+    expect(errors(tree)).toEqual([{ text: formatLabel(defaultLabels.payerProof.wrongNetwork, values), hint }]);
+    // Not under a switch the buyer declined, and not for another wallet: the refusal shows without it
+    const declined = step({ walletId: 'phantom', walletChainId: 'eip155:1', flow: { problem: 'switchDeclined' } });
+    expect(errors(declined.tree)).toEqual([{ text: expect.any(String), hint: null }]);
+    const other = step({ walletChainId: 'eip155:1', flow: { problem: 'switchFailed' } });
+    expect(errors(other.tree)).toEqual([{ text: expect.any(String), hint: null }]);
+  });
+
   it('says what it is in one sentence, and what the wallet signs: invoice, seller, amount and wallet', () => {
     const { text, tree } = step();
     const content = fixture.ofType(tree, ScreenContent)[0] as ReactElement<Props>;

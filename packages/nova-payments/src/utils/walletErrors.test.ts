@@ -19,6 +19,16 @@ describe('walletErrorKind', () => {
     expect(walletErrorKind({ message: 'wrapped', cause: { code } })).toBe('unsupported');
   });
 
+  // EIP-1193: 4900, the wallet is connected to no network; 4901, not to the network of the request. Nothing went on
+  // it, and the buyer switches the wallet as after a switch it did not make
+  it.each([4900, 4901])(
+    'calls a wallet not connected to the network of the request one that did not switch (%i)',
+    (code) => {
+      expect(walletErrorKind({ code, message: 'Disconnected' })).toBe('switchFailed');
+      expect(walletErrorKind({ message: 'wrapped', cause: { code } })).toBe('switchFailed');
+    },
+  );
+
   it('knows a wallet on another network than the request', () => {
     expect(walletErrorKind({ name: 'ConnectorChainMismatchError' })).toBe('wrongNetwork');
   });

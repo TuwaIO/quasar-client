@@ -149,6 +149,8 @@ export const deLabels: NovaPaymentsLabels = {
     solanaHintPhantom: 'In Phantom: Einstellungen › Entwicklereinstellungen › Testnet-Modus, dann {network}.',
     solanaHintSolflare: 'In Solflare: Einstellungen › Allgemein › Netzwerk › {cluster}.',
     solanaHintOther: 'Wählen Sie das Netzwerk in den Einstellungen von {wallet}.',
+    evmHintPhantom:
+      'Schalten Sie in Phantom das Netzwerk unter „Settings › Active networks“ ein. Für ein Testnetz schalten Sie zusätzlich „Settings › Developer Settings › Testnet Mode“ ein.',
     notEnough: 'Nicht genug',
     walletHas: 'Ihr Wallet enthält {amount} im Netzwerk {network}',
     shortBy: 'Es fehlen {short} von {need}.',

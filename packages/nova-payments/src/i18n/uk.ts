@@ -143,6 +143,8 @@ export const ukLabels: NovaPaymentsLabels = {
     solanaHintPhantom: 'У Phantom: Налаштування › Налаштування розробника › Режим тестової мережі, потім {network}.',
     solanaHintSolflare: 'У Solflare: Налаштування › Загальні › Мережа › {cluster}.',
     solanaHintOther: 'Оберіть мережу в налаштуваннях {wallet}.',
+    evmHintPhantom:
+      'У Phantom увімкніть мережу в «Settings › Active networks». Для тестової мережі також увімкніть «Settings › Developer Settings › Testnet Mode».',
     notEnough: 'Недостатньо коштів',
     walletHas: 'У гаманці {amount} у мережі {network}',
     shortBy: 'Бракує {short} до {need}.',

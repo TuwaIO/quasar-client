@@ -141,6 +141,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     solanaHintPhantom: '在 Phantom 中：设置 › 开发者设置 › 测试网模式，然后选择 {network}。',
     solanaHintSolflare: '在 Solflare 中：设置 › 通用 › 网络 › {cluster}。',
     solanaHintOther: '请在 {wallet} 的设置中选择网络。',
+    evmHintPhantom:
+      '在 Phantom 中，前往“Settings › Active networks”开启该网络。如为测试网络，还需开启“Settings › Developer Settings › Testnet Mode”。',
     notEnough: '余额不足',
     walletHas: '您的钱包在 {network} 上有 {amount}',
     shortBy: '距离 {need} 还差 {short}。',

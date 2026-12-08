@@ -9,6 +9,7 @@ import { formatFiat, minorToDecimal, shortAddress } from '../utils/format';
 import { methodFamily, networkName, payerFor } from '../utils/methods';
 import { addressOfWallet, isSameWallet } from '../utils/outcome';
 import { isConfirmationError, isSmartWallet, payerProofErrorText } from '../utils/payerProof';
+import { phantomNetworkHint } from '../utils/phantomNetwork';
 import { CapsLabel } from './CapsLabel';
 import { mono, smallAction } from './classes';
 import { FingerPrintIcon } from './icons';
@@ -93,6 +94,8 @@ export function ConfirmWalletScreen() {
       merchant,
     },
   );
+  // Where Phantom turns on the network it did not switch to, under the refusal that says so
+  const hint = error ? phantomNetworkHint(method.chainId, wallet, proof.problem, labels) : null;
   const values = { wallet: walletName, invoice, merchant };
   const asked = payerFor(wallet, method);
   const retry = () => {
@@ -183,7 +186,7 @@ export function ConfirmWalletScreen() {
               })}
             </p>
           )}
-          {error && <ScreenError>{error}</ScreenError>}
+          {error && <ScreenError hint={hint}>{error}</ScreenError>}
           {cannotConnect && <ScreenError>{labels.pay.connectUnavailable}</ScreenError>}
         </ScreenContent>
 

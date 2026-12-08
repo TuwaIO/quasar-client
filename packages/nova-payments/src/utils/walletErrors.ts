@@ -6,7 +6,8 @@ import { errorChain } from '@tuwaio/orbit-core';
 
 /**
  * Why a wallet request did not go through: `declined` by the buyer, `unsupported` by the wallet, `wrongNetwork` when it
- * was on another network than the request, `switchFailed` when it did not switch, `notAuthorized` when it has not allowed
+ * was on another network than the request, `switchFailed` when it did not switch to the network of the request,
+ * `notAuthorized` when it has not allowed
  * the account for the site (EIP-1193 4100), `alreadyPending` when another request of the site still waits in it,
  * `sentUnconfirmed` when it sent a payment that is not confirmed yet (it may still land), or `failed`.
  */
@@ -55,6 +56,11 @@ const CONNECTOR_NOT_CONNECTED = 'ConnectorNotConnectedError';
 const CHAIN_MISMATCH: ReadonlySet<unknown> = new Set(['ConnectorChainMismatchError', 'ChainMismatchError']);
 /** wagmi's and viem's errors of a network switch the wallet did not make, without the buyer refusing it. */
 const SWITCH_FAILED: ReadonlySet<unknown> = new Set(['SwitchChainError', 'SwitchChainNotSupportedError']);
+/**
+ * EIP-1193 `disconnected` (4900) and `chainDisconnected` (4901): the wallet reaches no network, or not the network of
+ * the request. Either way it is not where the page asked it to be, as after a switch it did not make.
+ */
+const NETWORK_UNREACHABLE: ReadonlySet<unknown> = new Set([4900, 4901]);
 /** EIP-1193 `unsupported method`, and JSON-RPC `method not found` and `method not supported`. */
 const UNSUPPORTED_CODES: ReadonlySet<unknown> = new Set([4200, -32601, -32004]);
 /** EIP-1193 `unauthorized`: the wallet has not allowed the account or the method for the site. */
@@ -72,8 +78,9 @@ const field = (value: unknown, key: string): unknown =>
  * failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the network of the payment is not in the
  * wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code) and `ConnectorNotConnectedError` (that
  * config has no connection of the wallet) are `unsupported`, as is a wallet that does not know the request (codes 4200,
- * -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are `wrongNetwork`; `SwitchChainError` and
- * `SwitchChainNotSupportedError` are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that the page never
+ * -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are `wrongNetwork`; `SwitchChainError`,
+ * `SwitchChainNotSupportedError` and codes `4900` and `4901` (the wallet reaches no network, or not the network of the
+ * request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that the page never
  * says a payment failed, or that a fee was spent, about a request that never left the wallet.
  *
  * Side effects: in development (`NODE_ENV` is `development`), a failure it cannot name logs to the console, and a
@@ -103,7 +110,9 @@ export function walletErrorKind(error: unknown): PaymentWalletErrorKind {
     return 'unsupported';
   }
   if (named((item) => CHAIN_MISMATCH.has(field(item, 'name')))) return 'wrongNetwork';
-  if (named((item) => SWITCH_FAILED.has(field(item, 'name')))) return 'switchFailed';
+  if (named((item) => SWITCH_FAILED.has(field(item, 'name')) || NETWORK_UNREACHABLE.has(field(item, 'code')))) {
+    return 'switchFailed';
+  }
   if (named((item) => field(item, 'code') === NOT_AUTHORIZED)) return 'notAuthorized';
   const notConnected = named((item) => field(item, 'name') === CONNECTOR_NOT_CONNECTED);
   if (notConnected) {

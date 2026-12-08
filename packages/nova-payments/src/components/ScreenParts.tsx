@@ -308,8 +308,11 @@ export function DetailsCard({ children, className }: { children: ReactNode; clas
   );
 }
 
-/** A refusal of the engine, announced to screen readers. @internal */
-export function ScreenError({ children }: { children: ReactNode }) {
+/**
+ * A refusal of the engine, announced to screen readers, with what the buyer can do about it (`hint`) on a line of its
+ * own under its words, read with them. @internal
+ */
+export function ScreenError({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   const context = useOptionalCheckoutContext();
   return (
     <p
@@ -320,6 +323,7 @@ export function ScreenError({ children }: { children: ReactNode }) {
       )}
     >
       {children}
+      {hint && <span className="novapay:mt-1 novapay:block">{hint}</span>}
     </p>
   );
 }

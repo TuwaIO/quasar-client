@@ -32,6 +32,7 @@ import { failedPaymentTx, restRateText } from '../utils/outcome';
 import { balanceShortfall, instructionsChainId, payPath, quoteAmounts, quoteRate } from '../utils/pay';
 import { payeeStatus } from '../utils/payee';
 import { isConfirmationError, isSmartWallet, needsPayerProof, payerProofErrorText } from '../utils/payerProof';
+import { phantomNetworkHint } from '../utils/phantomNetwork';
 import { problemText } from '../utils/problemText';
 import { solanaNetworkHint } from '../utils/solanaNetwork';
 import { CapsLabel } from './CapsLabel';
@@ -253,6 +254,9 @@ export function PayScreen() {
     shownError,
     outOfGas,
   );
+  // Where Phantom turns on the network it did not switch to, under the refusal that says so
+  const proofHint = proofError ? phantomNetworkHint(chainId, wallet, proof.problem, labels) : null;
+  const problemHint = problem ? phantomNetworkHint(chainId, wallet, payment.problem, labels) : null;
   // The last payment of this page ended without paying the invoice, and the screen says so: the button pays again
   const paysAgain =
     !payment.problem && (shownError?.code === 'payment_failed' || shownError?.code === 'payment_mismatch');
@@ -578,8 +582,8 @@ export function PayScreen() {
               {labels.payerProof.payNote}
             </p>
           )}
-          {proofError && <ScreenError>{proofError}</ScreenError>}
-          {problem && <ScreenError>{problem}</ScreenError>}
+          {proofError && <ScreenError hint={proofHint}>{proofError}</ScreenError>}
+          {problem && <ScreenError hint={problemHint}>{problem}</ScreenError>}
           {/* What the wallet sent, to look at: the refusal of a payment names its transaction when the network has it */}
           {!payment.problem && <FailedTransaction error={shownError} />}
           {cannotConnect && <ScreenError>{labels.pay.connectUnavailable}</ScreenError>}

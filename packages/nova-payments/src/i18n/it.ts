@@ -146,6 +146,8 @@ export const itLabels: NovaPaymentsLabels = {
     solanaHintPhantom: 'In Phantom: Impostazioni › Impostazioni sviluppatore › Modalità testnet, poi {network}.',
     solanaHintSolflare: 'In Solflare: Impostazioni › Generali › Rete › {cluster}.',
     solanaHintOther: 'Scegli la rete nelle impostazioni di {wallet}.',
+    evmHintPhantom:
+      'In Phantom, attiva la rete in «Settings › Active networks». Per una rete di test, attiva anche «Settings › Developer Settings › Testnet Mode».',
     notEnough: 'Saldo insufficiente',
     walletHas: 'Il tuo wallet ha {amount} su {network}',
     shortBy: 'Mancano {short} per arrivare a {need}.',
