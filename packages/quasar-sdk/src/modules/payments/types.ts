@@ -344,11 +344,13 @@ export interface Invoice {
    * its locked quote expired, `payment_reverted` when a payment Quasar credited is gone from the chain (check the
    * transaction `payment.reverted` names; the invoice keeps its status), `refund_reverted` when a confirmed refund of its
    * payment is gone from the chain (`refund.reverted` names it; the refund and its credit note stay, and Quasar takes no
-   * second refund for it: send the money again outside it), `unverified_arrival` when a contract sent coin to the
-   * invoice's own address inside its own call (an exchange withdrawal, a Safe, a smart account), which Quasar cannot
-   * confirm and which names no sender: check the address in a block explorer and accept it; no refund goes back through
-   * Quasar without a sender. A transfer Quasar could tie to no invoice never puts the invoice under review: it is an
-   * unmatched transfer of its own.
+   * second refund for it: send the money again outside it), `unverified_arrival` when coin reached the invoice's own
+   * address or your payout wallet inside a contract call (an exchange withdrawal, a Safe, a smart account), which
+   * Quasar cannot confirm and which names no sender: check it in a block explorer (at the payout wallet, by its
+   * transaction) and accept it; Quasar screens the addresses its transaction shows instead of a sender
+   * (`unverifiedArrivals` of {@link InvoiceDetails}), and no refund goes back through Quasar without a sender. A
+   * transfer Quasar could tie to no invoice never puts the invoice under review: it is an unmatched transfer of its
+   * own.
    */
   reviewReason: string | null;
   /** The payer's AML screening, once there was one. */
@@ -465,6 +467,67 @@ export interface InvoiceWalletConfirmation {
 }
 
 /**
+ * The role of an address in the transaction of coin that nobody can tell the sender of: it sent the transaction
+ * (`tx_from`), the transaction was sent to it (`tx_to`), it sent the transaction to itself (`tx_self`, an account that
+ * delegated its code), or it is the smart account of a user operation the transaction executed (`user_operation`).
+ */
+export type ArrivalAddressRole = 'tx_from' | 'tx_to' | 'tx_self' | 'user_operation';
+
+/**
+ * An address that the transaction of coin held for review shows, with each role it has there and what its AML
+ * screening found when the coin was held. Quasar screens these addresses instead of the sender, which nobody can tell:
+ * the address that sent the transaction, the one it was sent to (never an EntryPoint of ERC-4337) and the smart
+ * accounts of its user operations, up to 10 of them.
+ */
+export interface InvoiceArrivalAddress {
+  /** The address, EIP-55. */
+  address: string;
+  /** Its roles in the transaction. */
+  roles: ArrivalAddressRole[];
+  /**
+   * What its screening found when the coin was held, as `aml` of an invoice says it of the payer; absent when it was
+   * not screened then, as while the app had AML off.
+   */
+  screening?: InvoiceAml;
+}
+
+/**
+ * The transaction held user operations of more smart accounts than Quasar screens: the screening is not complete, and
+ * the coin is not accepted in an AML mode that screens (`arrival_screening_incomplete`).
+ */
+export interface ArrivalScreeningIncomplete {
+  /** How many smart accounts of user operations the transaction showed. */
+  accounts: number;
+  /** How many of them Quasar screens. */
+  limit: number;
+}
+
+/**
+ * Coin that reached the address an invoice is paid to inside a contract call, which nothing could credit: the
+ * invoice's own address, which you check in a block explorer, or your payout wallet, where you check the transaction.
+ * Coin the invoice waits for your review of (`reviewReason` `unverified_arrival`) names the addresses its transaction
+ * shows, with what their screening found.
+ */
+export interface InvoiceUnverifiedArrival {
+  /** CAIP-2 chain of the coin. */
+  chainId: string;
+  /** The address it reached. */
+  address: string;
+  /** What reached it, in base units of the coin; `null` when Quasar could not read it. */
+  amount: string | null;
+  /** The block it arrived in. */
+  blockNumber: string;
+  /** Its transaction, when one names the address. */
+  txHash: string | null;
+  /** When Quasar recorded it. */
+  at: string;
+  /** The addresses its transaction shows, for coin held for review; absent when Quasar found no transaction. */
+  transactionAddresses?: InvoiceArrivalAddress[];
+  /** Set when the transaction held user operations of more smart accounts than Quasar screens. */
+  screeningIncomplete?: ArrivalScreeningIncomplete;
+}
+
+/**
  * An invoice with its newest refunds and how many refunds and credit notes it has, as
  * {@link PaymentsModule.getInvoice} returns it. It also names what happened to the money, oldest first. Every refund and correction adds a credit note, so the full lists are
  * {@link PaymentsModule.listInvoiceRefunds} and {@link PaymentsModule.listInvoiceDocuments}.
@@ -495,6 +558,11 @@ export interface InvoiceDetails extends Invoice {
    * Absent from an engine that does not send it yet.
    */
   refundExcess?: string;
+  /**
+   * Coin that reached the address it is paid to inside a contract call and nothing could credit, the latest first.
+   * Absent from an engine that does not send it yet.
+   */
+  unverifiedArrivals?: InvoiceUnverifiedArrival[];
 }
 
 /** An invoice with its checkout token and payment page. */

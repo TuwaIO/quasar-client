@@ -250,7 +250,8 @@ export class PaymentsModule {
    * Accepts the payment of an invoice that needs review (`POST /v1/payments/invoices/:id/accept`): the invoice becomes
    * paid and the buyer gets a receipt. The money is already in your wallet: accepting moves none. A transfer Quasar
    * could tie to no invoice never puts an invoice under review: it is an {@link UnmatchedTransfer} of its own, refunded
-   * with {@link PaymentsModule.refundUnmatchedTransfer}.
+   * with {@link PaymentsModule.refundUnmatchedTransfer}. Coin held for review whose sender nobody can tell
+   * (`reviewReason` `unverified_arrival`) is accepted after a fresh screening of the addresses its transaction shows.
    *
    * @param invoiceId - The invoice.
    * @param params - `reason`, required, recorded in the ledger; `acceptShortfall: true` for a payment that is less
@@ -262,8 +263,14 @@ export class PaymentsModule {
    *   stays under review), `refund_may_have_landed` (an earlier refund's transaction may have reached the payer; check
    *   it), `sender_sanctioned` (a sanctions list names a wallet that sent the payment: it can be neither accepted nor
    *   refunded while it does, as a screening made now finds in a mode that screens or, with AML off, as an earlier
-   *   screening of the app found until screening is on again; `details.sender`, `details.reasons`) or
-   *   `screening_unavailable` (AML in `block` could not screen that wallet; try again later) (409); a timeout or a
+   *   screening of the app found until screening is on again; `details.sender`, `details.reasons`),
+   *   `screening_unavailable` (AML in `block` could not screen that wallet; try again later), and for coin whose sender
+   *   nobody can tell: `arrival_sanctioned` (a sanctions list names an address its transaction shows, as a screening
+   *   made now finds or, with AML off, as the screening made when the coin was held found, until screening is on again:
+   *   `details.address`, `details.roles`, `details.reasons`), `arrival_screening_incomplete` (its transaction holds
+   *   user operations of more smart accounts than Quasar screens, so it is not accepted in a mode that screens, and
+   *   trying again changes nothing: `details.accounts`, `details.limit`) or `arrival_screening_unavailable` (in the
+   *   mode that blocks, AML could not screen an address of its transaction; try again later) (409); a timeout or a
    *   network error.
    */
   async acceptPayment(invoiceId: string, params: { reason: string; acceptShortfall?: boolean }): Promise<Invoice> {

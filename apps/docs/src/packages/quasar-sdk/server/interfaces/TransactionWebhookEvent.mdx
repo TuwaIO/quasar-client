@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # TransactionWebhookEvent
 
-Defined in: [webhooks.ts:179](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L179)
+Defined in: [webhooks.ts:200](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L200)
 
 The body of a transaction webhook: a synced Pulsar transaction reached a final status.
 
@@ -14,7 +14,7 @@ The body of a transaction webhook: a synced Pulsar transaction reached a final s
 
 > **action**: `string`
 
-Defined in: [webhooks.ts:187](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L187)
+Defined in: [webhooks.ts:208](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L208)
 
 The same as `status`; also sent in the `x-quasar-event` header.
 
@@ -24,7 +24,7 @@ The same as `status`; also sent in the `x-quasar-event` header.
 
 > **chainId**: `string`
 
-Defined in: [webhooks.ts:191](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L191)
+Defined in: [webhooks.ts:212](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L212)
 
 Its chain: the EVM chain ID (`"1"`) or the Solana CAIP-2 chain ID.
 
@@ -34,7 +34,7 @@ Its chain: the EVM chain ID (`"1"`) or the Solana CAIP-2 chain ID.
 
 > `optional` **hash?**: `string`
 
-Defined in: [webhooks.ts:183](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L183)
+Defined in: [webhooks.ts:204](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L204)
 
 Its on-chain hash, when it has one.
 
@@ -44,7 +44,7 @@ Its on-chain hash, when it has one.
 
 > `optional` **metadata?**: `unknown`
 
-Defined in: [webhooks.ts:200](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L200)
+Defined in: [webhooks.ts:221](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L221)
 
 The `payload` of the Pulsar transaction.
 
@@ -54,7 +54,7 @@ The `payload` of the Pulsar transaction.
 
 > `optional` **sentAt?**: `string`
 
-Defined in: [webhooks.ts:198](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L198)
+Defined in: [webhooks.ts:219](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L219)
 
 When this delivery attempt was sent (ISO 8601), signed with the body. Quasar engines released before Payments omit
 it; [verifyWebhook](?path=/docs/packages-quasar-sdk-server-functions-verifywebhook--docs) then checks `timestamp`.
@@ -65,7 +65,7 @@ it; [verifyWebhook](?path=/docs/packages-quasar-sdk-server-functions-verifywebho
 
 > **status**: `string`
 
-Defined in: [webhooks.ts:185](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L185)
+Defined in: [webhooks.ts:206](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L206)
 
 Final status: `Success`, `Failed` or `Replaced`.
 
@@ -75,7 +75,7 @@ Final status: `Success`, `Failed` or `Replaced`.
 
 > **timestamp**: `number`
 
-Defined in: [webhooks.ts:193](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L193)
+Defined in: [webhooks.ts:214](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L214)
 
 Unix time in seconds when the webhook was created.
 
@@ -85,7 +85,7 @@ Unix time in seconds when the webhook was created.
 
 > **txKey**: `string`
 
-Defined in: [webhooks.ts:181](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L181)
+Defined in: [webhooks.ts:202](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L202)
 
 Key of the Pulsar transaction.
 
@@ -95,6 +95,6 @@ Key of the Pulsar transaction.
 
 > `optional` **txType?**: `string`
 
-Defined in: [webhooks.ts:189](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L189)
+Defined in: [webhooks.ts:210](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L210)
 
 The `type` of the Pulsar transaction.

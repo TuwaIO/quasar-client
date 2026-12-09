@@ -1,0 +1,13 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Type Aliases/ArrivalAddressRole" />
+
+# ArrivalAddressRole
+
+> **ArrivalAddressRole** = `"tx_from"` \| `"tx_to"` \| `"tx_self"` \| `"user_operation"`
+
+Defined in: [modules/payments/types.ts:474](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L474)
+
+The role of an address in the transaction of coin that nobody can tell the sender of: it sent the transaction
+(`tx_from`), the transaction was sent to it (`tx_to`), it sent the transaction to itself (`tx_self`, an account that
+delegated its code), or it is the smart account of a user operation the transaction executed (`user_operation`).

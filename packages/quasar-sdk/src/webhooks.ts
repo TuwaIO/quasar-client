@@ -3,7 +3,15 @@
  * and the types of their bodies.
  */
 
-import type { Invoice, InvoicePayment, InvoiceSettlement, PaymentsEnvironment, Refund } from './modules/payments/types';
+import type {
+  ArrivalScreeningIncomplete,
+  Invoice,
+  InvoiceArrivalAddress,
+  InvoicePayment,
+  InvoiceSettlement,
+  PaymentsEnvironment,
+  Refund,
+} from './modules/payments/types';
 
 /** The header that carries the signature of a webhook: the hex HMAC-SHA256 of the raw body, keyed with the secret. */
 export const WEBHOOK_SIGNATURE_HEADER = 'x-quasar-signature';
@@ -39,9 +47,11 @@ export type PaymentWebhookEventType =
  * (`senders`) and whether it came late (`late`). Accept the payment with {@link PaymentsModule.acceptPayment} or refund
  * it; a refund to a wallet AML blocks now is refused (`sender_blocked`), and while a sanctions list names a wallet that
  * sent it, it is neither accepted nor refunded (`sender_sanctioned`; with AML off, by the record of an earlier
- * screening of the app). `unverified_arrival`: a contract sent coin to the invoice's own address inside its own call,
- * which Quasar cannot confirm, and nothing tells who sent it; check the address in a block explorer and accept it (its
- * transaction, when one names the address, is `txHash`). No refund goes back through Quasar without a sender.
+ * screening of the app). `unverified_arrival`: coin reached the invoice's own address or your payout wallet inside a
+ * contract call, which Quasar cannot confirm, and nothing tells who sent it; check it in a block explorer and accept it
+ * (its transaction, when one names the address, is `txHash`). Quasar screens the addresses that transaction shows
+ * instead (`transactionAddresses`), and a sanctions list that names one of them refuses the acceptance
+ * (`arrival_sanctioned`). No refund goes back through Quasar without a sender.
  */
 export interface PaymentWebhookReview {
   /** Why the payment needs review; `null` when Quasar did not record why. */
@@ -54,6 +64,17 @@ export interface PaymentWebhookReview {
   senders?: string[];
   /** It arrived after the invoice expired or was cancelled, or was handed over after `dueAt`. */
   late?: true;
+  /**
+   * `unverified_arrival`: the addresses its transaction shows (the address that sent the transaction, the one it was
+   * sent to, the smart accounts of its user operations), each with its roles and what its screening found when the
+   * coin was held. Absent when Quasar found no transaction of the coin.
+   */
+  transactionAddresses?: InvoiceArrivalAddress[];
+  /**
+   * `unverified_arrival`: set when the transaction holds user operations of more smart accounts than Quasar screens,
+   * so the coin is not accepted in an AML mode that screens (`arrival_screening_incomplete`).
+   */
+  screeningIncomplete?: ArrivalScreeningIncomplete;
 }
 
 /**

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { Quasar, QuasarSDKError } from '../index';
+import { type InvoiceDetails, Quasar, QuasarSDKError } from '../index';
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
@@ -173,6 +173,50 @@ describe('quasar.payments', () => {
       'POST /v1/payments/unmatched-transfers/ut_1/refund',
     ]);
     expect(await sent(2).body()).toEqual({ to: '0x1111111111111111111111111111111111111111' });
+  });
+
+  // Coin held for review whose sender nobody can tell names the addresses its transaction shows, each with its roles
+  // and what its screening found, and whether the transaction held more smart accounts than Quasar screens
+  it('reads the coin an invoice holds for review with the addresses of its transaction', async () => {
+    const arrival = {
+      chainId: 'eip155:84532',
+      address: '0x4444444444444444444444444444444444444444',
+      amount: '1000000000000000',
+      blockNumber: '100',
+      txHash: '0xfeed',
+      at: '2026-12-09T00:00:00.000Z',
+      transactionAddresses: [
+        {
+          address: '0x1111111111111111111111111111111111111111',
+          roles: ['tx_from'],
+          screening: { status: 'passed', reasons: [], coverage: 'full' },
+        },
+        {
+          address: '0x2222222222222222222222222222222222222222',
+          roles: ['user_operation'],
+          screening: { status: 'flagged', reasons: ['ofac:sanctioned'], coverage: 'full' },
+        },
+      ],
+      screeningIncomplete: { accounts: 13, limit: 10 },
+    };
+    fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'needs_review', unverifiedArrivals: [arrival] }));
+
+    const invoice = await quasar.payments.getInvoice('inv_1');
+    expect(invoice.unverifiedArrivals).toEqual([arrival]);
+    expectTypeOf<NonNullable<InvoiceDetails['unverifiedArrivals']>[number]>().toEqualTypeOf<{
+      chainId: string;
+      address: string;
+      amount: string | null;
+      blockNumber: string;
+      txHash: string | null;
+      at: string;
+      transactionAddresses?: {
+        address: string;
+        roles: ('tx_from' | 'tx_to' | 'tx_self' | 'user_operation')[];
+        screening?: { status: string; reasons: string[]; coverage: string | null };
+      }[];
+      screeningIncomplete?: { accounts: number; limit: number };
+    }>();
   });
 
   // A payment that is less than the invoice asks is accepted with its shortfall, said in so many words

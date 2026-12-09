@@ -291,9 +291,46 @@ describe('verifyWebhook', () => {
       chainId?: string | null;
       senders?: string[];
       late?: true;
+      transactionAddresses?: {
+        address: string;
+        roles: ('tx_from' | 'tx_to' | 'tx_self' | 'user_operation')[];
+        screening?: { status: string; reasons: string[]; coverage: string | null };
+      }[];
+      screeningIncomplete?: { accounts: number; limit: number };
     }>();
     // The network of the transaction, so that an unmatched transfer opens in the explorer
     expectTypeOf<PaymentWebhookUnmatchedTransfer['chainId']>().toEqualTypeOf<string | null | undefined>();
+  });
+
+  // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with
+  // its roles and what its screening found, and whether the transaction held more smart accounts than Quasar screens
+  it('reads the addresses of the transaction of coin held for review, with what their screening found', async () => {
+    const review = {
+      reason: 'unverified_arrival',
+      txHash: '0xfeed',
+      chainId: 'eip155:84532',
+      transactionAddresses: [
+        {
+          address: '0x1111111111111111111111111111111111111111',
+          roles: ['tx_from'],
+          screening: { status: 'passed', reasons: [], coverage: 'full' },
+        },
+        {
+          address: '0x2222222222222222222222222222222222222222',
+          roles: ['user_operation'],
+          screening: { status: 'flagged', reasons: ['ofac:sanctioned'], coverage: 'full' },
+        },
+      ],
+      screeningIncomplete: { accounts: 13, limit: 10 },
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.needs_review',
+      data: { invoice: { id: 'inv_1', object: 'invoice', status: 'needs_review' }, review },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.review).toEqual(review);
   });
 });
 
