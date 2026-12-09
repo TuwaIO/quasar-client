@@ -353,9 +353,11 @@ export interface Invoice {
    * you is added to what is on review, each with its own `invoice.needs_review`, and accepting takes all of it. If it
    * is not the buyer's payment, mark it as not a payment for the invoice in the dashboard (in the admin panel of a
    * self-hosted node; the API has no route for it): Quasar credits nothing and moves nothing, the coin stays where it
-   * arrived, and the invoice is open again with no event of its own, expires with `invoice.expired` when its due date
-   * has passed, or stays cancelled. A transfer Quasar could tie to no invoice never puts the invoice under review: it is
-   * an unmatched transfer of its own.
+   * arrived, and the ledger records the decision (`invoice.arrival_dismissed`, which sends no webhook). The invoice is
+   * open again, with no webhook of its own; when its due date has passed it expires at once with `invoice.expired`, and
+   * when it was cancelled before the coin came it is cancelled again with a second `invoice.cancelled`. Both carry
+   * `data.notAPayment: true`. A transfer Quasar could tie to no invoice never puts the invoice under review: it is an
+   * unmatched transfer of its own.
    */
   reviewReason: string | null;
   /**

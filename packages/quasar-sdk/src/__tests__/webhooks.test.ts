@@ -304,6 +304,20 @@ describe('verifyWebhook', () => {
 
   // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with
   // its roles and what its screening found, and whether the transaction held more smart accounts than Quasar screens
+  // Coin the merchant marked as not a payment sends no webhook of its own: the invoice that expired then, or was
+  // cancelled again as it was before the hold, says so by the mark, which tells a second invoice.cancelled from the first
+  it('reads the mark of an invoice that ended once its coin was marked as not a payment', async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.cancelled',
+      data: { invoice: { id: 'inv_1', object: 'invoice', status: 'cancelled' }, notAPayment: true },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.notAPayment).toBe(true);
+    expectTypeOf<PaymentWebhookEvent['data']['notAPayment']>().toEqualTypeOf<true | undefined>();
+  });
+
   it('reads the addresses of the transaction of coin held for review, with what their screening found', async () => {
     const review = {
       reason: 'unverified_arrival',

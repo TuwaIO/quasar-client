@@ -194,6 +194,13 @@ export interface PaymentWebhookEvent {
      * paying again.
      */
     mightHaveLanded?: true;
+    /**
+     * On `invoice.expired` and `invoice.cancelled` once you marked the coin the invoice waited for you on as not a
+     * payment of it, which sends no webhook of its own: the invoice expired as its due date had passed, or is cancelled
+     * again as it was before the coin came (a second `invoice.cancelled`, told from the first by this mark). An invoice
+     * that is open again is told by no webhook.
+     */
+    notAPayment?: true;
   };
 }
 
