@@ -4,12 +4,13 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceUnverifiedArrival
 
-Defined in: [modules/payments/types.ts:538](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L538)
+Defined in: [modules/payments/types.ts:561](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L561)
 
 Coin that reached the address an invoice is paid to inside a contract call, which nothing could credit: the
 invoice's own address, which you check in a block explorer, or your payout wallet, where you check the transaction.
 Coin the invoice waits for your review of (`reviewReason` `unverified_arrival`) names the addresses its transaction
-shows, with what their screening found.
+shows, with what their screening found. Coin of another asset or network than the quote asked for is listed too, with
+its asset ([InvoiceUnverifiedArrival.otherAsset](#otherasset)).
 
 ## Properties
 
@@ -17,7 +18,7 @@ shows, with what their screening found.
 
 > **address**: `string`
 
-Defined in: [modules/payments/types.ts:542](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L542)
+Defined in: [modules/payments/types.ts:565](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L565)
 
 The address it reached.
 
@@ -27,7 +28,7 @@ The address it reached.
 
 > **amount**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:544](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L544)
+Defined in: [modules/payments/types.ts:567](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L567)
 
 What reached it, in base units of the coin; `null` when Quasar could not read it.
 
@@ -37,7 +38,7 @@ What reached it, in base units of the coin; `null` when Quasar could not read it
 
 > **at**: `string`
 
-Defined in: [modules/payments/types.ts:550](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L550)
+Defined in: [modules/payments/types.ts:573](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L573)
 
 When Quasar recorded it.
 
@@ -47,7 +48,7 @@ When Quasar recorded it.
 
 > **blockNumber**: `string`
 
-Defined in: [modules/payments/types.ts:546](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L546)
+Defined in: [modules/payments/types.ts:569](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L569)
 
 The block it arrived in.
 
@@ -57,7 +58,7 @@ The block it arrived in.
 
 > **chainId**: `string`
 
-Defined in: [modules/payments/types.ts:540](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L540)
+Defined in: [modules/payments/types.ts:563](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L563)
 
 CAIP-2 chain of the coin.
 
@@ -67,7 +68,7 @@ CAIP-2 chain of the coin.
 
 > `optional` **dust?**: `true`
 
-Defined in: [modules/payments/types.ts:569](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L569)
+Defined in: [modules/payments/types.ts:592](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L592)
 
 Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and it does not
 change the invoice; the buyer's page is not told of it. The addresses its transaction shows are screened by the
@@ -80,10 +81,23 @@ Chainalysis oracle), never GoPlus. Absent from an engine that does not send it y
 
 > `optional` **held?**: `true`
 
-Defined in: [modules/payments/types.ts:562](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L562)
+Defined in: [modules/payments/types.ts:585](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L585)
 
 Set on every coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment takes all
 of it. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
+
+***
+
+### otherAsset?
+
+> `optional` **otherAsset?**: [`InvoiceOtherAsset`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceotherasset--docs)
+
+Defined in: [modules/payments/types.ts:599](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L599)
+
+Set on coin of another asset or network than the invoice's latest quote asked for, with that asset: it pays nothing
+whatever its amount, holds nothing and does not change the invoice, and the buyer's page is not told of it.
+`amount` is in base units of this asset. The addresses its transaction shows are screened as those of dust. Absent
+from an engine that does not send it yet.
 
 ***
 
@@ -91,7 +105,7 @@ of it. Absent on every coin once the invoice waits on none, and from an engine t
 
 > `optional` **screeningIncomplete?**: [`ArrivalScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-arrivalscreeningincomplete--docs)
 
-Defined in: [modules/payments/types.ts:557](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L557)
+Defined in: [modules/payments/types.ts:580](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L580)
 
 Set when the transaction held user operations of more smart accounts than Quasar screens.
 
@@ -101,7 +115,7 @@ Set when the transaction held user operations of more smart accounts than Quasar
 
 > `optional` **transactionAddresses?**: [`InvoiceArrivalAddress`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicearrivaladdress--docs)[]
 
-Defined in: [modules/payments/types.ts:555](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L555)
+Defined in: [modules/payments/types.ts:578](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L578)
 
 The addresses its transaction shows, for coin held for review and for dust; absent when Quasar found no
 transaction.
@@ -112,6 +126,6 @@ transaction.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:548](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L548)
+Defined in: [modules/payments/types.ts:571](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L571)
 
 Its transaction, when one names the address.

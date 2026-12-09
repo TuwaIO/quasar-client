@@ -530,10 +530,33 @@ export interface ArrivalScreeningIncomplete {
 }
 
 /**
+ * The asset of coin of another asset or network than the invoice's latest quote asked for
+ * ({@link InvoiceUnverifiedArrival.otherAsset}).
+ */
+export interface InvoiceOtherAsset {
+  /** Its CAIP-19 asset ID. */
+  assetId: string;
+  /**
+   * Its symbol, where Quasar knows it: a payment method of the app, a built-in preset or the coin of the network.
+   * Nothing is read from the network, as a token's contract may name itself anything: without a symbol, the amount is
+   * in base units of the token at the address of `assetId`.
+   */
+  symbol?: string;
+  /** Its decimals, given with its symbol. */
+  decimals?: number;
+  /**
+   * What the quote asked for when the coin was told: the asset of its payment method and the method's symbol. A later
+   * quote does not change it. Absent on coin told before Quasar recorded it.
+   */
+  quoted?: { assetId: string; symbol: string };
+}
+
+/**
  * Coin that reached the address an invoice is paid to inside a contract call, which nothing could credit: the
  * invoice's own address, which you check in a block explorer, or your payout wallet, where you check the transaction.
  * Coin the invoice waits for your review of (`reviewReason` `unverified_arrival`) names the addresses its transaction
- * shows, with what their screening found.
+ * shows, with what their screening found. Coin of another asset or network than the quote asked for is listed too, with
+ * its asset ({@link InvoiceUnverifiedArrival.otherAsset}).
  */
 export interface InvoiceUnverifiedArrival {
   /** CAIP-2 chain of the coin. */
@@ -567,6 +590,13 @@ export interface InvoiceUnverifiedArrival {
    * Chainalysis oracle), never GoPlus. Absent from an engine that does not send it yet.
    */
   dust?: true;
+  /**
+   * Set on coin of another asset or network than the invoice's latest quote asked for, with that asset: it pays nothing
+   * whatever its amount, holds nothing and does not change the invoice, and the buyer's page is not told of it.
+   * `amount` is in base units of this asset. The addresses its transaction shows are screened as those of dust. Absent
+   * from an engine that does not send it yet.
+   */
+  otherAsset?: InvoiceOtherAsset;
 }
 
 /**
@@ -601,9 +631,11 @@ export interface InvoiceDetails extends Invoice {
    */
   refundExcess?: string;
   /**
-   * Coin that reached the address it is paid to inside a contract call and nothing could credit: the five latest, the
-   * latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the
-   * invoice it replaces too, through every correction. Absent from an engine that does not send it yet.
+   * Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another
+   * asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the
+   * coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its
+   * payment over, so it lists the arrivals of the invoice it replaces too, through every correction. Absent from an
+   * engine that does not send it yet.
    */
   unverifiedArrivals?: InvoiceUnverifiedArrival[];
 }

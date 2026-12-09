@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
+  type InvoiceOtherAsset,
   type InvoicePayment,
   type InvoiceUnverifiedArrival,
   isPaymentWebhookEvent,
@@ -351,6 +352,41 @@ describe('verifyWebhook', () => {
     expect(event.data.arrival).toEqual(arrival);
     expect(event.data.arrival?.transactionAddresses?.[0]?.screening?.reasons).toEqual(['ofac:sanctioned']);
     expectTypeOf<PaymentWebhookEvent['data']['arrival']>().toEqualTypeOf<InvoiceUnverifiedArrival | undefined>();
+  });
+
+  // Coin of another asset or network than the quote asked for pays nothing: payment.unverified names its asset, by its
+  // symbol and decimals where Quasar knows them, and what the quote asked for when it was told, which a later quote
+  // does not change
+  it('reads coin of another asset of payment.unverified with what the quote asked for', async () => {
+    const arrival = {
+      chainId: 'eip155:84532',
+      address: '0x2222222222222222222222222222222222222222',
+      amount: '1000000',
+      blockNumber: '100',
+      txHash: `0x${'cd'.repeat(32)}`,
+      at: '2026-10-10T11:58:00.000Z',
+      otherAsset: {
+        assetId: 'eip155:84532/erc20:0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2',
+        quoted: { assetId: 'eip155:84532/erc20:0x036CbD53842c5426634e7929541eC2318f3dCF7e', symbol: 'USDC' },
+      },
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'payment.unverified',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'open' },
+        transaction: { txHash: arrival.txHash, chainId: arrival.chainId },
+        arrival,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.arrival).toEqual(arrival);
+    expect(event.data.arrival?.otherAsset?.quoted?.symbol).toBe('USDC');
+    expectTypeOf<InvoiceUnverifiedArrival['otherAsset']>().toEqualTypeOf<InvoiceOtherAsset | undefined>();
+    expectTypeOf<InvoiceOtherAsset['symbol']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<InvoiceOtherAsset['decimals']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<NonNullable<InvoiceOtherAsset['quoted']>>().toEqualTypeOf<{ assetId: string; symbol: string }>();
   });
 
   // Coin the merchant accepted on review names no sender: the money events credit it among the payments with the

@@ -1,0 +1,61 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoiceOtherAsset" />
+
+# InvoiceOtherAsset
+
+Defined in: [modules/payments/types.ts:536](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L536)
+
+The asset of coin of another asset or network than the invoice's latest quote asked for
+([InvoiceUnverifiedArrival.otherAsset](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceunverifiedarrival--docs#otherasset)).
+
+## Properties
+
+### assetId
+
+> **assetId**: `string`
+
+Defined in: [modules/payments/types.ts:538](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L538)
+
+Its CAIP-19 asset ID.
+
+***
+
+### decimals?
+
+> `optional` **decimals?**: `number`
+
+Defined in: [modules/payments/types.ts:546](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L546)
+
+Its decimals, given with its symbol.
+
+***
+
+### quoted?
+
+> `optional` **quoted?**: `object`
+
+Defined in: [modules/payments/types.ts:551](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L551)
+
+What the quote asked for when the coin was told: the asset of its payment method and the method's symbol. A later
+quote does not change it. Absent on coin told before Quasar recorded it.
+
+#### assetId
+
+> **assetId**: `string`
+
+#### symbol
+
+> **symbol**: `string`
+
+***
+
+### symbol?
+
+> `optional` **symbol?**: `string`
+
+Defined in: [modules/payments/types.ts:544](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L544)
+
+Its symbol, where Quasar knows it: a payment method of the app, a built-in preset or the coin of the network.
+Nothing is read from the network, as a token's contract may name itself anything: without a symbol, the amount is
+in base units of the token at the address of `assetId`.

@@ -192,8 +192,10 @@ export interface PaymentWebhookEvent {
     /**
      * The coin of `payment.unverified`, as the invoice lists it among its `unverifiedArrivals`: the address it reached
      * (the invoice's own or your payout wallet), the amount in base units (`null` when Quasar could not tell), the
-     * block, the transaction that names the address (`null` for coin Quasar found by the balance of the address), and
-     * `dust` on coin under 1% of what the quote asked for, which does not change the invoice. `transactionAddresses`
+     * block, the transaction that names the address (`null` for coin Quasar found by the balance of the address),
+     * `dust` on coin under 1% of what the quote asked for, which does not change the invoice, and `otherAsset` on coin
+     * of another asset or network than the quote asked for, which pays nothing, with that asset and what the quote
+     * asked for when it was told (`quoted`). `transactionAddresses`
      * names the addresses that transaction shows, each with its roles and what its screening found. Absent when the
      * event names no coin: a native coin a smart wallet sent inside its own call is told by `transaction` alone.
      * Quasar versions before December 9, 2026 leave it out.

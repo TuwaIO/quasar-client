@@ -16,6 +16,7 @@ import type {
   InvoiceDetails,
   InvoiceDocumentRef,
   InvoiceLedger,
+  InvoiceOtherAsset,
   InvoicePayment,
   InvoiceSeller,
   InvoiceUnverifiedArrival,
@@ -494,6 +495,32 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkArrivalScreeningIncomplete: z.ZodType<ArrivalScreeningIncomplete> = ArrivalScreeningIncomplete;
 
+  const InvoiceOtherAsset = z
+    .object({
+      assetId: z.string().openapi({ description: 'Its CAIP-19 asset ID.' }),
+      symbol: z.string().optional().openapi({
+        description:
+          "Its symbol, where Quasar knows it: a payment method of the app, a built-in preset or the coin of the network. Nothing is read from the network, as a token's contract may name itself anything: without a symbol, the amount is in base units of the token at the address of `assetId`.",
+      }),
+      decimals: z.number().int().optional().openapi({ description: 'Its decimals, given with its symbol.' }),
+      quoted: z
+        .object({
+          assetId: z.string().openapi({ description: 'The CAIP-19 asset ID of the payment method of the quote.' }),
+          symbol: z.string().openapi({ description: 'The symbol of that payment method.' }),
+        })
+        .optional()
+        .openapi({
+          description:
+            "What the quote asked for when the coin was told: the asset of its payment method and the method's symbol. A later quote does not change it. Absent on coin told before Quasar recorded it.",
+        }),
+    })
+    .openapi('InvoiceOtherAsset', {
+      description:
+        "The asset of coin of another asset or network than the invoice's latest quote asked for, set on such coin: it pays nothing whatever its amount, holds nothing and does not change the invoice, and the buyer's page is not told of it. `amount` is in base units of this asset. The addresses its transaction shows are screened as those of dust.",
+    });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _checkInvoiceOtherAsset: z.ZodType<InvoiceOtherAsset> = InvoiceOtherAsset;
+
   const InvoiceUnverifiedArrival = z
     .object({
       chainId: z.string().openapi({ description: 'CAIP-2 chain of the coin.' }),
@@ -518,10 +545,11 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         description:
           "Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and it does not change the invoice; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the Chainalysis oracle), never GoPlus.",
       }),
+      otherAsset: InvoiceOtherAsset.optional(),
     })
     .openapi('InvoiceUnverifiedArrival', {
       description:
-        "Coin that reached the address an invoice is paid to inside a contract call, which nothing could credit: the invoice's own address, which you check in a block explorer, or your payout wallet, where you check the transaction.",
+        "Coin that reached the address an invoice is paid to inside a contract call, which nothing could credit: the invoice's own address, which you check in a block explorer, or your payout wallet, where you check the transaction. Coin of another asset or network than the quote asked for is listed too, with its asset (`otherAsset`).",
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceUnverifiedArrival: z.ZodType<InvoiceUnverifiedArrival> = InvoiceUnverifiedArrival;
@@ -556,7 +584,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     }),
     unverifiedArrivals: z.array(InvoiceUnverifiedArrival).optional().openapi({
       description:
-        'Coin that reached the address it is paid to inside a contract call and nothing could credit: the five latest, the latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the invoice it replaces too, through every correction.',
+        'Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the invoice it replaces too, through every correction.',
     }),
   }).openapi('InvoiceDetails');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

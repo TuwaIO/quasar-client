@@ -220,6 +220,12 @@ describe('quasar.payments', () => {
       screeningIncomplete?: { accounts: number; limit: number };
       held?: true;
       dust?: true;
+      otherAsset?: {
+        assetId: string;
+        symbol?: string;
+        decimals?: number;
+        quoted?: { assetId: string; symbol: string };
+      };
     }>();
   });
 
