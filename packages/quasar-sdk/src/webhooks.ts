@@ -38,10 +38,10 @@ export type PaymentWebhookEventType =
  * `quote_expired`, `unverified_arrival`), its transaction (`txHash`) and network (`chainId`), the wallets that sent it
  * (`senders`) and whether it came late (`late`). Accept the payment with {@link PaymentsModule.acceptPayment} or refund
  * it; a refund to a wallet AML blocks now is refused (`sender_blocked`), and while a sanctions list names a wallet that
- * sent it, it is neither accepted nor refunded (`sender_sanctioned`). `unverified_arrival`: a contract sent coin to the
- * invoice's own address inside its own call, which Quasar cannot confirm, and nothing tells who sent it; check the
- * address in a block explorer and accept it (its transaction, when one names the address, is `txHash`). No refund goes
- * back through Quasar without a sender.
+ * sent it, it is neither accepted nor refunded (`sender_sanctioned`; with AML off, by the record of an earlier
+ * screening of the app). `unverified_arrival`: a contract sent coin to the invoice's own address inside its own call,
+ * which Quasar cannot confirm, and nothing tells who sent it; check the address in a block explorer and accept it (its
+ * transaction, when one names the address, is `txHash`). No refund goes back through Quasar without a sender.
  */
 export interface PaymentWebhookReview {
   /** Why the payment needs review; `null` when Quasar did not record why. */

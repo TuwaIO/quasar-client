@@ -757,12 +757,14 @@ export interface UnmatchedTransfer {
   screening: string | null;
   /**
    * Whether that screening keeps it from going back through Quasar: it was blocked for a GoPlus signal or for no reason
-   * named. Held for a sanction, a special measure or your own list alone, it goes where a screening of now lets it.
+   * named. Held for a sanction, a special measure or your own list alone, it goes where a screening made now lets it;
+   * with AML off nothing is screened, and a sanction it was held for keeps it (`screeningSanctioned`).
    */
   screeningBlocksRefund: boolean;
   /**
-   * Whether that screening named a sanctions list. While a screening of now names a wallet that sent it, its refund is
-   * refused to any address (`sender_sanctioned`); once the list names none of them, it goes back.
+   * Whether that screening named a sanctions list. While a screening made now names a wallet that sent it, its refund
+   * is refused to any address (`sender_sanctioned`); once the list names none of them, it goes back. With AML off
+   * nothing is screened, and a sanction this screening named refuses the refund until screening is on again.
    */
   screeningSanctioned: boolean;
   /** The invoice it paid, once voided. */

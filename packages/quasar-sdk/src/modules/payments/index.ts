@@ -256,13 +256,15 @@ export class PaymentsModule {
    * @param params - `reason`, required, recorded in the ledger; `acceptShortfall: true` for a payment that is less
    *   than the invoice asks, whose shortfall you accept.
    * @returns The invoice.
-   * @throws {QuasarSDKError} `invoice_not_found` (404); `invoice_not_in_review`, `invoice_partly_refunded` (refund
-   *   the rest), `payment_short` (the payment is less than the invoice asks, past the app's underpayment tolerance, and
+   * @throws {QuasarSDKError} `invoice_not_found` (404); `invoice_not_in_review`, `invoice_partly_refunded` (refund the
+   *   rest), `payment_short` (the payment is less than the invoice asks, past the app's underpayment tolerance, and
    *   `acceptShortfall` is not set: `details.amountPaid`, `amountExpected` and `shortfall` in base units; the invoice
    *   stays under review), `refund_may_have_landed` (an earlier refund's transaction may have reached the payer; check
-   *   it), `sender_sanctioned` (a sanctions list names a wallet that sent the payment, in either AML mode: it can be
-   *   neither accepted nor refunded while it does; `details.sender`, `details.reasons`) or `screening_unavailable` (AML
-   *   in `block` could not screen that wallet; try again later) (409); a timeout or a network error.
+   *   it), `sender_sanctioned` (a sanctions list names a wallet that sent the payment: it can be neither accepted nor
+   *   refunded while it does, as a screening made now finds in a mode that screens or, with AML off, as an earlier
+   *   screening of the app found until screening is on again; `details.sender`, `details.reasons`) or
+   *   `screening_unavailable` (AML in `block` could not screen that wallet; try again later) (409); a timeout or a
+   *   network error.
    */
   async acceptPayment(invoiceId: string, params: { reason: string; acceptShortfall?: boolean }): Promise<Invoice> {
     return this.pinned(
@@ -362,11 +364,13 @@ export class PaymentsModule {
    *   refunded (`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`) (409),
    *   `refund_destination_required` (409: the payment came from a contract; give `to`), `nothing_overpaid`,
    *   `excess_refunded` or `excess_refund_under_way` (409, `details.refundId`) for the excess, `refund_may_have_landed`
-   *   (409: an earlier refund's transaction may have reached the buyer; check it), `sender_sanctioned` (409: a sanctions
-   *   list names a wallet that sent the payment, so no refund of it goes to any address while it does; `details.sender`,
-   *   `details.reasons`), `sender_blocked` (409: AML blocks the address the refund would go to; `details.reason`
-   *   `sanctions` when a sanctions list names it, in either mode), `screening_unavailable` (409: a wallet could not be
-   *   screened as the app's AML mode needs; try again later), a timeout or a network error.
+   *   (409: an earlier refund's transaction may have reached the buyer; check it), `sender_sanctioned` (409: a
+   *   sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, and
+   *   with AML off an earlier screening of the app that found the wallet on one refuses until screening is on again;
+   *   `details.sender`, `details.reasons`), `sender_blocked` (409: AML blocks the address the refund would go to;
+   *   `details.reason` `sanctions` when a sanctions list names it, in either mode that screens),
+   *   `screening_unavailable` (409: a wallet could not be screened as the app's AML mode needs; try again later), a
+   *   timeout or a network error.
    */
   async refund(invoiceId: string, params: RefundParams = {}, options?: CreateOptions): Promise<RefundStart> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/refunds`, {
@@ -476,11 +480,12 @@ export class PaymentsModule {
    * @returns The refund and what to send where.
    * @throws {QuasarSDKError} `send_at_most_coin_only` (400, `sendAtMost` for a token); `unmatched_transfer_not_found`
    *   (404); `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list
-   *   names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them),
-   *   `sender_blocked` (AML blocks the address it would go to, or held it for a GoPlus signal or no reason named),
-   *   `screening_unavailable` (a wallet could not be screened as the app's AML mode needs; try again later),
-   *   `refund_destination_required` (a contract sent it; give `to`) or `nothing_left_after_fee` (what the address can
-   *   send after the fee is worth less than a cent) (409); a timeout or a network error.
+   *   names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them, and
+   *   with AML off the screening kept when it was held decides until screening is on again), `sender_blocked` (AML
+   *   blocks the address it would go to, or held it for a GoPlus signal or no reason named), `screening_unavailable` (a
+   *   wallet could not be screened as the app's AML mode needs; try again later), `refund_destination_required` (a
+   *   contract sent it; give `to`) or `nothing_left_after_fee` (what the address can send after the fee is worth less
+   *   than a cent) (409); a timeout or a network error.
    */
   async refundUnmatchedTransfer(
     unmatchedTransferId: string,
