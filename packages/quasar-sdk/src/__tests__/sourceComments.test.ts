@@ -54,11 +54,39 @@ const kindOf = (file: string): CommentKind =>
 const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+]\s|\d+\.\s|\|)/;
 
 /**
+ * Where a comment after code opens on its line: a `//` after a space and outside a string. -1 for none: a line of code
+ * with no comment, or a `//` inside a string, as in an address (`'https://…'`).
+ */
+function trailingCommentAt(line: string): number {
+  let quote: string | null = null;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (quote) {
+      if (char === '\\') index++;
+      else if (char === quote) quote = null;
+    } else if (char === "'" || char === '"' || char === '`') {
+      quote = char;
+    } else if (char === '/' && line[index + 1] === '/' && /\s/.test(line[index - 1] ?? '')) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** A JSX comment inside the markup of a line, `{/* … *\/}`, read alone. */
+const JSX_COMMENT = /\{\/\*(.*?)\*\/\}/g;
+/** A block comment that opens a line (`/*`, `/**`, or `{/*` of JSX), and what follows its opening. */
+const BLOCK_OPENS = /^\s*\{?\/\*+(.*)$/;
+
+/**
  * The comments of a source as a reader reads them: the lines of one comment joined, without the `/**`, `*`, `//` or
  * `<!--` that open them, so that a mark a line break cut in two ("owner" at the end of a line, its date on the next)
  * reads whole; a paragraph of a document likewise, where a heading, an item of a list and a row of a table each stand
  * alone: joined to the next item, the end of one would read as the start of another. Each comment comes with the line
  * it starts on.
+ *
+ * In code a block comment runs from its opening to its `*\/`, so the lines of a JSX comment (`{/* … *\/}`), which open
+ * with no star, are read with it; a comment after code, and a JSX comment inside markup, is read alone, on its line.
  */
 function commentsOf(source: string, kind: CommentKind = 'code'): { line: number; text: string }[] {
   if (kind === 'markup') {
@@ -75,20 +103,48 @@ function commentsOf(source: string, kind: CommentKind = 'code'): { line: number;
   const comments: { line: number; text: string }[] = [];
   let start = 0;
   let parts: string[] = [];
+  // Inside a block comment of code that has not closed yet: its lines are comment, whatever they open with
+  let open = false;
+  const add = (index: number, text: string) => {
+    if (parts.length === 0) start = index + 1;
+    parts.push(text.replace(/\*+\/\}?\s*$/, '').trim());
+  };
+  const flush = () => {
+    if (parts.length > 0) comments.push({ line: start, text: parts.filter(Boolean).join(' ') });
+    parts = [];
+  };
   const lines = source.split('\n');
   const opening = kind === 'prose' ? /^(?=.*\S)(.*)$/ : /^\s*(?:\/\*+|\*+(?!\/)|\/\/+)(.*)$/;
   for (let index = 0; index <= lines.length; index++) {
-    const comment = index < lines.length ? opening.exec(lines[index]) : null;
-    if (comment && kind === 'prose' && parts.length > 0 && BLOCK_START.test(lines[index])) {
-      comments.push({ line: start, text: parts.filter(Boolean).join(' ') });
-      parts = [];
+    const line = index < lines.length ? lines[index] : null;
+    if (kind === 'code' && line !== null) {
+      if (open) {
+        const end = line.indexOf('*/');
+        add(index, (end < 0 ? line : line.slice(0, end)).replace(/^\s*\*+(?!\/)/, ''));
+        if (end >= 0) {
+          open = false;
+          flush();
+        }
+        continue;
+      }
+      const block = BLOCK_OPENS.exec(line);
+      if (block) {
+        open = !block[1].includes('*/');
+        add(index, open ? block[1] : block[1].slice(0, block[1].indexOf('*/')));
+        continue;
+      }
     }
+    const comment = line !== null ? opening.exec(line) : null;
+    if (comment && kind === 'prose' && parts.length > 0 && BLOCK_START.test(line ?? '')) flush();
     if (comment) {
-      if (parts.length === 0) start = index + 1;
-      parts.push(comment[1].replace(/\*+\/\s*$/, '').trim());
-    } else if (parts.length > 0) {
-      comments.push({ line: start, text: parts.filter(Boolean).join(' ') });
-      parts = [];
+      add(index, comment[1]);
+      continue;
+    }
+    flush();
+    if (kind === 'code' && line !== null) {
+      for (const [, text] of line.matchAll(JSX_COMMENT)) comments.push({ line: index + 1, text: text.trim() });
+      const after = trailingCommentAt(line);
+      if (after >= 0) comments.push({ line: index + 1, text: line.slice(after).replace(/^\/+/, '').trim() });
     }
   }
   return comments;
@@ -273,9 +329,9 @@ describe('the comments and the names of the tests', () => {
     expect(commentsOf(source).flatMap(({ text }) => marksOf(text))).toContain(what);
   });
 
-  it('reads each comment from the line it starts on to its last, and code as no comment', () => {
+  it('reads each comment from the line it starts on to its last, one after code alone, and code as no comment', () => {
     const source = [
-      'const a = 1; // not read as a comment',
+      'const a = 1; // a note after the code, read alone',
       '/**',
       ' * The first line',
       ' * and the second.',
@@ -285,9 +341,38 @@ describe('the comments and the names of the tests', () => {
       '  // lines',
     ].join('\n');
     expect(commentsOf(source)).toEqual([
+      { line: 1, text: 'a note after the code, read alone' },
       { line: 2, text: 'The first line and the second.' },
       { line: 7, text: 'A comment of two lines' },
     ]);
+  });
+
+  // A JSX comment of several lines opens its lines with no star: read line by line, its words around an explanation
+  // went unseen, as did one inside markup
+  it('reads a JSX comment whole, and one inside markup on its line', () => {
+    const source = [
+      '      <div>',
+      "        {/* The sheet's height: the content sets it (the page",
+      '            shows above the sheet) */}',
+      '        <span className="sm:hidden">{/* the short label */}</span>',
+      '        {/* One line of its own */}',
+      '      </div>',
+    ].join('\n');
+    expect(commentsOf(source)).toEqual([
+      { line: 2, text: "The sheet's height: the content sets it (the page shows above the sheet)" },
+      { line: 4, text: 'the short label' },
+      { line: 5, text: 'One line of its own' },
+    ]);
+  });
+
+  it('reads a block comment whose lines open with no star, and no // inside a string', () => {
+    const source = [
+      '/* A block comment',
+      '   whose lines open with no star */',
+      "const home = 'https://tuwa.io'; const pair = 'a // b';",
+      'const c = `a // b`;',
+    ].join('\n');
+    expect(commentsOf(source)).toEqual([{ line: 1, text: 'A block comment whose lines open with no star' }]);
   });
 
   it('name no item of a review or a plan by its mark', () => {
@@ -703,11 +788,11 @@ describe('the comments and the names of the tests', () => {
  * ("Live:", "Live, in the admin:", "Owner:", "The owner:"), a decision or a stage of a plan by its number
  * ("(decision 4f)", "since 2.17a", "OF 3.1a"), an item by a name with its day ("lists-exports-1029"), a day that opens
  * a parenthesis ("(2026-10-29: any network from the database)") or names a run of the engine ("engine 2026-11-15") or
- * an audit ("audit 2026-10-24"), a mark that closes a parenthesis after a comma ("(…, F9/N1)") and the sketch a page
- * was drawn from ("of the dashboard sketch", "in the sketch of"). They are read in the comments and the documents
+ * an audit ("audit 2026-10-24"), a mark that closes a parenthesis after a comma ("(…, F9/N1)") and any sketch a page
+ * was drawn from ("(sketch \"Create app\")", "as in the sketch"). They are read in the comments and the documents
  * alone, their lines joined as a reader reads them: code is no comment, and a call such as `owned(a, T1)` names no
  * mark. An owner who is a role ("it goes through the owner, by a pull request"), the day a source was read on, an act
- * of the EU ("Decision 2021/914") and a time ("1.5s") stay.
+ * of the EU ("Decision 2021/914"), a time ("1.5s") and the "sketch boards" of the rule that forbids citing them stay.
  */
 const PHRASE_MARKS: ReadonlyArray<readonly [string, RegExp]> = [
   ['a mark that closes a parenthesis after a comma', new RegExp(String.raw`(?<![\w$])\([^()]*,\s*${MARKS}\)`)],
@@ -721,7 +806,8 @@ const PHRASE_MARKS: ReadonlyArray<readonly [string, RegExp]> = [
   // Capitalized, as a phrase opens: a line before it may end without a full stop. An owner who is a role is written in
   // the middle of a sentence ("a merchant's owner:")
   ['where the case was seen or who asked for it', /(?<![\w-])(?:Live|Owner|The owner)(?:,[^.;:()]{1,60})?:/],
-  ['a sketch as the source', /\bof the (?:dashboard )?sketch\b|\bin the sketch of\b/],
+  // The rule that forbids citing them names "sketch boards"
+  ['a sketch as the source', /\b[Ss]ketch(?:es)?\b(?! boards\b)/],
   ['an audit on a day', /\b[Aa]udit,?\s+\d{4}-\d\d-\d\d\b/],
 ];
 
@@ -748,7 +834,7 @@ describe('the words around an explanation', () => {
 
   it('are read in the comments alone, never in the code beside them', () => {
     const source = [
-      "const step = run('2.17a', 'lists-exports-1029');",
+      "const step = run('2.17a', 'lists-exports-1029'), sketch = draw('sketch');",
       'const owner = owned(a, T1); // the owner of the wallet',
       '/**',
       ' * Live: the window went on',
@@ -829,6 +915,13 @@ describe('the words around an explanation', () => {
       'The sign-in page as the owner accepted it in the sketch of the instrument panel: one form',
       'a sketch as the source',
     ],
+    ['The last step of creating an app (sketch "Create app — ready"): what was created', 'a sketch as the source'],
+    ['The shell of the dashboard as a flight deck, as its sketch was accepted: what', 'a sketch as the source'],
+    ['The approved sketch «Filters & search»: on a wide card the search sits', 'a sketch as the source'],
+    ['The sign-in pages follow the dashboard sketch ("Sign in & system"): labelled fields', 'a sketch as the source'],
+    ['so the content sets it (the page shows above the sheet, as in the sketch)', 'a sketch as the source'],
+    ['Taken once from each sketch board of the design, as a person draws one', 'a sketch as the source'],
+    ['Sketches of the window: the first step and the last', 'a sketch as the source'],
     ['# Secrets scan of the snapshot before it is published (audit 2026-10-24). The', 'an audit on a day'],
   ])('finds %j', (text, what) => {
     expect(phraseMarksOf(text)).toEqual([what]);
@@ -849,12 +942,12 @@ describe('the words around an explanation', () => {
     '// the codes of standards (EIP-55, CAIP-2) and the rules of EN 16931 (BR-06, BR-07)',
     '// lists the live and the test apps of the organization',
     "// a live app takes main networks only: the decision is the merchant's",
-    '// Taken once from each sketch board of the design, as a person draws one',
     'directly; the clauses of Decision 2021/914 do not cover such an importer.',
     'explains which authority applies before Annex I.C names it (EEA Joint Committee Decision 336/2022)',
     '| /v1/engine/pulsar/sync | p95 latency | < 1.5s | > 3.0s | > 5.0s |',
     '# the base backup of the primary took 5.2h on the first run of a full disk',
     '// Each view is a line of the data access log (audit log of the admin panel), kept a year',
+    'plan sections or item numbers, review or lawyer rounds, sketch boards or the dates of decisions: the reason goes',
   ])('leaves alone %j', (text) => {
     expect(phraseMarksOf(text)).toEqual([]);
   });
