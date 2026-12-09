@@ -4,17 +4,38 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoicePayment
 
-Defined in: [modules/payments/types.ts:416](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L416)
+Defined in: [modules/payments/types.ts:419](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L419)
 
-A transfer credited to an invoice. An invoice paid in parts has several.
+A transfer credited to an invoice, or coin the merchant accepted on review ([InvoicePayment.acceptedArrival](#acceptedarrival)).
+An invoice paid in parts has several.
 
 ## Properties
+
+### acceptedArrival?
+
+> `optional` **acceptedArrival?**: `object`
+
+Defined in: [modules/payments/types.ts:449](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L449)
+
+Coin a contract sent inside its own call, which Quasar could not credit, and which the merchant accepted on review
+(`acceptPayment`): the address the coin reached (the invoice's own, or the payout wallet) and when the merchant
+accepted it. Absent for a transfer Quasar credited, and from nodes that do not report it.
+
+#### acceptedAt
+
+> **acceptedAt**: `string`
+
+#### address
+
+> **address**: `string`
+
+***
 
 ### amount
 
 > **amount**: `string`
 
-Defined in: [modules/payments/types.ts:422](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L422)
+Defined in: [modules/payments/types.ts:428](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L428)
 
 What it credited, in base units of the token of `methodId`.
 
@@ -24,9 +45,9 @@ What it credited, in base units of the token of `methodId`.
 
 > **at**: `string`
 
-Defined in: [modules/payments/types.ts:430](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L430)
+Defined in: [modules/payments/types.ts:436](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L436)
 
-When it was mined, or when it was verified if the network named no time.
+When it was mined, or when it was verified (or the coin was held) if the network named no time.
 
 ***
 
@@ -34,7 +55,7 @@ When it was mined, or when it was verified if the network named no time.
 
 > **blockRef**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:428](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L428)
+Defined in: [modules/payments/types.ts:434](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L434)
 
 Block (EVM) or slot (Solana).
 
@@ -44,7 +65,7 @@ Block (EVM) or slot (Solana).
 
 > **chainId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:420](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L420)
+Defined in: [modules/payments/types.ts:426](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L426)
 
 CAIP-2 chain ID of the transfer.
 
@@ -54,7 +75,7 @@ CAIP-2 chain ID of the transfer.
 
 > **methodId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:424](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L424)
+Defined in: [modules/payments/types.ts:430](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L430)
 
 ID of the payment method paid with (see `listMethods`).
 
@@ -64,7 +85,7 @@ ID of the payment method paid with (see `listMethods`).
 
 > `optional` **revertedAt?**: `string`
 
-Defined in: [modules/payments/types.ts:437](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L437)
+Defined in: [modules/payments/types.ts:443](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L443)
 
 When the network dropped or reverted the transfer after it was credited (for example in a reorg). Such a transfer
 no longer pays the invoice: show it as taken back, never as paid. The `payment.reverted` webhook announces it, and
@@ -77,16 +98,17 @@ report it.
 
 > **senders**: `string`[]
 
-Defined in: [modules/payments/types.ts:426](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L426)
+Defined in: [modules/payments/types.ts:432](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L432)
 
-The addresses that sent it.
+The addresses that sent it: none for coin the merchant accepted, which nothing names the sender of.
 
 ***
 
 ### txHash
 
-> **txHash**: `string`
+> **txHash**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:418](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L418)
+Defined in: [modules/payments/types.ts:424](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L424)
 
-Transaction hash or Solana signature.
+Transaction hash or Solana signature. `null` only for coin found by the balance of the address it reached, which no
+transaction names.

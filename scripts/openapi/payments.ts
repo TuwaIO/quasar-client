@@ -380,21 +380,33 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
 
   const InvoicePayment = z
     .object({
-      txHash: z.string(),
+      txHash: z.string().nullable().openapi({
+        description:
+          'Transaction hash or Solana signature; `null` only for coin found by the balance of the address it reached, which no transaction names.',
+      }),
       chainId: z.string().nullable(),
       amount: z.string().openapi({ description: 'What it credited, in base units of the token of `methodId`.' }),
       methodId: z.string().nullable().openapi({ description: 'The payment method paid with (`GET /methods`).' }),
-      senders: z.array(z.string()),
+      senders: z.array(z.string()).openapi({
+        description:
+          'The addresses that sent it: none for coin the merchant accepted, which nothing names the sender of.',
+      }),
       blockRef: z.string().nullable(),
-      at: z
-        .string()
-        .openapi({ description: 'When it was mined, or when it was verified if the network named no time.' }),
+      at: z.string().openapi({
+        description: 'When it was mined, or when it was verified (or the coin was held) if the network named no time.',
+      }),
       revertedAt: z.string().optional().openapi({
         description:
           'When the network dropped or reverted the transfer after it was credited. Such a transfer no longer pays the invoice; absent while it stands.',
       }),
+      acceptedArrival: z.object({ address: z.string(), acceptedAt: z.string() }).optional().openapi({
+        description:
+          "Coin a contract sent inside its own call, which Quasar could not credit, and which the merchant accepted on review: the address the coin reached (the invoice's own, or the payout wallet) and when the merchant accepted it. Absent for a transfer Quasar credited.",
+      }),
     })
-    .openapi('InvoicePayment', { description: 'A transfer credited to an invoice.' });
+    .openapi('InvoicePayment', {
+      description: 'A transfer credited to an invoice, or coin the merchant accepted on review (`acceptedArrival`).',
+    });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoicePayment: z.ZodType<InvoicePayment> = InvoicePayment;
 

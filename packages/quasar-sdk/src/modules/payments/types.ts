@@ -412,21 +412,27 @@ export interface InvoiceDocumentRef {
   issuedAt: string;
 }
 
-/** A transfer credited to an invoice. An invoice paid in parts has several. */
+/**
+ * A transfer credited to an invoice, or coin the merchant accepted on review ({@link InvoicePayment.acceptedArrival}).
+ * An invoice paid in parts has several.
+ */
 export interface InvoicePayment {
-  /** Transaction hash or Solana signature. */
-  txHash: string;
+  /**
+   * Transaction hash or Solana signature. `null` only for coin found by the balance of the address it reached, which no
+   * transaction names.
+   */
+  txHash: string | null;
   /** CAIP-2 chain ID of the transfer. */
   chainId: string | null;
   /** What it credited, in base units of the token of `methodId`. */
   amount: string;
   /** ID of the payment method paid with (see `listMethods`). */
   methodId: string | null;
-  /** The addresses that sent it. */
+  /** The addresses that sent it: none for coin the merchant accepted, which nothing names the sender of. */
   senders: string[];
   /** Block (EVM) or slot (Solana). */
   blockRef: string | null;
-  /** When it was mined, or when it was verified if the network named no time. */
+  /** When it was mined, or when it was verified (or the coin was held) if the network named no time. */
   at: string;
   /**
    * When the network dropped or reverted the transfer after it was credited (for example in a reorg). Such a transfer
@@ -435,6 +441,12 @@ export interface InvoicePayment {
    * report it.
    */
   revertedAt?: string;
+  /**
+   * Coin a contract sent inside its own call, which Quasar could not credit, and which the merchant accepted on review
+   * (`acceptPayment`): the address the coin reached (the invoice's own, or the payout wallet) and when the merchant
+   * accepted it. Absent for a transfer Quasar credited, and from nodes that do not report it.
+   */
+  acceptedArrival?: { address: string; acceptedAt: string };
 }
 
 /** A transaction that was tied to an invoice and did not pay it. */

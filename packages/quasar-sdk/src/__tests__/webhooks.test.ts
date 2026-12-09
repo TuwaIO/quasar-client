@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
+  type InvoicePayment,
   type InvoiceUnverifiedArrival,
   isPaymentWebhookEvent,
   isWebhookTestEvent,
@@ -350,6 +351,35 @@ describe('verifyWebhook', () => {
     expect(event.data.arrival).toEqual(arrival);
     expect(event.data.arrival?.transactionAddresses?.[0]?.screening?.reasons).toEqual(['ofac:sanctioned']);
     expectTypeOf<PaymentWebhookEvent['data']['arrival']>().toEqualTypeOf<InvoiceUnverifiedArrival | undefined>();
+  });
+
+  // Coin the merchant accepted on review names no sender: the money events credit it among the payments with the
+  // address it reached and when it was accepted, by no transaction where the balance of the address alone showed it
+  it('reads coin an acceptance credited among the payments of a money event', async () => {
+    const accepted = {
+      txHash: null,
+      chainId: 'eip155:8453',
+      amount: '49000000000000000',
+      methodId: 'ap_eth',
+      senders: [],
+      blockRef: '101',
+      at: '2026-10-10T11:40:00.000Z',
+      acceptedArrival: {
+        address: '0x2222222222222222222222222222222222222222',
+        acceptedAt: '2026-10-10T11:59:00.000Z',
+      },
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      data: { invoice: { id: 'inv_1', object: 'invoice', status: 'paid' }, payments: [accepted] },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.payments).toEqual([accepted]);
+    expectTypeOf<InvoicePayment['txHash']>().toEqualTypeOf<string | null>();
+    expectTypeOf<InvoicePayment['acceptedArrival']>().toEqualTypeOf<
+      { address: string; acceptedAt: string } | undefined
+    >();
   });
 
   // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with
