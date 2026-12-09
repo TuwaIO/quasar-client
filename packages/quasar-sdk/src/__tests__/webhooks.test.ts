@@ -302,8 +302,6 @@ describe('verifyWebhook', () => {
     expectTypeOf<PaymentWebhookUnmatchedTransfer['chainId']>().toEqualTypeOf<string | null | undefined>();
   });
 
-  // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with
-  // its roles and what its screening found, and whether the transaction held more smart accounts than Quasar screens
   // Coin the merchant marked as not a payment sends no webhook of its own: the invoice that expired then, or was
   // cancelled again as it was before the hold, says so by the mark, which tells a second invoice.cancelled from the first
   it('reads the mark of an invoice that ended once its coin was marked as not a payment', async () => {
@@ -318,6 +316,8 @@ describe('verifyWebhook', () => {
     expectTypeOf<PaymentWebhookEvent['data']['notAPayment']>().toEqualTypeOf<true | undefined>();
   });
 
+  // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with
+  // its roles and what its screening found, and whether the transaction held more smart accounts than Quasar screens
   it('reads the addresses of the transaction of coin held for review, with what their screening found', async () => {
     const review = {
       reason: 'unverified_arrival',
