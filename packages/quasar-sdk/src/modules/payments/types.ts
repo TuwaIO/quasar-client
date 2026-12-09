@@ -347,10 +347,10 @@ export interface Invoice {
    * second refund for it: send the money again outside it), `unverified_arrival` when coin reached the invoice's own
    * address or your payout wallet inside a contract call (an exchange withdrawal, a Safe, a smart account), which
    * Quasar cannot confirm and which names no sender: check it in a block explorer (at the payout wallet, by its
-   * transaction) and accept it; Quasar screens the addresses its transaction shows instead of a sender
-   * (`unverifiedArrivals` of {@link InvoiceDetails}), and no refund goes back through Quasar without a sender. A
-   * transfer Quasar could tie to no invoice never puts the invoice under review: it is an unmatched transfer of its
-   * own.
+   * transaction) and accept it; in an AML mode that screens, Quasar screens the addresses its transaction shows
+   * instead of a sender (`unverifiedArrivals` of {@link InvoiceDetails}), and no refund goes back through Quasar
+   * without a sender. A transfer Quasar could tie to no invoice never puts the invoice under review: it is an unmatched
+   * transfer of its own.
    */
   reviewReason: string | null;
   /** The payer's AML screening, once there was one. */
@@ -559,8 +559,9 @@ export interface InvoiceDetails extends Invoice {
    */
   refundExcess?: string;
   /**
-   * Coin that reached the address it is paid to inside a contract call and nothing could credit, the latest first.
-   * Absent from an engine that does not send it yet.
+   * Coin that reached the address it is paid to inside a contract call and nothing could credit: the five latest, the
+   * latest first. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the
+   * invoice it replaces too, through every correction. Absent from an engine that does not send it yet.
    */
   unverifiedArrivals?: InvoiceUnverifiedArrival[];
 }

@@ -342,10 +342,10 @@ payment is gone from the chain (`refund.reverted` names it; the refund and its c
 second refund for it: send the money again outside it), `unverified_arrival` when coin reached the invoice's own
 address or your payout wallet inside a contract call (an exchange withdrawal, a Safe, a smart account), which
 Quasar cannot confirm and which names no sender: check it in a block explorer (at the payout wallet, by its
-transaction) and accept it; Quasar screens the addresses its transaction shows instead of a sender
-(`unverifiedArrivals` of [InvoiceDetails](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs)), and no refund goes back through Quasar without a sender. A
-transfer Quasar could tie to no invoice never puts the invoice under review: it is an unmatched transfer of its
-own.
+transaction) and accept it; in an AML mode that screens, Quasar screens the addresses its transaction shows
+instead of a sender (`unverifiedArrivals` of [InvoiceDetails](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs)), and no refund goes back through Quasar
+without a sender. A transfer Quasar could tie to no invoice never puts the invoice under review: it is an unmatched
+transfer of its own.
 
 ***
 

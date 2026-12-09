@@ -49,9 +49,10 @@ export type PaymentWebhookEventType =
  * sent it, it is neither accepted nor refunded (`sender_sanctioned`; with AML off, by the record of an earlier
  * screening of the app). `unverified_arrival`: coin reached the invoice's own address or your payout wallet inside a
  * contract call, which Quasar cannot confirm, and nothing tells who sent it; check it in a block explorer and accept it
- * (its transaction, when one names the address, is `txHash`). Quasar screens the addresses that transaction shows
- * instead (`transactionAddresses`), and a sanctions list that names one of them refuses the acceptance
- * (`arrival_sanctioned`). No refund goes back through Quasar without a sender.
+ * (its transaction, when one names the address, is `txHash`). In an AML mode that screens, Quasar screens the
+ * addresses that transaction shows instead (`transactionAddresses`), and while a sanctions list names one of them, the
+ * coin is not accepted (`arrival_sanctioned`; with AML off, by the screening made when the coin was held). No refund
+ * goes back through Quasar without a sender.
  */
 export interface PaymentWebhookReview {
   /** Why the payment needs review; `null` when Quasar did not record why. */
