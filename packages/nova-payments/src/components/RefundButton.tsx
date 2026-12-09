@@ -80,8 +80,9 @@ export interface RefundDialogProps {
    */
   onConnectWallet?: (family: PaymentFamily) => void;
   /**
-   * Called once Quasar confirmed the refund and issued its credit note, unless it sent the overpaid excess alone
-   * (`mode` `excess`) or a correction replaced the invoice: the credit note of the correction credited all of it.
+   * Called once Quasar confirmed the refund and issued its credit note, unless it returned the overpaid excess alone
+   * (`mode` `excess`) or a transfer tied to no invoice (`unmatchedTransfer`), or a correction replaced the invoice: the
+   * credit note of the correction credited all of that invoice.
    *
    * @param refund - The confirmed refund (`Refund` of `@tuwaio/quasar-sdk`).
    */
