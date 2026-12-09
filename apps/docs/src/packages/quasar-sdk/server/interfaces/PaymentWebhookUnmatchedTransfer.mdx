@@ -69,10 +69,11 @@ Why it is tied to no invoice.
 
 > `optional` **screening?**: `object`
 
-Defined in: [webhooks.ts:118](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L118)
+Defined in: [webhooks.ts:119](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L119)
 
 Set when AML blocked a wallet that sent it: the reasons of the most serious of the screenings of the wallets that
-sent the transfer, then each sanction of another of those wallets. Quasar refunds it to no one.
+sent the transfer, then each sanction of another of those wallets. Whether it can still go back through Quasar:
+[UnmatchedTransfer.screeningBlocksRefund](?path=/docs/packages-quasar-sdk-server-interfaces-unmatchedtransfer--docs#screeningblocksrefund) and [UnmatchedTransfer.screeningSanctioned](?path=/docs/packages-quasar-sdk-server-interfaces-unmatchedtransfer--docs#screeningsanctioned).
 
 #### reasons
 

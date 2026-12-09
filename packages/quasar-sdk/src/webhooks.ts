@@ -113,7 +113,8 @@ export interface PaymentWebhookUnmatchedTransfer {
   late?: true;
   /**
    * Set when AML blocked a wallet that sent it: the reasons of the most serious of the screenings of the wallets that
-   * sent the transfer, then each sanction of another of those wallets. Quasar refunds it to no one.
+   * sent the transfer, then each sanction of another of those wallets. Whether it can still go back through Quasar:
+   * {@link UnmatchedTransfer.screeningBlocksRefund} and {@link UnmatchedTransfer.screeningSanctioned}.
    */
   screening?: { status: 'blocked'; reasons: unknown[] };
 }

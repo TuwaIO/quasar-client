@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentWebhookUnmatchedTransferVoided
 
-Defined in: [webhooks.ts:125](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L125)
+Defined in: [webhooks.ts:126](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L126)
 
 An unmatched transfer Quasar voided (`data.unmatchedTransfer` of `invoice.transfer_unmatched_voided`): the same
 transaction was proven to pay another invoice of yours since (`paidInvoice`), so there is nothing to refund.
@@ -15,7 +15,7 @@ transaction was proven to pay another invoice of yours since (`paidInvoice`), so
 
 > `optional` **chainId?**: `string` \| `null`
 
-Defined in: [webhooks.ts:133](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L133)
+Defined in: [webhooks.ts:134](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L134)
 
 CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave it out.
 
@@ -25,7 +25,7 @@ CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave 
 
 > **id**: `string` \| `null`
 
-Defined in: [webhooks.ts:127](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L127)
+Defined in: [webhooks.ts:128](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L128)
 
 The unmatched transfer.
 
@@ -35,7 +35,7 @@ The unmatched transfer.
 
 > **paidInvoice**: `string` \| `null`
 
-Defined in: [webhooks.ts:135](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L135)
+Defined in: [webhooks.ts:136](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L136)
 
 The invoice the transaction paid instead.
 
@@ -45,7 +45,7 @@ The invoice the transaction paid instead.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [webhooks.ts:131](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L131)
+Defined in: [webhooks.ts:132](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L132)
 
 Its transaction.
 
@@ -55,6 +55,6 @@ Its transaction.
 
 > **voided**: `true`
 
-Defined in: [webhooks.ts:129](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L129)
+Defined in: [webhooks.ts:130](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L130)
 
 Always `true`.
