@@ -373,7 +373,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       updatedAt: z.string().nullable().optional().openapi({ description: 'When it last changed.' }),
       confirmedAt: z.string().nullable(),
     })
-    .openapi('Refund');
+    .openapi('Refund', {
+      description:
+        'A refund. You send it from your wallet; Quasar verifies the transaction and issues the credit note. A refund of the overpaid excess (`mode` `excess`) or of an unmatched transfer (`unmatchedTransfer`) has none: neither returns money that paid the invoice.',
+    });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkRefund: z.ZodType<Refund> = Refund;
   registry.register('Refund', Refund);
@@ -2089,10 +2092,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           description:
             'Every transfer credited to the invoice so far, on `invoice.paid`, `invoice.underpaid`, `invoice.needs_review` and `invoice.payment_accepted`.',
         }),
-        refund: Refund.optional().openapi({
-          description:
-            'The refund of a refund event; an `excess` one (`mode`) sends back the overpaid excess alone: no `invoice.refunded`, `invoice.partially_refunded` or credit note follows it.',
-        }),
+        refund: Refund.optional(),
         transaction: z.object({ txHash: z.string().nullable(), chainId: z.string().nullable() }).optional().openapi({
           description:
             "The transaction to check: `payment.reverted` (a payment Quasar credited is gone from the chain, the invoice waits for you with `reviewReason` `payment_reverted`), `refund.reverted` (a confirmed refund the network dropped after its confirmations: the refund stays and Quasar takes no second refund for it, send the money again outside it; a refund of the invoice's payment keeps its credit note and the invoice waits for you with `reviewReason` `refund_reverted`, a refund of an unmatched transfer, named in `refund.unmatchedTransfer`, has no credit note and marks no invoice) and `payment.unverified` (a native coin sent through a contract no receipt shows: check it and record it by hand). A `payment.unverified` that names the coin carries it in `arrival`, as the invoice lists it among its `unverifiedArrivals`: the address it reached, the amount, the block, `dust` on coin under 1% of what the quote asked for, which does not change the invoice, and the addresses of its transaction with what their screening found (`transactionAddresses`).",
@@ -2169,7 +2169,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     path: 'payment-event',
     summary: 'Payment event (payments.v1)',
     description:
-      "Sent to the webhook endpoints subscribed to `invoice:*`, `refund:*` or the event itself (`invoice:paid`, `refund:reverted`…; `invoice.transfer_unmatched` and `invoice.transfer_unmatched_voided`, notices, are in the default subscriptions of a shop endpoint). Payment events are delivered at least once and in no order of their own: deduplicate by `id`, order the events of an invoice by `seq`. `x-quasar-signature` is the hex HMAC-SHA256 of the raw body keyed with the endpoint's signing secret; check it, and `sentAt`, with `verifyWebhook` of `@tuwaio/quasar-sdk`. `data.invoice` is the invoice when the delivery was sent.",
+      "Sent to the webhook endpoints subscribed to `invoice:*`, `refund:*` or the event itself (`invoice:paid`, `refund:reverted`…; `invoice.transfer_unmatched` and `invoice.transfer_unmatched_voided`, notices, are in the default subscriptions of a shop endpoint). Payment events are delivered at least once and in no order of their own: deduplicate by `id`, order the events of an invoice by `seq`. `x-quasar-signature` is the hex HMAC-SHA256 of the raw body keyed with the endpoint's signing secret; check it, and `sentAt`, with `verifyWebhook` of `@tuwaio/quasar-sdk`. `data.invoice` is the invoice when the delivery was sent. `data.refund` is the refund of a refund event; one of mode `excess` sends back the overpaid excess alone, and no `invoice.refunded`, `invoice.partially_refunded` or credit note follows it.",
     tags: ['Webhooks'],
     request: {
       headers: z.object({

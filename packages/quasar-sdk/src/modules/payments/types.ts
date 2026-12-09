@@ -761,7 +761,11 @@ export interface RefundParams {
   sendAtMost?: string;
 }
 
-/** A refund. You send it from your wallet; Quasar verifies the transaction and issues the credit note. */
+/**
+ * A refund. You send it from your wallet; Quasar verifies the transaction and issues the credit note. A refund of the
+ * overpaid excess (`mode` `excess`) or of an unmatched transfer (`unmatchedTransfer`) has none: neither returns money
+ * that paid the invoice.
+ */
 export interface Refund {
   /** Refund ID. */
   id: string;

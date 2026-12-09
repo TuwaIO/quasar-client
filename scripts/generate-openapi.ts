@@ -11,7 +11,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { extendZodWithOpenApi, OpenApiGeneratorV31, OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import {
+  extendZodWithOpenApi,
+  getOpenApiMetadata,
+  OpenApiGeneratorV31,
+  OpenAPIRegistry,
+} from '@asteasolutions/zod-to-openapi';
 import { OrbitAdapter, TuwaErrorState } from '@tuwaio/orbit-core';
 import type {
   BaseTransaction,
@@ -33,6 +38,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Bootstrap: extend Zod with .openapi() method
 // ---------------------------------------------------------------------------
 extendZodWithOpenApi(z);
+
+// Each schema declared as a component, by its name. A field written as `Component.optional().openapi({ description })`
+// puts its description on the shared component itself, so every other use of the component reads the field's text:
+// the document is refused below when a component says something other than its declaration.
+const declaredComponents = new Map<string, z.ZodType>();
+const declareOpenApi = z.ZodType.prototype.openapi;
+z.ZodType.prototype.openapi = function (this: z.ZodType, ...args: unknown[]) {
+  const schema = (declareOpenApi as (...rest: unknown[]) => z.ZodType).apply(this, args);
+  if (typeof args[0] === 'string') declaredComponents.set(args[0], schema);
+  return schema;
+} as typeof declareOpenApi;
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -747,6 +763,22 @@ const document = generator.generateDocument({
     },
   ],
 });
+
+// A component that took the description of a field using it misdescribes every other place it is used
+const misdescribed = Object.entries(document.components?.schemas ?? {}).flatMap(([name, component]) => {
+  const declared = declaredComponents.get(name);
+  if (!declared || '$ref' in component) return [];
+  const own = getOpenApiMetadata(declared).description;
+  return component.description === own
+    ? []
+    : [`  ${name}: ${JSON.stringify(component.description)} instead of ${JSON.stringify(own)}`];
+});
+if (misdescribed.length > 0) {
+  console.error(
+    `✖ These components carry the description of a field that uses them. Describe such a field elsewhere, never as \`Component.optional().openapi({ description })\`:\n${misdescribed.join('\n')}`,
+  );
+  process.exit(1);
+}
 
 const yamlOutput = YAML.stringify(document, { lineWidth: 120 });
 const outputPath = process.argv[2]
