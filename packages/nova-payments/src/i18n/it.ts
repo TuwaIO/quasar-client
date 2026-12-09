@@ -547,6 +547,8 @@ export const itLabels: NovaPaymentsLabels = {
     refusedWhole: 'Un pagamento in revisione si rimborsa per intero.',
     refusedExact: 'Una parte di questo pagamento è già stata restituita: il resto si rimborsa indicando un importo.',
     refusedBlocked: 'Un controllo di conformità blocca il wallet da rimborsare. Non è possibile inviargli nulla.',
+    refusedSanctioned:
+      'Il wallet che ha inviato questo denaro è in una lista delle sanzioni. Finché è nella lista, questo denaro non può essere rimborsato tramite Quasar, né a quel wallet né a nessun altro. Se le sanzioni statunitensi si applicano a te (ad esempio perché sei un’azienda o un cittadino degli Stati Uniti), la legge ti impone di bloccare questi fondi e di segnalarli all’OFAC, l’ufficio sanzioni del Dipartimento del Tesoro degli Stati Uniti, entro 10 giorni lavorativi. Chiedi al tuo avvocato cosa farne.',
     refusedScreening:
       'Il controllo di conformità del wallet non ha risposto. Non è stato inviato nulla. Riprova tra poco.',
     refusedNotWaiting: 'Questo rimborso non attende più una transazione. Non è stato inviato nulla.',

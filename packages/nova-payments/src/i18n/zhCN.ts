@@ -497,6 +497,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     refusedWhole: '待审核的付款只能全额退款。',
     refusedExact: '此付款已退还一部分，其余部分只能按金额退还。',
     refusedBlocked: '合规检查已阻止要退款的钱包，无法向其发送。',
+    refusedSanctioned:
+      '发送这笔款项的钱包在制裁名单上。只要它仍在名单上，就无法通过 Quasar 退回这笔款项（无论退回该钱包还是其他任何钱包）。如果您受美国制裁约束（例如您是美国公司或美国公民），法律要求您封锁这些资金，并在 10 个工作日内向美国财政部的制裁机构 OFAC 报告。如何处理这些资金，请咨询您的律师。',
     refusedScreening: '钱包的合规检查没有响应。未发送任何内容。请稍后重试。',
     refusedNotWaiting: '此退款已不再等待交易。未发送任何内容。',
     refusedMayHaveLanded: '此退款之前的交易可能已成功。请先核实，再重新申请。',

@@ -540,6 +540,8 @@ export const esLabels: NovaPaymentsLabels = {
     refusedWhole: 'Un pago en revisión se reembolsa entero.',
     refusedExact: 'Ya se devolvió una parte de este pago, así que el resto se reembolsa indicando un importe.',
     refusedBlocked: 'Un control de cumplimiento bloquea la billetera a reembolsar. No se le puede enviar nada.',
+    refusedSanctioned:
+      'La billetera que envió este dinero está en una lista de sanciones. Mientras esté en la lista, este dinero no se puede reembolsar a través de Quasar, ni a esa billetera ni a ninguna otra. Si se te aplican las sanciones de EE. UU. (por ejemplo, porque eres una empresa o un ciudadano de EE. UU.), la ley te exige bloquear estos fondos e informar de ellos a la OFAC, la oficina de sanciones del Departamento del Tesoro de EE. UU., en un plazo de 10 días hábiles. Pregunta a tu abogado qué hacer con ellos.',
     refusedScreening:
       'El control de cumplimiento de la billetera no respondió. No se envió nada. Inténtalo de nuevo en un momento.',
     refusedNotWaiting: 'Este reembolso ya no espera una transacción. No se envió nada.',

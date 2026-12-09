@@ -49,7 +49,7 @@ CAIP-2 chain.
 
 > **createdAt**: `string`
 
-Defined in: [modules/payments/types.ts:761](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L761)
+Defined in: [modules/payments/types.ts:771](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L771)
 
 When Quasar recorded it.
 
@@ -121,7 +121,29 @@ Why it is tied to no invoice.
 
 Defined in: [modules/payments/types.ts:757](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L757)
 
-The sanctions screening of the sender: `blocked` gets no refund.
+The status of the screening of its senders when it was held (`blocked`, `flagged`), if they were screened.
+
+***
+
+### screeningBlocksRefund
+
+> **screeningBlocksRefund**: `boolean`
+
+Defined in: [modules/payments/types.ts:762](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L762)
+
+Whether that screening keeps it from going back through Quasar: it was blocked for a GoPlus signal or for no reason
+named. Held for a sanction, a special measure or your own list alone, it goes where a screening of now lets it.
+
+***
+
+### screeningSanctioned
+
+> **screeningSanctioned**: `boolean`
+
+Defined in: [modules/payments/types.ts:767](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L767)
+
+Whether that screening named a sanctions list. While a screening of now names a wallet that sent it, its refund is
+refused to any address (`sender_sanctioned`); once the list names none of them, it goes back.
 
 ***
 
@@ -179,7 +201,7 @@ Its transaction.
 
 > **updatedAt**: `string`
 
-Defined in: [modules/payments/types.ts:763](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L763)
+Defined in: [modules/payments/types.ts:773](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L773)
 
 When it last changed.
 
@@ -199,6 +221,6 @@ Its value at the rate of the invoice's quote, in minor units of `currency`.
 
 > **voidedBy**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:759](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L759)
+Defined in: [modules/payments/types.ts:769](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L769)
 
 The invoice it paid, once voided.

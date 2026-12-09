@@ -564,6 +564,8 @@ export const deLabels: NovaPaymentsLabels = {
     refusedExact: 'Ein Teil dieser Zahlung ging bereits zurück, daher wird der Rest als Betrag erstattet.',
     refusedBlocked:
       'Eine Compliance-Prüfung sperrt das Wallet für die Erstattung. Es kann nichts dorthin gesendet werden.',
+    refusedSanctioned:
+      'Das Wallet, von dem dieses Geld gesendet wurde, steht auf einer Sanktionsliste. Solange es auf der Liste steht, läuft keine Erstattung dieses Geldes über Quasar, weder an dieses Wallet noch an ein anderes. Wenn US-Sanktionen für Sie gelten (zum Beispiel weil Sie ein US-Unternehmen oder US-Bürger sind), verpflichtet Sie das Gesetz, diese Gelder zu sperren und sie innerhalb von 10 Geschäftstagen dem OFAC, der Sanktionsbehörde des US-Finanzministeriums, zu melden. Fragen Sie Ihren Anwalt, was mit ihnen geschehen soll.',
     refusedScreening:
       'Die Compliance-Prüfung des Wallets hat nicht geantwortet. Es wurde nichts gesendet. Versuchen Sie es gleich noch einmal.',
     refusedNotWaiting: 'Diese Erstattung wartet nicht mehr auf eine Transaktion. Es wurde nichts gesendet.',

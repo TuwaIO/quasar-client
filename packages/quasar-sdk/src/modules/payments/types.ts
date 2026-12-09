@@ -753,8 +753,18 @@ export interface UnmatchedTransfer {
   sender: string;
   /** Every wallet that sent it. */
   senders: string[];
-  /** The sanctions screening of the sender: `blocked` gets no refund. */
+  /** The status of the screening of its senders when it was held (`blocked`, `flagged`), if they were screened. */
   screening: string | null;
+  /**
+   * Whether that screening keeps it from going back through Quasar: it was blocked for a GoPlus signal or for no reason
+   * named. Held for a sanction, a special measure or your own list alone, it goes where a screening of now lets it.
+   */
+  screeningBlocksRefund: boolean;
+  /**
+   * Whether that screening named a sanctions list. While a screening of now names a wallet that sent it, its refund is
+   * refused to any address (`sender_sanctioned`); once the list names none of them, it goes back.
+   */
+  screeningSanctioned: boolean;
   /** The invoice it paid, once voided. */
   voidedBy: string | null;
   /** When Quasar recorded it. */

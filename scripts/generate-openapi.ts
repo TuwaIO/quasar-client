@@ -730,7 +730,8 @@ const document = generator.generateDocument({
     },
     {
       name: 'Refunds',
-      description: 'Refunds sent from your wallet, verified by Quasar, with credit notes.',
+      description:
+        "Refunds sent from your wallet, verified by Quasar, with credit notes.\n\n**Senders on a sanctions list.** When the screening of the wallet that sent a payment or a transfer finds it on a sanctions list (Quasar's copy of the OFAC list, the Chainalysis sanctions oracle, or the GoPlus signal `sanctioned` while the app's signals count it), Quasar refuses to refund that payment or transfer, to that wallet or to any other address, and to accept a payment from it that waits for review. This holds in every AML mode that screens. Quasar decides by a screening made when the request comes: once the wallet is no longer on a list, refunds and acceptance work as usual. The refusal is `409` with the code `sender_sanctioned`. Quasar does not report anything to OFAC for you: if US sanctions bind you, the law requires you to block such funds and report them to OFAC within 10 business days. Ask your lawyer what applies to you.",
     },
     {
       name: 'Checkout',

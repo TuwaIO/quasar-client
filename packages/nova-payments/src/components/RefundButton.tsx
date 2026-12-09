@@ -404,6 +404,7 @@ const REFUSAL_LABELS: Readonly<Record<string, keyof NovaPaymentsLabels['refund']
   review_refund_must_be_whole: 'refusedWhole',
   exact_refund_needs_whole_invoice: 'refusedExact',
   sender_blocked: 'refusedBlocked',
+  sender_sanctioned: 'refusedSanctioned',
   screening_unavailable: 'refusedScreening',
   refund_not_waiting: 'refusedNotWaiting',
   refund_may_have_landed: 'refusedMayHaveLanded',

@@ -618,10 +618,18 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       currency: z.string().nullable(),
       sender: z.string().openapi({ description: 'The wallet it came from (CAIP-10): the refund goes back to it.' }),
       senders: z.array(z.string()),
-      screening: z
-        .string()
-        .nullable()
-        .openapi({ description: 'The screening of the sender: `blocked` gets no refund.' }),
+      screening: z.string().nullable().openapi({
+        description:
+          'The status of the screening of its senders when it was held (`blocked`, `flagged`), if they were screened.',
+      }),
+      screeningBlocksRefund: z.boolean().openapi({
+        description:
+          'Whether that screening keeps it from going back through Quasar: it was blocked for a GoPlus signal or for no reason named. Held for a sanction, a special measure or your own list alone, it goes where a screening of now lets it.',
+      }),
+      screeningSanctioned: z.boolean().openapi({
+        description:
+          'Whether that screening named a sanctions list. While a screening of now names a wallet that sent it, its refund is refused to any address (`sender_sanctioned`); once the list names none of them, it goes back.',
+      }),
       voidedBy: z.string().nullable().openapi({ description: 'The invoice it paid, once voided.' }),
       createdAt: z.string(),
       updatedAt: z.string(),
@@ -804,7 +812,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           description: 'For a payment that is less than the invoice asks: you accept the shortfall.',
         }),
       }),
-      "`invoice_not_in_review`, `invoice_partly_refunded` (refund the rest), `payment_short`: the payment is less than the invoice asks, past the app's underpayment tolerance, and `acceptShortfall` is not set (`details.amountPaid`, `amountExpected`, `shortfall` in base units; the invoice stays under review), `refund_may_have_landed`: an earlier refund's transaction may have reached the payer, check it (`details.refundId`).",
+      "`invoice_not_in_review`, `invoice_partly_refunded` (refund the rest), `payment_short`: the payment is less than the invoice asks, past the app's underpayment tolerance, and `acceptShortfall` is not set (`details.amountPaid`, `amountExpected`, `shortfall` in base units; the invoice stays under review), `refund_may_have_landed`: an earlier refund's transaction may have reached the payer, check it (`details.refundId`), `sender_sanctioned`: a sanctions list names a wallet that sent the payment, in either AML mode (`details.sender`, `details.reasons`): it is neither accepted nor refunded while it does, `screening_unavailable`: AML in `block` mode could not screen that wallet, try again later.",
     ],
   ] as const) {
     route('post', `/invoices/{id}/${action}`, 'Invoices', summary, description, {
@@ -1009,7 +1017,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`, `send_at_most_coin_only`'),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          '`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`, `sender_blocked`: the AML check blocks the wallet the refund would go to; `refund_destination_required`; `nothing_overpaid`, `excess_refunded`, `excess_refund_under_way` (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent; as the refund would be.',
+          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`, `sender_blocked`: the AML check blocks the wallet the refund would go to (`details.reason` `sanctions` when a sanctions list names it, in either mode); `sender_sanctioned`: a sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, in either AML mode (`details.sender`, `details.reasons`); `screening_unavailable`: a wallet could not be screened as the app's AML mode needs, try again later; `refund_destination_required`; `nothing_overpaid`, `excess_refunded`, `excess_refund_under_way` (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent; as the refund would be.",
         ),
         ...common,
       },
@@ -1056,7 +1064,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`, `send_at_most_coin_only`'),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`: the payment to refund is not known; `sender_blocked`: the AML check blocks the wallet the refund would go to; `refund_top_up_waiting`: a top-up of a short refund waits for its transaction; `idempotency_key_reused`: the key was used for another invoice, mode or amount; `refund_not_waiting`: the key was used for a refund already sent, finished, failed or taken back (`details.refund`): a new refund needs a new key; `refund_destination_required`: the payment came from a contract, give `to`; `nothing_overpaid`: `excess` of an invoice that was not overpaid; `excess_refunded`: the overpaid excess went back already; `excess_refund_under_way`: a refund of the excess waits for its transaction (`details.refundId`), also for `exact_received` meanwhile; `refund_may_have_landed`: an earlier refund's transaction may have reached the buyer, check it (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent.",
+          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`: the payment to refund is not known; `sender_blocked`: the AML check blocks the wallet the refund would go to (`details.reason` `sanctions` when a sanctions list names it, in either mode); `sender_sanctioned`: a sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, in either AML mode (`details.sender`, `details.reasons`); `screening_unavailable`: a wallet could not be screened as the app's AML mode needs, try again later; `refund_top_up_waiting`: a top-up of a short refund waits for its transaction; `idempotency_key_reused`: the key was used for another invoice, mode or amount; `refund_not_waiting`: the key was used for a refund already sent, finished, failed or taken back (`details.refund`): a new refund needs a new key; `refund_destination_required`: the payment came from a contract, give `to`; `nothing_overpaid`: `excess` of an invoice that was not overpaid; `excess_refunded`: the overpaid excess went back already; `excess_refund_under_way`: a refund of the excess waits for its transaction (`details.refundId`), also for `exact_received` meanwhile; `refund_may_have_landed`: an earlier refund's transaction may have reached the buyer, check it (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent.",
         ),
         ...common,
       },
@@ -1124,7 +1132,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         400: invalid('`send_at_most_coin_only`'),
         404: refused('`unmatched_transfer_not_found`.'),
         409: refused(
-          '`unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_blocked` (AML blocked its sender), `refund_destination_required`, `nothing_left_after_fee`.',
+          "`unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them: `details.sender`, `details.reasons`), `sender_blocked` (AML blocks the address it would go to, or held it for a GoPlus signal or no reason named), `screening_unavailable` (a wallet could not be screened as the app's AML mode needs; try again later), `refund_destination_required`, `nothing_left_after_fee`.",
         ),
         ...common,
       },

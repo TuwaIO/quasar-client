@@ -1138,6 +1138,8 @@ export type NovaPaymentsLabels = {
     refusedExact: string;
     /** Refused: `sender_blocked` (default: `A compliance check blocks the wallet to refund. Nothing can be sent to it.`) */
     refusedBlocked: string;
+    /** Refused: `sender_sanctioned`, a wallet that sent the money is on a sanctions list (default: `The wallet that sent this money is on a sanctions list. While it is on the list, no refund of this money goes through Quasar, to that wallet or to any other. If US sanctions bind you, for example as a US company or a US citizen, the law requires you to block these funds and report them to OFAC, the sanctions office of the US Treasury, within 10 business days. Ask your lawyer what to do with them.`) */
+    refusedSanctioned: string;
     /** Refused: `screening_unavailable` (default: `The compliance check of the wallet did not answer. Nothing was sent. Try again in a moment.`) */
     refusedScreening: string;
     /** Refused: `refund_not_waiting` (default: `This refund no longer waits for a transaction. Nothing was sent.`) */

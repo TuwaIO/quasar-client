@@ -150,6 +150,14 @@ describe('RefundButton', () => {
     expect(new Set([labels.refusedExact, labels.refusedScreening, labels.refusedOther, undefined]).size).toBe(4);
   });
 
+  // A sanctions list on the wallet that sent the money keeps its refund from every address: read as a block of the address
+  // the refund goes to, the merchant would only try another one
+  it('says that a sanctions list on the wallet that sent the money keeps any refund of it', () => {
+    const labels = defaultLabels.refund;
+    expect(refusalText({ code: 'sender_sanctioned' }, labels)).toBe(labels.refusedSanctioned);
+    expect(new Set([labels.refusedSanctioned, labels.refusedBlocked, labels.refusedOther, undefined]).size).toBe(4);
+  });
+
   it('counts a refund as slow from when it last changed, not from when it was asked for', () => {
     const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
     expect(isSlow({ createdAt: ago(600), updatedAt: ago(1) } as never)).toBe(false);
