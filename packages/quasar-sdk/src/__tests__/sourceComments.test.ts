@@ -54,10 +54,13 @@ const kindOf = (file: string): CommentKind =>
 const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+]\s|\d+\.\s|\|)/;
 
 /**
- * Where a comment after code opens on its line: a `//` after a space and outside a string. -1 for none: a line of code
- * with no comment, or a `//` inside a string, as in an address (`'https://…'`).
+ * The comments after code on a line, outside a string: a `//` after a space, which takes the rest of the line, and a
+ * `/*` anywhere (in code it opens a comment whatever stands before it), which ends at its `*\/` or, when it does not
+ * close on its line, runs on to the next (`open`, what the line holds of it). The `{/*` of JSX is read apart. None for
+ * a line of code with no comment, or a `//` or `/*` inside a string, as in an address (`'https://…'`).
  */
-function trailingCommentAt(line: string): number {
+function trailingCommentsOf(line: string): { texts: string[]; open: string | null } {
+  const texts: string[] = [];
   let quote: string | null = null;
   for (let index = 0; index < line.length; index++) {
     const char = line[index];
@@ -67,10 +70,21 @@ function trailingCommentAt(line: string): number {
     } else if (char === "'" || char === '"' || char === '`') {
       quote = char;
     } else if (char === '/' && line[index + 1] === '/' && /\s/.test(line[index - 1] ?? '')) {
-      return index;
+      return { texts: [...texts, line.slice(index).replace(/^\/+/, '').trim()], open: null };
+    } else if (char === '/' && line[index + 1] === '*' && line[index - 1] !== '{') {
+      const close = line.indexOf('*/', index + 2);
+      if (close < 0) return { texts, open: line.slice(index + 2).replace(/^\*+/, '') };
+      texts.push(
+        line
+          .slice(index + 2, close)
+          .replace(/^\*+/, '')
+          .trim(),
+      );
+      // On after the comment: a `//` inside it is the comment's, never a second one
+      index = close + 1;
     }
   }
-  return -1;
+  return { texts, open: null };
 }
 
 /** A JSX comment inside the markup of a line, `{/* … *\/}`, read alone. */
@@ -86,7 +100,8 @@ const BLOCK_OPENS = /^\s*\{?\/\*+(.*)$/;
  * it starts on.
  *
  * In code a block comment runs from its opening to its `*\/`, so the lines of a JSX comment (`{/* … *\/}`), which open
- * with no star, are read with it; a comment after code, and a JSX comment inside markup, is read alone, on its line.
+ * with no star, are read with it; a comment after code, and a JSX comment inside markup, is read alone, from its line
+ * to its end.
  */
 function commentsOf(source: string, kind: CommentKind = 'code'): { line: number; text: string }[] {
   if (kind === 'markup') {
@@ -143,8 +158,13 @@ function commentsOf(source: string, kind: CommentKind = 'code'): { line: number;
     flush();
     if (kind === 'code' && line !== null) {
       for (const [, text] of line.matchAll(JSX_COMMENT)) comments.push({ line: index + 1, text: text.trim() });
-      const after = trailingCommentAt(line);
-      if (after >= 0) comments.push({ line: index + 1, text: line.slice(after).replace(/^\/+/, '').trim() });
+      const after = trailingCommentsOf(line);
+      for (const text of after.texts) comments.push({ line: index + 1, text });
+      // A block comment after code that does not close on its line: its next lines are comment, as those of any block
+      if (after.open !== null) {
+        add(index, after.open);
+        open = true;
+      }
     }
   }
   return comments;
@@ -363,6 +383,29 @@ describe('the comments and the names of the tests', () => {
       { line: 4, text: 'the short label' },
       { line: 5, text: 'One line of its own' },
     ]);
+  });
+
+  // A block comment after code was read as code, so the words around an explanation in it went unseen
+  it('reads a block comment after code, on its line or over the lines it runs on, and none inside a string', () => {
+    const source = [
+      'export const zzProbe = 2; /* as in the sketch */',
+      "const hint = 'wrap it in /* and */'; const c = a /* first */ + b; // and a note",
+      'const d = 4; /* a block that',
+      ' * runs on to the next line */',
+      'run(/* the flag */ true); /* see https://example.com // not a second comment */',
+      'const e = `a /* b */ c`;',
+      '<span>{/* the label */}</span>',
+    ].join('\n');
+    expect(commentsOf(source)).toEqual([
+      { line: 1, text: 'as in the sketch' },
+      { line: 2, text: 'first' },
+      { line: 2, text: 'and a note' },
+      { line: 3, text: 'a block that runs on to the next line' },
+      { line: 5, text: 'the flag' },
+      { line: 5, text: 'see https://example.com // not a second comment' },
+      { line: 7, text: 'the label' },
+    ]);
+    expect(phraseFindingsIn(source.split('\n')[0], 'code')).not.toEqual([]);
   });
 
   it('reads a block comment whose lines open with no star, and no // inside a string', () => {
