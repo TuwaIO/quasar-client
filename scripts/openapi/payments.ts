@@ -568,10 +568,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       .array(Refund)
       .openapi({ description: 'Its five newest refunds and every refund still under way, newest first.' }),
     refundsTotal: z.number().int().openapi({ description: 'How many refunds it has.' }),
-    creditNotesTotal: z
-      .number()
-      .int()
-      .openapi({ description: 'How many credit notes it has (one per refund and correction).' }),
+    creditNotesTotal: z.number().int().openapi({
+      description:
+        'How many credit notes it has: one per correction and per confirmed refund of its payment, one for a refund that arrived short and its top-up together, and none for a refund of the overpaid excess alone, of a transfer tied to no invoice or on an invoice a correction replaced.',
+    }),
     payments: z.array(InvoicePayment).openapi({
       description:
         'Every transfer credited to it, oldest first, also through a correction: an invoice paid in parts has several.',

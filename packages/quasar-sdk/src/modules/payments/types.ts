@@ -612,15 +612,22 @@ export interface InvoiceUnverifiedArrival {
 
 /**
  * An invoice with its newest refunds and how many refunds and credit notes it has, as
- * {@link PaymentsModule.getInvoice} returns it. It also names what happened to the money, oldest first. Every refund and correction adds a credit note, so the full lists are
- * {@link PaymentsModule.listInvoiceRefunds} and {@link PaymentsModule.listInvoiceDocuments}.
+ * {@link PaymentsModule.getInvoice} returns it. It also names what happened to the money, oldest first. The full lists
+ * are {@link PaymentsModule.listInvoiceRefunds} and {@link PaymentsModule.listInvoiceDocuments}. A credit note comes
+ * with every correction and every confirmed refund of the invoice's payment, one for a refund that arrived short and
+ * its top-up together, and none with a refund of the overpaid excess alone, of a transfer tied to no invoice or on an
+ * invoice a correction replaced (the credit note of the correction credited all of it).
  */
 export interface InvoiceDetails extends Invoice {
   /** Its five newest refunds and every refund still under way (`requested`, `submitted`), newest first. */
   refunds: Refund[];
   /** How many refunds it has. */
   refundsTotal: number;
-  /** How many credit notes it has (one per correction and per refund of what the invoice still credits). */
+  /**
+   * How many credit notes it has: one per correction and per confirmed refund of its payment, one for a refund that
+   * arrived short and its top-up together, and none for a refund of the overpaid excess alone, of a transfer tied to
+   * no invoice or on an invoice a correction replaced.
+   */
   creditNotesTotal: number;
   /** Every transfer credited to it, oldest first, also through a correction: an invoice paid in parts has several. */
   payments: InvoicePayment[];

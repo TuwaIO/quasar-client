@@ -89,7 +89,7 @@ describe('quasar.payments', () => {
     expect(sent(1).url).toBe('https://quasar.example/v1/payments/invoices/inv%2F1');
   });
 
-  // Every refund and correction adds a credit note: an invoice's refunds and documents page
+  // Corrections and confirmed refunds add credit notes without end: an invoice's refunds and documents page
   it("pages an invoice's refunds and documents newest first, with a cursor", async () => {
     const document = {
       kind: 'credit_note',
