@@ -492,12 +492,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       at: dateTime('When Quasar recorded it.'),
       transactionAddresses: z.array(InvoiceArrivalAddress).optional().openapi({
         description:
-          'The addresses its transaction shows, for coin held for review; absent when Quasar found no transaction.',
+          'The addresses its transaction shows, for coin held for review and for dust; absent when Quasar found no transaction.',
       }),
       screeningIncomplete: ArrivalScreeningIncomplete.optional(),
       held: z.literal(true).optional().openapi({
         description:
           'Set on every coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment takes all of it. Absent on every coin once the invoice waits on none.',
+      }),
+      dust: z.literal(true).optional().openapi({
+        description:
+          "Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and the invoice stays payable; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the Chainalysis oracle), never GoPlus.",
       }),
     })
     .openapi('InvoiceUnverifiedArrival', {

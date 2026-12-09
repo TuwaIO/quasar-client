@@ -63,11 +63,24 @@ CAIP-2 chain of the coin.
 
 ***
 
+### dust?
+
+> `optional` **dust?**: `true`
+
+Defined in: [modules/payments/types.ts:555](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L555)
+
+Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and the invoice
+stays payable; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources
+that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the
+Chainalysis oracle), never GoPlus. Absent from an engine that does not send it yet.
+
+***
+
 ### held?
 
 > `optional` **held?**: `true`
 
-Defined in: [modules/payments/types.ts:545](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L545)
+Defined in: [modules/payments/types.ts:548](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L548)
 
 Set on every coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment takes all
 of it. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
@@ -78,7 +91,7 @@ of it. Absent on every coin once the invoice waits on none, and from an engine t
 
 > `optional` **screeningIncomplete?**: [`ArrivalScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-arrivalscreeningincomplete--docs)
 
-Defined in: [modules/payments/types.ts:540](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L540)
+Defined in: [modules/payments/types.ts:543](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L543)
 
 Set when the transaction held user operations of more smart accounts than Quasar screens.
 
@@ -88,9 +101,10 @@ Set when the transaction held user operations of more smart accounts than Quasar
 
 > `optional` **transactionAddresses?**: [`InvoiceArrivalAddress`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicearrivaladdress--docs)[]
 
-Defined in: [modules/payments/types.ts:538](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L538)
+Defined in: [modules/payments/types.ts:541](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L541)
 
-The addresses its transaction shows, for coin held for review; absent when Quasar found no transaction.
+The addresses its transaction shows, for coin held for review and for dust; absent when Quasar found no
+transaction.
 
 ***
 

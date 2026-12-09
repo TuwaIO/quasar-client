@@ -123,7 +123,8 @@ export interface CheckoutInvoice {
    * Coin that reached the invoice's own address inside a contract's call, which Quasar cannot confirm (an exchange's
    * batch withdrawal, a Safe), the latest first: the money arrived and the merchant checks it. The store says so with
    * `payment_unconfirmed` and `reason` `payment_unverified`, offers no payment and never says that nothing was charged.
-   * Quasar before November 22, 2026 leaves it out.
+   * Quasar before November 22, 2026 leaves it out. Dust, coin under 1% of what the quote asks for, is not listed: the
+   * invoice stays payable (Quasar before December 9, 2026 listed it, and the page then offered no payment).
    */
   unverifiedArrivals?: CheckoutUnverifiedArrival[];
   /**

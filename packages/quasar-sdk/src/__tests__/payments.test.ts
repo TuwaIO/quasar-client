@@ -219,6 +219,7 @@ describe('quasar.payments', () => {
       }[];
       screeningIncomplete?: { accounts: number; limit: number };
       held?: true;
+      dust?: true;
     }>();
   });
 

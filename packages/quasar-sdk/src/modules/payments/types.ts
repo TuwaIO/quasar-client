@@ -534,7 +534,10 @@ export interface InvoiceUnverifiedArrival {
   txHash: string | null;
   /** When Quasar recorded it. */
   at: string;
-  /** The addresses its transaction shows, for coin held for review; absent when Quasar found no transaction. */
+  /**
+   * The addresses its transaction shows, for coin held for review and for dust; absent when Quasar found no
+   * transaction.
+   */
   transactionAddresses?: InvoiceArrivalAddress[];
   /** Set when the transaction held user operations of more smart accounts than Quasar screens. */
   screeningIncomplete?: ArrivalScreeningIncomplete;
@@ -543,6 +546,13 @@ export interface InvoiceUnverifiedArrival {
    * of it. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
    */
   held?: true;
+  /**
+   * Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and the invoice
+   * stays payable; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources
+   * that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the
+   * Chainalysis oracle), never GoPlus. Absent from an engine that does not send it yet.
+   */
+  dust?: true;
 }
 
 /**
