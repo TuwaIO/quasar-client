@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
+  type InvoiceUnverifiedArrival,
   isPaymentWebhookEvent,
   isWebhookTestEvent,
   type PaymentWebhookEvent,
@@ -314,6 +315,41 @@ describe('verifyWebhook', () => {
     if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
     expect(event.data.notAPayment).toBe(true);
     expectTypeOf<PaymentWebhookEvent['data']['notAPayment']>().toEqualTypeOf<true | undefined>();
+  });
+
+  // Coin told only, dust above all: payment.unverified names it as the invoice lists it among its unverified arrivals,
+  // with the addresses its transaction shows and what their screening found
+  it('reads the coin of payment.unverified: dust with the addresses of its transaction', async () => {
+    const arrival = {
+      chainId: 'eip155:8453',
+      address: '0x2222222222222222222222222222222222222222',
+      amount: '9',
+      blockNumber: '100',
+      txHash: `0x${'ab'.repeat(32)}`,
+      at: '2026-10-10T11:58:00.000Z',
+      dust: true,
+      transactionAddresses: [
+        {
+          address: '0x1000000000000000000000000000000000000001',
+          roles: ['tx_from'],
+          screening: { status: 'flagged', reasons: ['ofac:sanctioned'], coverage: 'sanctions_only' },
+        },
+      ],
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'payment.unverified',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'open' },
+        transaction: { txHash: arrival.txHash, chainId: arrival.chainId },
+        arrival,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.arrival).toEqual(arrival);
+    expect(event.data.arrival?.transactionAddresses?.[0]?.screening?.reasons).toEqual(['ofac:sanctioned']);
+    expectTypeOf<PaymentWebhookEvent['data']['arrival']>().toEqualTypeOf<InvoiceUnverifiedArrival | undefined>();
   });
 
   // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with

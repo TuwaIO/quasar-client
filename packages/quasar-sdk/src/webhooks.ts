@@ -9,6 +9,7 @@ import type {
   InvoiceArrivalAddress,
   InvoicePayment,
   InvoiceSettlement,
+  InvoiceUnverifiedArrival,
   PaymentsEnvironment,
   Refund,
 } from './modules/payments/types';
@@ -188,6 +189,16 @@ export interface PaymentWebhookEvent {
      * in `refund.unmatchedTransfer`, has no credit note and marks no invoice) and `payment.unverified`.
      */
     transaction?: { txHash: string | null; chainId: string | null };
+    /**
+     * The coin of `payment.unverified`, as the invoice lists it among its `unverifiedArrivals`: the address it reached
+     * (the invoice's own or your payout wallet), the amount in base units (`null` when Quasar could not tell), the
+     * block, the transaction that names the address (`null` for coin Quasar found by the balance of the address), and
+     * `dust` on coin under 1% of what the quote asked for, which does not change the invoice. `transactionAddresses`
+     * names the addresses that transaction shows, each with its roles and what its screening found. Absent when the
+     * event names no coin: a native coin a smart wallet sent inside its own call is told by `transaction` alone.
+     * Quasar versions before December 9, 2026 leave it out.
+     */
+    arrival?: InvoiceUnverifiedArrival;
     /**
      * Nothing proves that the money stayed: `invoice.expired` of an invoice whose gasless or sponsored payment was still
      * on its way, `refund.failed` of a refund whose transaction may still land. Check before selling the goods on or
