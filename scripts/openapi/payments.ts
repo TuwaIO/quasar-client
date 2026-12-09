@@ -491,6 +491,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           'The addresses its transaction shows, for coin held for review; absent when Quasar found no transaction.',
       }),
       screeningIncomplete: ArrivalScreeningIncomplete.optional(),
+      held: z.literal(true).optional().openapi({
+        description:
+          'Set on the coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment credits this coin alone. Absent on every coin once the invoice waits on none.',
+      }),
     })
     .openapi('InvoiceUnverifiedArrival', {
       description:
@@ -529,7 +533,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     }),
     unverifiedArrivals: z.array(InvoiceUnverifiedArrival).optional().openapi({
       description:
-        'Coin that reached the address it is paid to inside a contract call and nothing could credit: the five latest, the latest first. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the invoice it replaces too, through every correction.',
+        'Coin that reached the address it is paid to inside a contract call and nothing could credit: the five latest, the latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the invoice it replaces too, through every correction.',
     }),
   }).openapi('InvoiceDetails');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

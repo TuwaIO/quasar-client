@@ -63,6 +63,17 @@ CAIP-2 chain of the coin.
 
 ***
 
+### held?
+
+> `optional` **held?**: `true`
+
+Defined in: [modules/payments/types.ts:532](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L532)
+
+Set on the coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment credits this
+coin alone. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
+
+***
+
 ### screeningIncomplete?
 
 > `optional` **screeningIncomplete?**: [`ArrivalScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-arrivalscreeningincomplete--docs)

@@ -525,6 +525,11 @@ export interface InvoiceUnverifiedArrival {
   transactionAddresses?: InvoiceArrivalAddress[];
   /** Set when the transaction held user operations of more smart accounts than Quasar screens. */
   screeningIncomplete?: ArrivalScreeningIncomplete;
+  /**
+   * Set on the coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment credits this
+   * coin alone. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
+   */
+  held?: true;
 }
 
 /**
@@ -560,7 +565,7 @@ export interface InvoiceDetails extends Invoice {
   refundExcess?: string;
   /**
    * Coin that reached the address it is paid to inside a contract call and nothing could credit: the five latest, the
-   * latest first. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the
+   * latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the
    * invoice it replaces too, through every correction. Absent from an engine that does not send it yet.
    */
   unverifiedArrivals?: InvoiceUnverifiedArrival[];

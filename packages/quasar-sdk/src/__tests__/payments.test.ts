@@ -198,6 +198,8 @@ describe('quasar.payments', () => {
         },
       ],
       screeningIncomplete: { accounts: 13, limit: 10 },
+      // The coin the invoice waits on: accepting the payment credits it alone
+      held: true as const,
     };
     fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'needs_review', unverifiedArrivals: [arrival] }));
 
@@ -216,6 +218,7 @@ describe('quasar.payments', () => {
         screening?: { status: string; reasons: string[]; coverage: string | null };
       }[];
       screeningIncomplete?: { accounts: number; limit: number };
+      held?: true;
     }>();
   });
 
