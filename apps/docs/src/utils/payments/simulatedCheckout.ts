@@ -8,7 +8,7 @@ export const STORY_LOGO =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="4" fill="#111827"/><path d="M18 8l8 20h-4l-1.6-4h-4.8L14 28h-4l8-20zm0 7l-1.6 5h3.2L18 15z" fill="#fff"/></svg>',
   );
 
-/** The invoice of the sketch: three lines with VAT 21 %, due in about a day, on test networks. */
+/** A sample invoice: three lines with VAT 21 %, due in about a day, on test networks. */
 export function sampleCheckout(
   overrides: Partial<CheckoutView> = {},
   invoice: Partial<CheckoutView['invoice']> = {},

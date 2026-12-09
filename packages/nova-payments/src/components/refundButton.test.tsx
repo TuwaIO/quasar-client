@@ -128,7 +128,7 @@ const PREVIEW = {
   exactPossible: true,
 };
 
-// Board RefundSendStates of the dashboard sketch: the steps of a refund from the merchant's wallet
+// The steps of a refund from the merchant's wallet
 describe('RefundButton', () => {
   // Counted from when it was asked for, the window said slow and offered to name a hash Quasar then refused as too soon
   // A refusal of the engine read as "Quasar does not answer", and the app's translated reason never reached the window
@@ -565,7 +565,7 @@ describe('RefundButton', () => {
       expect(textOf(tree)).not.toContain('amount_short');
     });
 
-    // Live: a refund cancelled in the wallet read as a failed transaction, with only the network fee spent
+    // A refund cancelled in the wallet read as a failed transaction, with only the network fee spent
     it.each([
       ['cancelled', 'failedCancelling'],
       ['cancelled_final', 'failedCancelled'],

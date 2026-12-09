@@ -50,10 +50,15 @@ type CommentKind = 'code' | 'markup' | 'prose';
 const kindOf = (file: string): CommentKind =>
   file.endsWith('.md') ? 'prose' : file.endsWith('.html') ? 'markup' : 'code';
 
+/** A line of a document that opens a block of its own: a heading, an item of a list, a row of a table. */
+const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+]\s|\d+\.\s|\|)/;
+
 /**
  * The comments of a source as a reader reads them: the lines of one comment joined, without the `/**`, `*`, `//` or
  * `<!--` that open them, so that a mark a line break cut in two ("owner" at the end of a line, its date on the next)
- * reads whole; a paragraph of a document likewise. Each comment comes with the line it starts on.
+ * reads whole; a paragraph of a document likewise, where a heading, an item of a list and a row of a table each stand
+ * alone: joined to the next item, the end of one would read as the start of another. Each comment comes with the line
+ * it starts on.
  */
 function commentsOf(source: string, kind: CommentKind = 'code'): { line: number; text: string }[] {
   if (kind === 'markup') {
@@ -74,6 +79,10 @@ function commentsOf(source: string, kind: CommentKind = 'code'): { line: number;
   const opening = kind === 'prose' ? /^(?=.*\S)(.*)$/ : /^\s*(?:\/\*+|\*+(?!\/)|\/\/+)(.*)$/;
   for (let index = 0; index <= lines.length; index++) {
     const comment = index < lines.length ? opening.exec(lines[index]) : null;
+    if (comment && kind === 'prose' && parts.length > 0 && BLOCK_START.test(lines[index])) {
+      comments.push({ line: start, text: parts.filter(Boolean).join(' ') });
+      parts = [];
+    }
     if (comment) {
       if (parts.length === 0) start = index + 1;
       parts.push(comment[1].replace(/\*+\/\s*$/, '').trim());
@@ -324,6 +333,13 @@ describe('the comments and the names of the tests', () => {
     expect(commentsOf('# Title\n\nA paragraph\nof two lines.\n', 'prose')).toEqual([
       { line: 1, text: '# Title' },
       { line: 3, text: 'A paragraph of two lines.' },
+    ]);
+    const list = ['- **ONE**: a rule', '  wrapped on its next line', '- **TWO**: another', '| a | b |', '| 1 | 2 |'];
+    expect(commentsOf(list.join('\n'), 'prose')).toEqual([
+      { line: 1, text: '- **ONE**: a rule wrapped on its next line' },
+      { line: 3, text: '- **TWO**: another' },
+      { line: 4, text: '| a | b |' },
+      { line: 5, text: '| 1 | 2 |' },
     ]);
     expect(
       commentsOf('<!-- a full staging\n     disk on 2026-10-16 -->', 'markup').flatMap(({ text }) => marksOf(text)),
@@ -679,6 +695,168 @@ describe('the comments and the names of the tests', () => {
     '- a page to the engineer on call for an outage of the engine (P0/P1), a ticket for the rest',
   ])('leaves alone %j', (line) => {
     expect(marksOf(line)).toEqual([]);
+  });
+});
+
+/*
+ * The same holds for the words around an explanation: where the case was seen or who asked for it, opening a phrase
+ * ("Live:", "Live, in the admin:", "Owner:", "The owner:"), a decision or a stage of a plan by its number
+ * ("(decision 4f)", "since 2.17a", "OF 3.1a"), an item by a name with its day ("lists-exports-1029"), a day that opens
+ * a parenthesis ("(2026-10-29: any network from the database)") or names a run of the engine ("engine 2026-11-15") or
+ * an audit ("audit 2026-10-24"), a mark that closes a parenthesis after a comma ("(…, F9/N1)") and the sketch a page
+ * was drawn from ("of the dashboard sketch", "in the sketch of"). They are read in the comments and the documents
+ * alone, their lines joined as a reader reads them: code is no comment, and a call such as `owned(a, T1)` names no
+ * mark. An owner who is a role ("it goes through the owner, by a pull request"), the day a source was read on, an act
+ * of the EU ("Decision 2021/914") and a time ("1.5s") stay.
+ */
+const PHRASE_MARKS: ReadonlyArray<readonly [string, RegExp]> = [
+  ['a mark that closes a parenthesis after a comma', new RegExp(String.raw`(?<![\w$])\([^()]*,\s*${MARKS}\)`)],
+  ['a day that opens a parenthesis', /(?<![\w$])\(\d{4}-\d\d-\d\d\b/],
+  ['a run of the engine on a day', /\bengine\s+\d{4}-\d\d-\d\d\b/],
+  // An act of the EU is no decision of a plan: "Decision 2021/914", "Joint Committee Decision 336/2022"
+  ['a decision by its number', /\b[Dd]ecision\s+\d+[a-z]?(?![\w/])/],
+  // A time or a scale is no stage: "1.5s", "5.2h"
+  ['a stage of a plan by its number', /(?<![\w.])[1-9]\d?\.\d{1,2}[a-f]\b/],
+  ['an item by a name with its day', /(?<![\w-])[a-z]+(?:-[a-z]+)+-(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?![\w-])/],
+  // Capitalized, as a phrase opens: a line before it may end without a full stop. An owner who is a role is written in
+  // the middle of a sentence ("a merchant's owner:")
+  ['where the case was seen or who asked for it', /(?<![\w-])(?:Live|Owner|The owner)(?:,[^.;:()]{1,60})?:/],
+  ['a sketch as the source', /\bof the (?:dashboard )?sketch\b|\bin the sketch of\b/],
+  ['an audit on a day', /\b[Aa]udit,?\s+\d{4}-\d\d-\d\d\b/],
+];
+
+const phraseMarksOf = (text: string) => PHRASE_MARKS.filter(([, pattern]) => pattern.test(text)).map(([what]) => what);
+
+/** What {@link phraseMarksOf} names in a source: in its comments, each read whole, or the paragraphs of a document. */
+const phraseFindingsIn = (source: string, kind: CommentKind) =>
+  commentsOf(source, kind).flatMap(({ line, text }) => phraseMarksOf(text).map((what) => `${line}: ${what}`));
+/** The files read for these words: those read for the marks, the documents among them. */
+const READ_FOR_PHRASES = READ_FOR_MARKS;
+const phraseFindingsOf = (file: string) =>
+  phraseFindingsIn(readFileSync(join(ROOT, file), 'utf8'), kindOf(file)).map((found) => `${file}:${found}`);
+
+describe('the words around an explanation', () => {
+  it('name no decision, stage or item by its number or day, and no place or person the case came from', () => {
+    const found = READ_FOR_PHRASES.flatMap(phraseFindingsOf);
+    expect(found).toEqual([]);
+  });
+
+  it('are read outside the sources too, AGENTS.md among them', () => {
+    expect(READ_FOR_PHRASES).toEqual(expect.arrayContaining(OUTSIDE));
+    expect(OUTSIDE).toContain('AGENTS.md');
+  });
+
+  it('are read in the comments alone, never in the code beside them', () => {
+    const source = [
+      "const step = run('2.17a', 'lists-exports-1029');",
+      'const owner = owned(a, T1); // the owner of the wallet',
+      '/**',
+      ' * Live: the window went on',
+      ' * saying Waiting',
+      ' */',
+    ].join('\n');
+    expect(phraseFindingsIn(source, 'code')).toEqual(['3: where the case was seen or who asked for it']);
+  });
+
+  it.each([
+    [
+      'whatever `final` says (it may have moved money: never "nothing was charged", never the re-check promise, F9/N1)',
+      'a mark that closes a parenthesis after a comma',
+    ],
+    [
+      'gives `payment_failed` and back to the payment (`selectMethod` when the quote expired, L5); any other',
+      'a mark that closes a parenthesis after a comma',
+    ],
+    [
+      'after the hour `error.reason` is `submit_failed` (contact the merchant, N7a). Until taken or refused',
+      'a mark that closes a parenthesis after a comma',
+    ],
+    [
+      'a payment method may be on any other EVM network viem knows (2026-10-29: any network from the database)',
+      'a day that opens a parenthesis',
+    ],
+    [
+      '- **Payee of a quote** (payout records, Quasar engine 2026-11-15): `createCheckoutStore`',
+      'a run of the engine on a day',
+    ],
+    ['Payer proof (engine 2026-10-29, owner: one free signature before an EVM payment', 'a run of the engine on a day'],
+    [
+      'E-invoices are a B2B format, not a condition of the invoice (decision 4f): an invoice',
+      'a decision by its number',
+    ],
+    ["the admin's wallet windows read some since 2.17a", 'a stage of a plan by its number'],
+    [
+      '- **PAYMENTS API ANSWERS OF 3.1a (for the SDK, OpenAPI and the docs hub)**: documents',
+      'a stage of a plan by its number',
+    ],
+    [
+      'the Statistics picker shows the first 100 organizations until its search lands with lists-exports-1029',
+      'an item by a name with its day',
+    ],
+    [
+      '// Live: the node of the page ran out of its allowance. The payment was found and credited',
+      'where the case was seen or who asked for it',
+    ],
+    [
+      '// Live: a refund cancelled in the wallet read as a failed transaction, with only the network fee spent',
+      'where the case was seen or who asked for it',
+    ],
+    [
+      'A count on every filter Live: the corrected invoice said Paid beside its replacement',
+      'where the case was seen or who asked for it',
+    ],
+    [
+      "Live, in the admin: the card's refunds sit on another tab than the button",
+      'where the case was seen or who asked for it',
+    ],
+    [
+      'Owner: Back from an organization, a reload or a shared link opens the list',
+      'where the case was seen or who asked for it',
+    ],
+    [
+      'with a toast beside it saying Success. The owner: hand it over at once',
+      'where the case was seen or who asked for it',
+    ],
+    [
+      "// Board RefundSendStates of the dashboard sketch: the steps of a refund from the merchant's wallet",
+      'a sketch as the source',
+    ],
+    [
+      '/** The invoice of the sketch: three lines with VAT 21 %, due in about a day, on test networks. */',
+      'a sketch as the source',
+    ],
+    [
+      'The sign-in page as the owner accepted it in the sketch of the instrument panel: one form',
+      'a sketch as the source',
+    ],
+    ['# Secrets scan of the snapshot before it is published (audit 2026-10-24). The', 'an audit on a day'],
+  ])('finds %j', (text, what) => {
+    expect(phraseMarksOf(text)).toEqual([what]);
+  });
+
+  it.each([
+    'const owner = owned(a, T1);',
+    '...owned(a, T2),',
+    '- Never push to `main`: it goes through the owner, by a pull request he merges.',
+    "and signed in as a merchant's owner: nobody changes it there, for any account",
+    'The owner of the wallet signs the record of its address',
+    '// Sources, read on 2026-10-15: the lists of the networks and their feeds',
+    '// Rounds stored before 2026-10-28 name no role, and print no rate',
+    '* Every page mounts a new switch, which docs-ui (0.10) brings in with a soft fade',
+    "* Access control is on unless the operation overrides it. Payload's REST handlers (3.90.2) pass",
+    '// Target Size (Minimum), success criterion 2.5.8 of WCAG 2.2',
+    '// the severity of an alert (P0/P1), a bucket of an S3 endpoint (R2)',
+    '// the codes of standards (EIP-55, CAIP-2) and the rules of EN 16931 (BR-06, BR-07)',
+    '// lists the live and the test apps of the organization',
+    "// a live app takes main networks only: the decision is the merchant's",
+    '// Taken once from each sketch board of the design, as a person draws one',
+    'directly; the clauses of Decision 2021/914 do not cover such an importer.',
+    'explains which authority applies before Annex I.C names it (EEA Joint Committee Decision 336/2022)',
+    '| /v1/engine/pulsar/sync | p95 latency | < 1.5s | > 3.0s | > 5.0s |',
+    '# the base backup of the primary took 5.2h on the first run of a full disk',
+    '// Each view is a line of the data access log (audit log of the admin panel), kept a year',
+  ])('leaves alone %j', (text) => {
+    expect(phraseMarksOf(text)).toEqual([]);
   });
 });
 

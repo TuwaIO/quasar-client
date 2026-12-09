@@ -15,7 +15,7 @@ const credited = (txKey: string, extra: object = {}) => ({
 });
 const rejected = (txKey: string, reason: string, extra: object = {}) => ({ txKey, reason, final: true, ...extra });
 
-// Live: the node of the page ran out of its allowance. The payment was found and credited, the page said so, and the toast
+// The node of the page ran out of its allowance. The payment was found and credited, the page said so, and the toast
 // beside it went on spinning with "Speed up", which asked the wallet to replace a transaction already mined
 describe('what Quasar knows of how the payments of an invoice ended', () => {
   it('a credited one succeeded, and the one it was sped up from was replaced by it', () => {
