@@ -111,7 +111,10 @@ export interface PaymentWebhookUnmatchedTransfer {
     | null;
   /** It arrived after the invoice expired or was cancelled. */
   late?: true;
-  /** Set when AML blocked its sender: Quasar refunds it to no one. */
+  /**
+   * Set when AML blocked a wallet that sent it: the reasons of the most serious of the screenings of the wallets that
+   * sent the transfer, then each sanction of another of those wallets. Quasar refunds it to no one.
+   */
   screening?: { status: 'blocked'; reasons: unknown[] };
 }
 
@@ -173,7 +176,10 @@ export interface PaymentWebhookEvent {
      * `invoice.refunded`, `invoice.partially_refunded` or credit note follows it.
      */
     refund?: Refund;
-    /** Why AML flagged the payment, on a review by AML. */
+    /**
+     * Why AML holds the payment, on a review by AML: the reasons of the most serious of the screenings of the wallets
+     * its transfer came from, then each sanction of another of those wallets.
+     */
     aml?: { decision: 'block'; reasons: unknown[] };
     /** What `invoice.needs_review` is about. */
     review?: PaymentWebhookReview;

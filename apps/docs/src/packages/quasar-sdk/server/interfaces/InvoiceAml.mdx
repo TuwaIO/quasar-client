@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 Defined in: [modules/payments/types.ts:258](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L258)
 
-The payer's AML screening of an invoice.
+An AML screening as Quasar reports it.
 
 ## Properties
 
@@ -14,9 +14,9 @@ The payer's AML screening of an invoice.
 
 > **coverage**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:264](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L264)
+Defined in: [modules/payments/types.ts:267](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L267)
 
-What screened the payer, when known.
+What screened the wallet, when known.
 
 ***
 
@@ -24,9 +24,10 @@ What screened the payer, when known.
 
 > **reasons**: `string`[]
 
-Defined in: [modules/payments/types.ts:262](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L262)
+Defined in: [modules/payments/types.ts:265](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L265)
 
-Why.
+Why. On [Invoice.aml](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs#aml), the reasons of the screening it shows, then each sanction of another wallet the
+payments came from or of an earlier part.
 
 ***
 

@@ -254,13 +254,16 @@ export interface InvoiceSeller {
   website?: string | null;
 }
 
-/** The payer's AML screening of an invoice. */
+/** An AML screening as Quasar reports it. */
 export interface InvoiceAml {
   /** `passed`, `flagged`, `blocked` or `failed`. */
   status: string;
-  /** Why. */
+  /**
+   * Why. On {@link Invoice.aml}, the reasons of the screening it shows, then each sanction of another wallet the
+   * payments came from or of an earlier part.
+   */
   reasons: string[];
-  /** What screened the payer, when known. */
+  /** What screened the wallet, when known. */
   coverage: string | null;
 }
 
@@ -368,7 +371,11 @@ export interface Invoice {
    * out.
    */
   reviewVersion?: string | null;
-  /** The payer's AML screening, once there was one. */
+  /**
+   * The AML result of the payments, once one was screened: the most serious of the screenings of the wallets they came
+   * from (`status`, `coverage`), and in `reasons` the reasons of that screening, then each sanction of another of those
+   * wallets or of an earlier part.
+   */
   aml: InvoiceAml | null;
   /** The receipt number, once paid. */
   receiptNumber: string | null;
@@ -512,8 +519,8 @@ export interface InvoiceArrivalAddress {
   /** Its roles in the transaction. */
   roles: ArrivalAddressRole[];
   /**
-   * What its screening found when the coin was held, as `aml` of an invoice says it of the payer; absent when it was
-   * not screened then, as while the app had AML off.
+   * What its screening found when the coin was held, in the form of `aml` of an invoice; absent when it was not
+   * screened then, as while the app had AML off.
    */
   screening?: InvoiceAml;
 }

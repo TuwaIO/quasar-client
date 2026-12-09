@@ -300,7 +300,13 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         description:
           'What the review the invoice waits for you on is at, while it is `needs_review`: send the one you read as `reviewVersion` when you accept the payment. More coin added to what is on review, another payment, a new review after one ended: each changes it, and an acceptance made on another one is refused (`review_changed`), so that nothing is accepted unseen. `null` when the invoice is not under review.',
       }),
-      aml: z.object({ status: z.string(), reasons: z.array(z.string()), coverage: z.string().nullable() }).nullable(),
+      aml: z
+        .object({ status: z.string(), reasons: z.array(z.string()), coverage: z.string().nullable() })
+        .nullable()
+        .openapi({
+          description:
+            'The AML result of the payments, once one was screened: the most serious of the screenings of the wallets they came from (`status`: `passed`, `flagged`, `blocked` or `failed`; `coverage`: what screened that wallet), and in `reasons` the reasons of that screening, then each sanction of another of those wallets or of an earlier part.',
+        }),
       receiptNumber: z.string().nullable(),
       eInvoiceSkipped: z.array(z.string()).nullable().openapi({
         description:
@@ -473,7 +479,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         .optional()
         .openapi({
           description:
-            'What its screening found when the coin was held, as `aml` of an invoice says it of the payer; absent when it was not screened then, as while the app had AML off.',
+            'What its screening found when the coin was held, in the form of `aml` of an invoice; absent when it was not screened then, as while the app had AML off.',
         }),
     })
     .openapi('InvoiceArrivalAddress', {
@@ -2134,7 +2140,13 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           description:
             'On `invoice.expired` and `invoice.cancelled` once you marked the coin the invoice waited for you on as not a payment of it, which sends no webhook of its own: the invoice expired as its due date had passed, or is cancelled again as it was before the coin came (a second `invoice.cancelled`, told from the first by this mark). An invoice that is open again is told by no webhook.',
         }),
-        aml: z.object({ decision: z.literal('block'), reasons: z.array(z.unknown()) }).optional(),
+        aml: z
+          .object({ decision: z.literal('block'), reasons: z.array(z.unknown()) })
+          .optional()
+          .openapi({
+            description:
+              '`invoice.needs_review` of a payment AML holds (`review.reason` `aml`): the reasons of the most serious of the screenings of the wallets its transfer came from, then each sanction of another of those wallets.',
+          }),
         review: z
           .object({
             reason: z.enum(['late', 'aml', 'quote_expired', 'unverified_arrival']).nullable(),
@@ -2172,7 +2184,13 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
                 ])
                 .nullable(),
               late: z.literal(true).optional(),
-              screening: z.object({ status: z.literal('blocked'), reasons: z.array(z.unknown()) }).optional(),
+              screening: z
+                .object({ status: z.literal('blocked'), reasons: z.array(z.unknown()) })
+                .optional()
+                .openapi({
+                  description:
+                    'Set when AML blocked a wallet that sent the transfer: the reasons of the most serious of the screenings of the wallets that sent it, then each sanction of another of those wallets.',
+                }),
             }),
             z.object({
               id: z.string().nullable(),
