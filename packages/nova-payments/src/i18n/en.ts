@@ -530,7 +530,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     refusedExact: 'Part of this payment went back already, so the rest is refunded as an amount.',
     refusedBlocked: 'A compliance check blocks the wallet to refund. Nothing can be sent to it.',
     refusedSanctioned:
-      'The wallet that sent this money is on a sanctions list. While it is on the list, no refund of this money goes through Quasar, to that wallet or to any other. If US sanctions bind you, for example as a US company or a US citizen, the law requires you to block these funds and report them to OFAC, the sanctions office of the US Treasury, within 10 business days. Ask your lawyer what to do with them.',
+      'A wallet that sent this money is on a sanctions list. While it is on the list, no refund of this money goes through Quasar, to that wallet or to any other. If US sanctions bind you, for example as a US company or a US citizen, the law may require you to block these funds and report them to OFAC, the sanctions office of the US Treasury, within 10 business days. The 10 business days may have started before today. Ask your lawyer what to do with them.',
     refusedScreening: 'The compliance check of the wallet did not answer. Nothing was sent. Try again in a moment.',
     refusedNotWaiting: 'This refund no longer waits for a transaction. Nothing was sent.',
     refusedMayHaveLanded: 'An earlier transaction of this refund may have gone through. Check it before asking again.',

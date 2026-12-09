@@ -93,3 +93,55 @@ describe('the title of a transfer that went through', () => {
     expect(txTitle).not.toMatch(VERDICT_STEM[locale]);
   });
 });
+
+/**
+ * The refusal of a refund of money a wallet on a sanctions list sent, in each language of the checkout: that the law
+ * may require a report, of a wallet among those that sent the money, and that its deadline may have begun before today.
+ */
+const SANCTIONED: Record<string, { mayRequire: RegExp; aWallet: RegExp; deadline: string }> = {
+  en: {
+    mayRequire: /the law may require you to block/,
+    aWallet: /^A wallet that sent this money/,
+    deadline: 'The 10 business days may have started before today.',
+  },
+  uk: {
+    mayRequire: /закон може вимагати заблокувати/,
+    aWallet: /^Щонайменше один гаманець/,
+    deadline: 'Відлік 10 робочих днів міг початися ще до сьогодні.',
+  },
+  de: {
+    mayRequire: /kann Sie das Gesetz verpflichten/,
+    aWallet: /^Mindestens eines der Wallets/,
+    deadline: 'Die Frist von 10 Geschäftstagen kann schon vor heute begonnen haben.',
+  },
+  es: {
+    mayRequire: /la ley puede exigirte bloquear/,
+    aWallet: /^Al menos una de las billeteras/,
+    deadline: 'Es posible que el plazo de 10 días hábiles haya empezado antes de hoy.',
+  },
+  it: {
+    mayRequire: /la legge può importi di bloccare/,
+    aWallet: /^Almeno uno dei wallet/,
+    deadline: 'Il termine di 10 giorni lavorativi potrebbe essere iniziato prima di oggi.',
+  },
+  'zh-CN': {
+    mayRequire: /法律可能要求您封锁/,
+    aWallet: /^发送这笔款项的钱包中至少有一个/,
+    deadline: '这 10 个工作日可能在今天之前就已开始计算。',
+  },
+};
+
+// A finding of the sanctions class may come from GoPlus as well as from a list of a government, and the money of a
+// refund from more than one wallet; the deadline of a report counts from when the money arrived, not from the refusal
+describe('the refusal of a refund of money a wallet on a sanctions list sent', () => {
+  it.each(Object.keys(SANCTIONED))(
+    'in %s says the law may require a report, of a wallet among those that sent it, and since when',
+    async (locale) => {
+      const { refusedSanctioned } = (await loadLabels(locale)).refund;
+      const { mayRequire, aWallet, deadline } = SANCTIONED[locale];
+      expect(refusedSanctioned).toMatch(mayRequire);
+      expect(refusedSanctioned).toMatch(aWallet);
+      expect(refusedSanctioned).toContain(deadline);
+    },
+  );
+});
