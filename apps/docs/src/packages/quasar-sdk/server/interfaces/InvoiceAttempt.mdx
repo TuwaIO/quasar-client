@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceAttempt
 
-Defined in: [modules/payments/types.ts:460](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L460)
+Defined in: [modules/payments/types.ts:464](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L464)
 
 A transaction that was tied to an invoice and did not pay it.
 
@@ -14,7 +14,7 @@ A transaction that was tied to an invoice and did not pay it.
 
 > **amount**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:468](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L468)
+Defined in: [modules/payments/types.ts:472](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L472)
 
 What it carried to you without paying anything, when it did: base units of the invoice's token.
 
@@ -24,7 +24,7 @@ What it carried to you without paying anything, when it did: base units of the i
 
 > **at**: `string`
 
-Defined in: [modules/payments/types.ts:477](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L477)
+Defined in: [modules/payments/types.ts:481](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L481)
 
 When it was recorded.
 
@@ -34,7 +34,7 @@ When it was recorded.
 
 > **chainId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:464](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L464)
+Defined in: [modules/payments/types.ts:468](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L468)
 
 CAIP-2 chain ID of the transaction.
 
@@ -44,7 +44,7 @@ CAIP-2 chain ID of the transaction.
 
 > **reason**: `string`
 
-Defined in: [modules/payments/types.ts:466](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L466)
+Defined in: [modules/payments/types.ts:470](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L470)
 
 Why it did not pay the invoice, such as `reverted`, `no_matching_transfer` or `payer_mismatch`.
 
@@ -54,7 +54,7 @@ Why it did not pay the invoice, such as `reverted`, `no_matching_transfer` or `p
 
 > **senders**: `string`[]
 
-Defined in: [modules/payments/types.ts:470](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L470)
+Defined in: [modules/payments/types.ts:474](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L474)
 
 The addresses that sent what it carried.
 
@@ -64,7 +64,7 @@ The addresses that sent what it carried.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:462](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L462)
+Defined in: [modules/payments/types.ts:466](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L466)
 
 Transaction hash or Solana signature.
 
@@ -74,7 +74,7 @@ Transaction hash or Solana signature.
 
 > **unmatchedTransfer**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:475](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L475)
+Defined in: [modules/payments/types.ts:479](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L479)
 
 The unmatched transfer it became, for a refund to its sender (see `listUnmatchedTransfers`, which keeps its
 state).

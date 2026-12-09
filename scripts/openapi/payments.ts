@@ -280,15 +280,18 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
             description: 'The payment method paid with (`GET /methods`): its token and network read `amountPaid`.',
           }),
           chainId: z.string().nullable(),
-          txHash: z.string().openapi({
+          txHash: z.string().nullable().openapi({
             description:
-              "The last transfer; `payments` of the invoice names them all. One transaction may pay several invoices (an exchange's batch withdrawal to several invoice addresses): it is then the `txHash` of each.",
+              "The last transfer; `payments` of the invoice names them all. One transaction may pay several invoices (an exchange's batch withdrawal to several invoice addresses): it is then the `txHash` of each. `null` for coin that no transaction names: the balance of the invoice's own address showed it (`unverifiedArrivals` lists it with its block).",
           }),
           blockRef: z.string().nullable().openapi({ description: 'Block or slot of the last transfer.' }),
           amountPaid: z.string().nullable().openapi({ description: 'What arrived in all, in base units.' }),
           originWallet: z.string().nullable(),
           paidAt: z.string().nullable(),
-          overpaid: z.string(),
+          overpaid: z.string().openapi({
+            description:
+              'Base units received beyond what was due; `refundExcess` says what of them a refund can return.',
+          }),
         })
         .nullable()
         .openapi({ description: 'The payment, once there is one.' }),
@@ -586,7 +589,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     }),
     refundExcess: z.string().optional().openapi({
       description:
-        'The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none.',
+        'The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none, and when no refund of the payment goes back through Quasar: its coin names no sender (held as `unverified_arrival`, accepted or not), or its payment method was deleted. `settlement.overpaid` still says how much arrived beyond what was due.',
     }),
     unverifiedArrivals: z.array(InvoiceUnverifiedArrival).optional().openapi({
       description:

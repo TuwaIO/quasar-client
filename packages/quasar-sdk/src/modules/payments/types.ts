@@ -208,9 +208,11 @@ export interface InvoiceSettlement {
   chainId: string | null;
   /**
    * Transaction hash or Solana signature of the last transfer. One transaction may pay several invoices (an exchange's
-   * batch withdrawal to several invoice addresses): it is then the `txHash` of each.
+   * batch withdrawal to several invoice addresses): it is then the `txHash` of each. `null` for coin that no
+   * transaction names: the balance of the invoice's own address showed it ({@link InvoiceDetails.unverifiedArrivals}
+   * lists it with its block).
    */
-  txHash: string;
+  txHash: string | null;
   /** Block (EVM) or slot (Solana) of the last transfer. */
   blockRef: string | null;
   /** Amount received in all, in base units. */
@@ -219,7 +221,9 @@ export interface InvoiceSettlement {
   originWallet: string | null;
   /** When it was paid. */
   paidAt: string | null;
-  /** Base units received beyond what was due; a refund can return them. */
+  /**
+   * Base units received beyond what was due; {@link InvoiceDetails.refundExcess} says what of them a refund can return.
+   */
   overpaid: string;
 }
 
@@ -633,8 +637,10 @@ export interface InvoiceDetails extends Invoice {
    */
   pendingPayments?: number;
   /**
-   * The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none.
-   * Absent from an engine that does not send it yet.
+   * The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none,
+   * and when no refund of the payment goes back through Quasar: its coin names no sender (held as `unverified_arrival`,
+   * accepted or not), or its payment method was deleted. {@link InvoiceSettlement.overpaid} still says how much arrived
+   * beyond what was due. Absent from an engine that does not send it yet.
    */
   refundExcess?: string;
   /**

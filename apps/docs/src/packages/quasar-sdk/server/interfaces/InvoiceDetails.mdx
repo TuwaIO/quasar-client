@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceDetails
 
-Defined in: [modules/payments/types.ts:614](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L614)
+Defined in: [modules/payments/types.ts:618](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L618)
 
 An invoice with its newest refunds and how many refunds and credit notes it has, as
 [PaymentsModule.getInvoice](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#getinvoice) returns it. It also names what happened to the money, oldest first. Every refund and correction adds a credit note, so the full lists are
@@ -20,7 +20,7 @@ An invoice with its newest refunds and how many refunds and credit notes it has,
 
 > **aml**: [`InvoiceAml`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs) \| `null`
 
-Defined in: [modules/payments/types.ts:379](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L379)
+Defined in: [modules/payments/types.ts:383](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L383)
 
 The AML result of the payments, once one was screened: the most serious of the screenings of the wallets they came
 from (`status`, `coverage`), and in `reasons` the reasons of that screening, then each sanction of another of those
@@ -36,7 +36,7 @@ wallets or of an earlier part.
 
 > **attempts**: [`InvoiceAttempt`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceattempt--docs)[]
 
-Defined in: [modules/payments/types.ts:624](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L624)
+Defined in: [modules/payments/types.ts:628](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L628)
 
 The ten newest transactions that did not pay it, newest first; the ledger has them all.
 
@@ -46,7 +46,7 @@ The ten newest transactions that did not pay it, newest first; the ledger has th
 
 > **attemptsTotal**: `number`
 
-Defined in: [modules/payments/types.ts:626](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L626)
+Defined in: [modules/payments/types.ts:630](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L630)
 
 How many transactions did not pay it.
 
@@ -56,7 +56,7 @@ How many transactions did not pay it.
 
 > **buyer**: [`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs) & `object` \| `null`
 
-Defined in: [modules/payments/types.ts:295](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L295)
+Defined in: [modules/payments/types.ts:299](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L299)
 
 The buyer as printed.
 
@@ -70,7 +70,7 @@ The buyer as printed.
 
 > **buyerReference**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:299](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L299)
+Defined in: [modules/payments/types.ts:303](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L303)
 
 BT-10.
 
@@ -84,7 +84,7 @@ BT-10.
 
 > **cancelUrl**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:327](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L327)
+Defined in: [modules/payments/types.ts:331](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L331)
 
 Where the checkout sends a buyer who gives up.
 
@@ -98,7 +98,7 @@ Where the checkout sends a buyer who gives up.
 
 > **checkoutToken**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:332](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L332)
+Defined in: [modules/payments/types.ts:336](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L336)
 
 The checkout token while the invoice can be paid (`open`, `processing`, `underpaid`), for a checkout embedded in
 your page; `null` otherwise.
@@ -113,7 +113,7 @@ your page; `null` otherwise.
 
 > **createdAt**: `string`
 
-Defined in: [modules/payments/types.ts:399](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L399)
+Defined in: [modules/payments/types.ts:403](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L403)
 
 When it was created.
 
@@ -127,7 +127,7 @@ When it was created.
 
 > **creditNotesTotal**: `number`
 
-Defined in: [modules/payments/types.ts:620](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L620)
+Defined in: [modules/payments/types.ts:624](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L624)
 
 How many credit notes it has (one per correction and per refund of what the invoice still credits).
 
@@ -137,7 +137,7 @@ How many credit notes it has (one per correction and per refund of what the invo
 
 > **currency**: [`PaymentsCurrency`](?path=/docs/packages-quasar-sdk-server-type-aliases-paymentscurrency--docs)
 
-Defined in: [modules/payments/types.ts:283](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L283)
+Defined in: [modules/payments/types.ts:287](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L287)
 
 Currency.
 
@@ -151,7 +151,7 @@ Currency.
 
 > **dueAt**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:291](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L291)
+Defined in: [modules/payments/types.ts:295](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L295)
 
 When it stops being payable.
 
@@ -165,7 +165,7 @@ When it stops being payable.
 
 > **eInvoiceSkipped**: `string`[] \| `null`
 
-Defined in: [modules/payments/types.ts:383](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L383)
+Defined in: [modules/payments/types.ts:387](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L387)
 
 What the e-invoice lacked when the invoice was issued as a plain PDF, for example `buyer.country`.
 
@@ -179,7 +179,7 @@ What the e-invoice lacked when the invoice was issued as a plain PDF, for exampl
 
 > **environment**: [`PaymentsEnvironment`](?path=/docs/packages-quasar-sdk-server-type-aliases-paymentsenvironment--docs) \| `null`
 
-Defined in: [modules/payments/types.ts:281](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L281)
+Defined in: [modules/payments/types.ts:285](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L285)
 
 Live or test.
 
@@ -193,7 +193,7 @@ Live or test.
 
 > **expectedPayer**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:297](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L297)
+Defined in: [modules/payments/types.ts:301](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L301)
 
 The CAIP-10 account you expected to pay.
 
@@ -207,7 +207,7 @@ The CAIP-10 account you expected to pay.
 
 > **id**: `string`
 
-Defined in: [modules/payments/types.ts:273](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L273)
+Defined in: [modules/payments/types.ts:277](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L277)
 
 Invoice ID.
 
@@ -221,7 +221,7 @@ Invoice ID.
 
 > **issuedAt**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:287](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L287)
+Defined in: [modules/payments/types.ts:291](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L291)
 
 When it was issued (ISO 8601).
 
@@ -235,7 +235,7 @@ When it was issued (ISO 8601).
 
 > **lineItems**: [`InvoiceLine`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceline--docs)[]
 
-Defined in: [modules/payments/types.ts:303](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L303)
+Defined in: [modules/payments/types.ts:307](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L307)
 
 The lines.
 
@@ -249,7 +249,7 @@ The lines.
 
 > **locale**: [`InvoiceLocale`](?path=/docs/packages-quasar-sdk-server-type-aliases-invoicelocale--docs) \| `null`
 
-Defined in: [modules/payments/types.ts:285](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L285)
+Defined in: [modules/payments/types.ts:289](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L289)
 
 Language of its documents and emails.
 
@@ -263,7 +263,7 @@ Language of its documents and emails.
 
 > **metadata**: `Record`\<`string`, `unknown`\> \| `null`
 
-Defined in: [modules/payments/types.ts:323](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L323)
+Defined in: [modules/payments/types.ts:327](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L327)
 
 Your data.
 
@@ -277,7 +277,7 @@ Your data.
 
 > **notes**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:317](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L317)
+Defined in: [modules/payments/types.ts:321](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L321)
 
 The note printed on the invoice.
 
@@ -291,7 +291,7 @@ The note printed on the invoice.
 
 > **number**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:277](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L277)
+Defined in: [modules/payments/types.ts:281](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L281)
 
 Series number, for example `INV-2026-42` (`TEST-` for test invoices).
 
@@ -305,7 +305,7 @@ Series number, for example `INV-2026-42` (`TEST-` for test invoices).
 
 > **object**: `"invoice"`
 
-Defined in: [modules/payments/types.ts:275](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L275)
+Defined in: [modules/payments/types.ts:279](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L279)
 
 Always `invoice`.
 
@@ -319,7 +319,7 @@ Always `invoice`.
 
 > **orderReference**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:301](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L301)
+Defined in: [modules/payments/types.ts:305](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L305)
 
 BT-13.
 
@@ -333,7 +333,7 @@ BT-13.
 
 > **payments**: [`InvoicePayment`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicepayment--docs)[]
 
-Defined in: [modules/payments/types.ts:622](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L622)
+Defined in: [modules/payments/types.ts:626](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L626)
 
 Every transfer credited to it, oldest first, also through a correction: an invoice paid in parts has several.
 
@@ -343,7 +343,7 @@ Every transfer credited to it, oldest first, also through a correction: an invoi
 
 > **payUrl**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:334](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L334)
+Defined in: [modules/payments/types.ts:338](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L338)
 
 The payment page while the invoice can be paid: the link its emails carry.
 
@@ -357,7 +357,7 @@ The payment page while the invoice can be paid: the link its emails carry.
 
 > `optional` **pendingPayments?**: `number`
 
-Defined in: [modules/payments/types.ts:634](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L634)
+Defined in: [modules/payments/types.ts:638](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L638)
 
 Payments handed over (to the checkout, through the gasless relay or a sponsored smart wallet) and still on their
 way. `invoice.processing` comes in the same step as `invoice.paid`, `invoice.underpaid` or `invoice.needs_review`:
@@ -369,7 +369,7 @@ there is no earlier webhook, read this. Absent from an engine that does not send
 
 > **pricesIncludeTax**: `boolean` \| `null`
 
-Defined in: [modules/payments/types.ts:305](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L305)
+Defined in: [modules/payments/types.ts:309](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L309)
 
 Whether unit prices include VAT.
 
@@ -383,7 +383,7 @@ Whether unit prices include VAT.
 
 > **quote**: [`InvoiceQuote`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicequote--docs) \| `null`
 
-Defined in: [modules/payments/types.ts:342](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L342)
+Defined in: [modules/payments/types.ts:346](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L346)
 
 The locked quote, once there is one.
 
@@ -397,7 +397,7 @@ The locked quote, once there is one.
 
 > **receiptNumber**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:381](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L381)
+Defined in: [modules/payments/types.ts:385](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L385)
 
 The receipt number, once paid.
 
@@ -411,7 +411,7 @@ The receipt number, once paid.
 
 > `optional` **receivingAddress?**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:340](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L340)
+Defined in: [modules/payments/types.ts:344](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L344)
 
 The address of its own the invoice is paid to (ERC-5564), on the networks your meta-address record names: given at
 its first quote there and kept for good; only your keys open it. `null` while it has none: it is paid to its
@@ -427,7 +427,7 @@ methods' wallets. Quasar versions before invoice addresses leave it out.
 
 > **refundedTotal**: `string`
 
-Defined in: [modules/payments/types.ts:385](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L385)
+Defined in: [modules/payments/types.ts:389](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L389)
 
 Refunded so far, in the invoice currency.
 
@@ -441,10 +441,12 @@ Refunded so far, in the invoice currency.
 
 > `optional` **refundExcess?**: `string`
 
-Defined in: [modules/payments/types.ts:639](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L639)
+Defined in: [modules/payments/types.ts:645](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L645)
 
-The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none.
-Absent from an engine that does not send it yet.
+The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none,
+and when no refund of the payment goes back through Quasar: its coin names no sender (held as `unverified_arrival`,
+accepted or not), or its payment method was deleted. [InvoiceSettlement.overpaid](?path=/docs/packages-quasar-sdk-server-interfaces-invoicesettlement--docs#overpaid) still says how much arrived
+beyond what was due. Absent from an engine that does not send it yet.
 
 ***
 
@@ -452,7 +454,7 @@ Absent from an engine that does not send it yet.
 
 > `optional` **refundLimit?**: `string`
 
-Defined in: [modules/payments/types.ts:391](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L391)
+Defined in: [modules/payments/types.ts:395](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L395)
 
 The most all refunds may return together: the total, or for an underpaid invoice that expired the value of what
 arrived at the quoted rate; once refunded, what all its refunds returned. Absent from an engine that does not send
@@ -468,7 +470,7 @@ it yet.
 
 > **refunds**: [`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)[]
 
-Defined in: [modules/payments/types.ts:616](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L616)
+Defined in: [modules/payments/types.ts:620](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L620)
 
 Its five newest refunds and every refund still under way (`requested`, `submitted`), newest first.
 
@@ -478,7 +480,7 @@ Its five newest refunds and every refund still under way (`requested`, `submitte
 
 > `optional` **refundShort?**: `string`
 
-Defined in: [modules/payments/types.ts:393](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L393)
+Defined in: [modules/payments/types.ts:397](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L397)
 
 What refunds that arrived short delivered, of those nothing completes yet: a new refund has that much less to return. Read with one invoice only.
 
@@ -492,7 +494,7 @@ What refunds that arrived short delivered, of those nothing completes yet: a new
 
 > **refundsTotal**: `number`
 
-Defined in: [modules/payments/types.ts:618](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L618)
+Defined in: [modules/payments/types.ts:622](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L622)
 
 How many refunds it has.
 
@@ -502,7 +504,7 @@ How many refunds it has.
 
 > **replacedBy**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:397](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L397)
+Defined in: [modules/payments/types.ts:401](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L401)
 
 The invoice that corrects this one.
 
@@ -516,7 +518,7 @@ The invoice that corrects this one.
 
 > **replaces**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:395](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L395)
+Defined in: [modules/payments/types.ts:399](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L399)
 
 The invoice this one corrects.
 
@@ -530,7 +532,7 @@ The invoice this one corrects.
 
 > **reverseCharge**: `boolean` \| `null`
 
-Defined in: [modules/payments/types.ts:319](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L319)
+Defined in: [modules/payments/types.ts:323](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L323)
 
 Whether it is a reverse-charge invoice.
 
@@ -544,7 +546,7 @@ Whether it is a reverse-charge invoice.
 
 > **reviewReason**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:365](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L365)
+Defined in: [modules/payments/types.ts:369](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L369)
 
 Why the payment waits for you: `overpaid` when the app flags overpayments, `quote_expired` when it arrived after
 its locked quote expired, `payment_reverted` when a payment Quasar credited is gone from the chain (check the
@@ -575,7 +577,7 @@ unmatched transfer of its own.
 
 > `optional` **reviewVersion?**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:373](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L373)
+Defined in: [modules/payments/types.ts:377](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L377)
 
 What the review the invoice waits for you on is at, while it is `needs_review`: pass the one you read to
 [PaymentsModule.acceptPayment](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#acceptpayment) as `reviewVersion`. More coin added to what is on review, another payment, a
@@ -593,7 +595,7 @@ out.
 
 > **rounding**: `string`
 
-Defined in: [modules/payments/types.ts:311](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L311)
+Defined in: [modules/payments/types.ts:315](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L315)
 
 Rounding.
 
@@ -607,7 +609,7 @@ Rounding.
 
 > **seller**: [`InvoiceSeller`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceseller--docs) \| `null`
 
-Defined in: [modules/payments/types.ts:293](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L293)
+Defined in: [modules/payments/types.ts:297](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L297)
 
 The seller as printed, from the app's settings at issue.
 
@@ -621,7 +623,7 @@ The seller as printed, from the app's settings at issue.
 
 > **settlement**: [`InvoiceSettlement`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicesettlement--docs) \| `null`
 
-Defined in: [modules/payments/types.ts:344](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L344)
+Defined in: [modules/payments/types.ts:348](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L348)
 
 The payment, once there is one.
 
@@ -635,7 +637,7 @@ The payment, once there is one.
 
 > **status**: [`InvoiceStatus`](?path=/docs/packages-quasar-sdk-server-type-aliases-invoicestatus--docs)
 
-Defined in: [modules/payments/types.ts:279](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L279)
+Defined in: [modules/payments/types.ts:283](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L283)
 
 State of the invoice.
 
@@ -649,7 +651,7 @@ State of the invoice.
 
 > **subtotal**: `string`
 
-Defined in: [modules/payments/types.ts:307](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L307)
+Defined in: [modules/payments/types.ts:311](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L311)
 
 Total without VAT.
 
@@ -663,7 +665,7 @@ Total without VAT.
 
 > **successUrl**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:325](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L325)
+Defined in: [modules/payments/types.ts:329](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L329)
 
 Where the checkout sends the buyer after paying.
 
@@ -677,7 +679,7 @@ Where the checkout sends the buyer after paying.
 
 > **supplyDate**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:289](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L289)
+Defined in: [modules/payments/types.ts:293](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L293)
 
 Date of supply.
 
@@ -691,7 +693,7 @@ Date of supply.
 
 > **taxBreakdown**: `object`[]
 
-Defined in: [modules/payments/types.ts:315](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L315)
+Defined in: [modules/payments/types.ts:319](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L319)
 
 VAT per category and rate.
 
@@ -721,7 +723,7 @@ VAT per category and rate.
 
 > **taxExemptionReason**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:321](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L321)
+Defined in: [modules/payments/types.ts:325](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L325)
 
 Why its lines are exempt.
 
@@ -735,7 +737,7 @@ Why its lines are exempt.
 
 > **taxTotal**: `string`
 
-Defined in: [modules/payments/types.ts:309](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L309)
+Defined in: [modules/payments/types.ts:313](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L313)
 
 VAT.
 
@@ -749,7 +751,7 @@ VAT.
 
 > **total**: `string`
 
-Defined in: [modules/payments/types.ts:313](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L313)
+Defined in: [modules/payments/types.ts:317](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L317)
 
 Total to pay.
 
@@ -763,7 +765,7 @@ Total to pay.
 
 > `optional` **unverifiedArrivals?**: [`InvoiceUnverifiedArrival`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceunverifiedarrival--docs)[]
 
-Defined in: [modules/payments/types.ts:647](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L647)
+Defined in: [modules/payments/types.ts:653](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L653)
 
 Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another
 asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the
@@ -777,7 +779,7 @@ engine that does not send it yet.
 
 > **updatedAt**: `string`
 
-Defined in: [modules/payments/types.ts:401](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L401)
+Defined in: [modules/payments/types.ts:405](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L405)
 
 When it last changed.
 
@@ -791,6 +793,6 @@ When it last changed.
 
 > **walletConfirmations**: [`InvoiceWalletConfirmation`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicewalletconfirmation--docs)[]
 
-Defined in: [modules/payments/types.ts:628](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L628)
+Defined in: [modules/payments/types.ts:632](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L632)
 
 What the wallets that confirmed it signed, oldest first.
