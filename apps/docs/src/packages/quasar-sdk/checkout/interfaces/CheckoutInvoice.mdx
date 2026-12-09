@@ -114,7 +114,7 @@ Series number; `null` while its document waits for the buyer details.
 
 > `optional` **onTimeTxKeys?**: `string`[]
 
-Defined in: [checkout/types.ts:136](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L136)
+Defined in: [checkout/types.ts:137](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L137)
 
 Every key (`txKey`, hash, the hash a sped-up transaction replaced, a relay's `userOpHash`) of the payments that
 count as sent in time: Quasar learned of them before `dueAt` (all of them when the invoice has none); at most the
@@ -220,7 +220,7 @@ checkout handed over when a sped-up transaction replaced it, and the `userOpHash
 
 > **replacedBy**: \{ `checkoutToken`: `string` \| `null`; `number`: `string` \| `null`; \} \| `null`
 
-Defined in: [checkout/types.ts:141](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L141)
+Defined in: [checkout/types.ts:142](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L142)
 
 The invoice that replaced this one after the seller corrected it: its number and, while it can be paid, its
 checkout token.
@@ -307,10 +307,11 @@ before October 29, 2026 leave it out.
 
 > `optional` **unverifiedArrivals?**: [`CheckoutUnverifiedArrival`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutunverifiedarrival--docs)[]
 
-Defined in: [checkout/types.ts:129](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L129)
+Defined in: [checkout/types.ts:130](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L130)
 
 Coin that reached the invoice's own address inside a contract's call, which Quasar cannot confirm (an exchange's
 batch withdrawal, a Safe), the latest first: the money arrived and the merchant checks it. The store says so with
 `payment_unconfirmed` and `reason` `payment_unverified`, offers no payment and never says that nothing was charged.
-Quasar before November 22, 2026 leaves it out. Dust, coin under 1% of what the quote asks for, is not listed: the
-invoice stays payable (Quasar before December 9, 2026 listed it, and the page then offered no payment).
+Quasar before November 22, 2026 leaves it out. Dust, coin under 1% of what the quote asks for, is not listed: it
+does not change the invoice, and the page shows the invoice as it would without it (Quasar before December 9, 2026
+listed it, and the page then offered no payment).

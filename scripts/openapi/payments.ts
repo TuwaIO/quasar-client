@@ -501,7 +501,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       }),
       dust: z.literal(true).optional().openapi({
         description:
-          "Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and the invoice stays payable; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the Chainalysis oracle), never GoPlus.",
+          "Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and it does not change the invoice; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the Chainalysis oracle), never GoPlus.",
       }),
     })
     .openapi('InvoiceUnverifiedArrival', {

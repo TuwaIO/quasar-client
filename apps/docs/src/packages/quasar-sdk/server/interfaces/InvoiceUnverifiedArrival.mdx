@@ -69,9 +69,9 @@ CAIP-2 chain of the coin.
 
 Defined in: [modules/payments/types.ts:557](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L557)
 
-Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and the invoice
-stays payable; the buyer's page is not told of it. The addresses its transaction shows are screened by the sources
-that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the
+Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and it does not
+change the invoice; the buyer's page is not told of it. The addresses its transaction shows are screened by the
+sources that cost no quota (the OFAC list, the FinCEN special measures, your own list of denied addresses and the
 Chainalysis oracle), never GoPlus. Absent from an engine that does not send it yet.
 
 ***
