@@ -424,7 +424,10 @@ export class PaymentsModule {
 
   /**
    * Hands Quasar the refund transaction (`POST /v1/payments/refunds/:id/submit`); once it is final, the refund is
-   * confirmed, a credit note issued and `refund.confirmed` sent.
+   * confirmed and `refund.confirmed` sent. A credit note comes with a confirmed refund of the invoice's payment, one
+   * for a refund that arrived short and its top-up together, and none with a refund of the overpaid excess alone, of a
+   * transfer tied to no invoice or on an invoice a correction replaced (the credit note of the correction credited all
+   * of it).
    *
    * @param refundId - The refund.
    * @param params - The transaction and your wallet it was sent from.

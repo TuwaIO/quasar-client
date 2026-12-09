@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundButtonProps
 
-Defined in: [nova-payments/src/components/RefundButton.tsx:91](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L91)
+Defined in: [nova-payments/src/components/RefundButton.tsx:92](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L92)
 
 Props of [RefundButton](?path=/docs/packages-nova-payments-payments-functions-refundbutton--docs).
 
@@ -18,7 +18,7 @@ Props of [RefundButton](?path=/docs/packages-nova-payments-payments-functions-re
 
 > `optional` **className?**: `string`
 
-Defined in: [nova-payments/src/components/RefundButton.tsx:95](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L95)
+Defined in: [nova-payments/src/components/RefundButton.tsx:96](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L96)
 
 Classes of the button.
 
@@ -79,7 +79,7 @@ Rows the app adds: to the confirm step (what the refund takes back) and to the r
 
 > `optional` **disabled?**: `boolean`
 
-Defined in: [nova-payments/src/components/RefundButton.tsx:97](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L97)
+Defined in: [nova-payments/src/components/RefundButton.tsx:98](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L98)
 
 Whether the button is disabled.
 
@@ -133,7 +133,7 @@ The paid invoice to refund.
 
 > `optional` **label?**: `ReactNode`
 
-Defined in: [nova-payments/src/components/RefundButton.tsx:93](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L93)
+Defined in: [nova-payments/src/components/RefundButton.tsx:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L94)
 
 The button's text. Defaults to the `refund.button` label.
 
@@ -203,9 +203,10 @@ Defined in: [nova-payments/src/components/RefundButton.tsx:73](https://github.co
 
 > `optional` **onRefunded?**: (`refund`) => `void`
 
-Defined in: [nova-payments/src/components/RefundButton.tsx:87](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L87)
+Defined in: [nova-payments/src/components/RefundButton.tsx:88](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L88)
 
-Called once Quasar confirmed the refund and issued its credit note.
+Called once Quasar confirmed the refund and issued its credit note, unless it sent the overpaid excess alone
+(`mode` `excess`) or a correction replaced the invoice: the credit note of the correction credited all of it.
 
 #### Parameters
 

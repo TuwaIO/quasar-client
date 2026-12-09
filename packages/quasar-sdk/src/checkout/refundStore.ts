@@ -12,8 +12,9 @@ import type { CheckoutError, CheckoutHandOverStorage } from './store';
 /**
  * Where a refund stands: `idle`; `requesting` (Quasar prices it); `awaitingTransfer` (send `instructions` from the
  * merchant's wallet, then {@link RefundState.submit}); `submitting`; `confirming` (Quasar follows the transaction);
- * `confirmed` (the credit note is issued) or `failed` (it ended with nothing refunded: `refund.status` is `failed`, or
- * `withdrawn` for a refund taken back).
+ * `confirmed` (its credit note issued, where one comes: none for a refund of the overpaid excess alone, of a transfer
+ * tied to no invoice or on an invoice a correction replaced) or `failed` (it ended with nothing refunded:
+ * `refund.status` is `failed`, or `withdrawn` for a refund taken back).
  */
 export type RefundPhase =
   'idle' | 'requesting' | 'awaitingTransfer' | 'submitting' | 'confirming' | 'confirmed' | 'failed';
@@ -216,9 +217,9 @@ function errorOf(error: unknown): CheckoutError {
 /**
  * Creates the headless refund of a payment from the merchant's connected wallet: ask for the refund, send its
  * `instructions` with the wallet (Pulsar or the wallet itself; the store sends nothing on-chain), hand over the
- * transaction, then follow the refund until Quasar confirms it and issues the credit note. The secret key never
- * reaches the browser: the store calls `request`, `submit` and `get`, which the app runs on its server (Server
- * Actions or its own routes calling `quasar.payments`).
+ * transaction, then follow the refund until Quasar confirms it and issues the credit note, where one comes
+ * ({@link RefundPhase}). The secret key never reaches the browser: the store calls `request`, `submit` and `get`, which
+ * the app runs on its server (Server Actions or its own routes calling `quasar.payments`).
  *
  * Side effects: the calls the app supplies; while `confirming`, `get` every `pollMs` for five minutes and every 30 seconds
  * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded

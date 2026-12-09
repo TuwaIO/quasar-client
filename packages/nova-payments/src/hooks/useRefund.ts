@@ -169,11 +169,11 @@ export interface RefundFlow {
  * Refunds a payment from the merchant's connected wallet: asks Quasar for the refund through the store,
  * sends its transfer to the payer with the payments adapter of the chain family (switching the wallet to the payment's
  * network first, and never prompting a wallet that holds too little), hands the transaction to Quasar and lets the
- * store follow it until Quasar confirms it and issues the credit note. A transaction the wallet sent is handed over
- * again on the next {@link RefundFlow.send}, never sent twice. Before the wallet is asked the refund is read again, and nothing
- * goes out when it no longer waits or Quasar does not answer. With the app's Pulsar store (`pulsar` of
- * `NovaPaymentsProvider`) and an adapter that describes its transactions, the refund is also tracked by Pulsar, and
- * Nova Transactions shows its toast.
+ * store follow it until Quasar confirms it and issues the credit note, where one comes. A transaction the wallet sent
+ * is handed over again on the next {@link RefundFlow.send}, never sent twice. Before the wallet is asked the refund is
+ * read again, and nothing goes out when it no longer waits or Quasar does not answer. With the app's Pulsar store
+ * (`pulsar` of `NovaPaymentsProvider`) and an adapter that describes its transactions, the refund is also tracked by
+ * Pulsar, and Nova Transactions shows its toast.
  *
  * Side effects: the store's calls; wallet prompts; balance and fee reads from the network; the Pulsar store.
  *

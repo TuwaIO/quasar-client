@@ -155,9 +155,10 @@ Defined in: [nova-payments/src/components/RefundButton.tsx:73](https://github.co
 
 > `optional` **onRefunded?**: (`refund`) => `void`
 
-Defined in: [nova-payments/src/components/RefundButton.tsx:87](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L87)
+Defined in: [nova-payments/src/components/RefundButton.tsx:88](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/RefundButton.tsx#L88)
 
-Called once Quasar confirmed the refund and issued its credit note.
+Called once Quasar confirmed the refund and issued its credit note, unless it sent the overpaid excess alone
+(`mode` `excess`) or a correction replaced the invoice: the credit note of the correction credited all of it.
 
 #### Parameters
 

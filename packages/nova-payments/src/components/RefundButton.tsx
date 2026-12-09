@@ -80,7 +80,8 @@ export interface RefundDialogProps {
    */
   onConnectWallet?: (family: PaymentFamily) => void;
   /**
-   * Called once Quasar confirmed the refund and issued its credit note.
+   * Called once Quasar confirmed the refund and issued its credit note, unless it sent the overpaid excess alone
+   * (`mode` `excess`) or a correction replaced the invoice: the credit note of the correction credited all of it.
    *
    * @param refund - The confirmed refund (`Refund` of `@tuwaio/quasar-sdk`).
    */
@@ -138,9 +139,9 @@ export function RefundButton({ label, className, disabled, ...props }: RefundBut
 /**
  * The window of a refund from the merchant's wallet: what to refund (skipped
  * with `params`), a wallet of the payment's network, the confirmation (what goes where, from which wallet with its
- * balance, the network fee, and the app's rows), the wallet's prompt, the transaction on its way, and the credit note.
- * A refund the wallet did not send says why, offers to send it again and the app's "Record refund". The refund
- * goes on while the window is closed: the store follows it.
+ * balance, the network fee, and the app's rows), the wallet's prompt, the transaction on its way, and the credit note,
+ * where one comes. A refund the wallet did not send says why, offers to send it again and the app's "Record refund".
+ * The refund goes on while the window is closed: the store follows it.
  *
  * Side effects: those of `useRefund` (the store's calls, wallet prompts, balance and fee reads, the Pulsar store).
  *

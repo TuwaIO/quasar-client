@@ -191,9 +191,10 @@ export interface PaymentWebhookEvent {
     unmatchedTransfer?: PaymentWebhookUnmatchedTransfer | PaymentWebhookUnmatchedTransferVoided;
     /**
      * The transaction to check, in `payment.reverted`, `refund.reverted` (a confirmed refund the network dropped: the
-     * refund stays, and Quasar takes no second refund for it; a refund of the invoice's payment keeps its credit note and
-     * the invoice waits for review with `reviewReason` `refund_reverted`, while a refund of an unmatched transfer, named
-     * in `refund.unmatchedTransfer`, has no credit note and marks no invoice) and `payment.unverified`.
+     * refund stays, and Quasar takes no second refund for it; a refund of the invoice's payment keeps its credit note,
+     * if it has one, and the invoice waits for review with `reviewReason` `refund_reverted`, while a refund of an
+     * unmatched transfer, named in `refund.unmatchedTransfer`, has no credit note and marks no invoice) and
+     * `payment.unverified`.
      */
     transaction?: { txHash: string | null; chainId: string | null };
     /**
