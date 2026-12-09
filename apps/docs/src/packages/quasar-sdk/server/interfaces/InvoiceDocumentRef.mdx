@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceDocumentRef
 
-Defined in: [modules/payments/types.ts:387](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L387)
+Defined in: [modules/payments/types.ts:400](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L400)
 
 A document issued for an invoice, as [PaymentsModule.listInvoiceDocuments](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#listinvoicedocuments) lists it: the invoice, its receipt
 or a credit note, in one format. [PaymentsModule.getDocument](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#getdocument) downloads the invoice and the receipt,
@@ -16,7 +16,7 @@ or a credit note, in one format. [PaymentsModule.getDocument](?path=/docs/packag
 
 > **format**: `"pdf"` \| `"ubl"`
 
-Defined in: [modules/payments/types.ts:391](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L391)
+Defined in: [modules/payments/types.ts:404](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L404)
 
 `pdf`, or `ubl` for the e-invoice.
 
@@ -26,7 +26,7 @@ Defined in: [modules/payments/types.ts:391](https://github.com/TuwaIO/quasar-cli
 
 > **issuedAt**: `string`
 
-Defined in: [modules/payments/types.ts:397](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L397)
+Defined in: [modules/payments/types.ts:410](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L410)
 
 When it was issued.
 
@@ -36,7 +36,7 @@ When it was issued.
 
 > **kind**: `"invoice"` \| `"receipt"` \| `"credit_note"`
 
-Defined in: [modules/payments/types.ts:389](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L389)
+Defined in: [modules/payments/types.ts:402](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L402)
 
 What it is.
 
@@ -46,7 +46,7 @@ What it is.
 
 > **number**: `string`
 
-Defined in: [modules/payments/types.ts:393](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L393)
+Defined in: [modules/payments/types.ts:406](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L406)
 
 Its number.
 
@@ -56,6 +56,6 @@ Its number.
 
 > **refundId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:395](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L395)
+Defined in: [modules/payments/types.ts:408](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L408)
 
 The refund a credit note credits; `null` for the invoice, the receipt and the credit note of a correction.

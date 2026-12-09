@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceWalletConfirmation
 
-Defined in: [modules/payments/types.ts:447](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L447)
+Defined in: [modules/payments/types.ts:460](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L460)
 
 What a wallet signed to confirm an invoice. A wallet that confirms may still not be the one that pays: `InvoicePayment.senders` names who did.
 
@@ -14,7 +14,7 @@ What a wallet signed to confirm an invoice. A wallet that confirms may still not
 
 > **account**: `string`
 
-Defined in: [modules/payments/types.ts:449](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L449)
+Defined in: [modules/payments/types.ts:462](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L462)
 
 The wallet, as a CAIP-10 account on the network it signed on.
 
@@ -24,7 +24,7 @@ The wallet, as a CAIP-10 account on the network it signed on.
 
 > **at**: `string`
 
-Defined in: [modules/payments/types.ts:466](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L466)
+Defined in: [modules/payments/types.ts:479](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L479)
 
 When it was confirmed.
 
@@ -34,7 +34,7 @@ When it was confirmed.
 
 > **chainId**: `string`
 
-Defined in: [modules/payments/types.ts:456](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L456)
+Defined in: [modules/payments/types.ts:469](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L469)
 
 CAIP-2 chain ID it signed on.
 
@@ -44,7 +44,7 @@ CAIP-2 chain ID it signed on.
 
 > **domain**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:462](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L462)
+Defined in: [modules/payments/types.ts:475](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L475)
 
 The domain the message names.
 
@@ -54,7 +54,7 @@ The domain the message names.
 
 > **kind**: `string`
 
-Defined in: [modules/payments/types.ts:454](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L454)
+Defined in: [modules/payments/types.ts:467](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L467)
 
 How it confirmed: `eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` signed the EIP-3009
 authorization of a relayed payment.
@@ -65,7 +65,7 @@ authorization of a relayed payment.
 
 > **message**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:460](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L460)
+Defined in: [modules/payments/types.ts:473](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L473)
 
 The EIP-4361 message it signed; `null` for an authorization.
 
@@ -75,7 +75,7 @@ The EIP-4361 message it signed; `null` for an authorization.
 
 > **nonce**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:464](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L464)
+Defined in: [modules/payments/types.ts:477](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L477)
 
 The nonce the message names.
 
@@ -85,6 +85,6 @@ The nonce the message names.
 
 > **signature**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:458](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L458)
+Defined in: [modules/payments/types.ts:471](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L471)
 
 The signature.

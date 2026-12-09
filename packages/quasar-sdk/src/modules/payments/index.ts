@@ -254,10 +254,13 @@ export class PaymentsModule {
    * (`reviewReason` `unverified_arrival`) is accepted after a fresh screening of the addresses its transaction shows.
    *
    * @param invoiceId - The invoice.
-   * @param params - `reason`, required, recorded in the ledger; `acceptShortfall: true` for a payment that is less
-   *   than the invoice asks, whose shortfall you accept.
+   * @param params - `reason`, required, recorded in the ledger; `reviewVersion`, required: the `reviewVersion` of the
+   *   invoice you checked ({@link PaymentsModule.getInvoice}), since accepting takes all that is on review;
+   *   `acceptShortfall: true` for a payment that is less than the invoice asks, whose shortfall you accept.
    * @returns The invoice.
-   * @throws {QuasarSDKError} `invoice_not_found` (404); `invoice_not_in_review`, `invoice_partly_refunded` (refund the
+   * @throws {QuasarSDKError} `invalid_request` (400) without `reviewVersion`; `invoice_not_found` (404);
+   *   `review_changed` (what is on review changed since you read the invoice, so nothing was accepted: read it again
+   *   and check it), `invoice_not_in_review`, `invoice_partly_refunded` (refund the
    *   rest), `payment_short` (the payment is less than the invoice asks, past the app's underpayment tolerance, and
    *   `acceptShortfall` is not set: `details.amountPaid`, `amountExpected` and `shortfall` in base units; the invoice
    *   stays under review), `refund_may_have_landed` (an earlier refund's transaction may have reached the payer; check
@@ -273,7 +276,10 @@ export class PaymentsModule {
    *   mode that blocks, AML could not screen an address of its transaction; try again later) (409); a timeout or a
    *   network error.
    */
-  async acceptPayment(invoiceId: string, params: { reason: string; acceptShortfall?: boolean }): Promise<Invoice> {
+  async acceptPayment(
+    invoiceId: string,
+    params: { reason: string; reviewVersion: string; acceptShortfall?: boolean },
+  ): Promise<Invoice> {
     return this.pinned(
       await this.client.request<Invoice>(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/accept`, {
         method: 'POST',

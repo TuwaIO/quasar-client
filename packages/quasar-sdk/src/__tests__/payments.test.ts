@@ -222,14 +222,20 @@ describe('quasar.payments', () => {
     }>();
   });
 
-  // A payment that is less than the invoice asks is accepted with its shortfall, said in so many words
-  it('accepts a payment with its shortfall', async () => {
+  // A payment that is less than the invoice asks is accepted with its shortfall, said in so many words, and with the
+  // review it was checked on: accepting takes all that is on review
+  it('accepts a payment with its shortfall and the review read', async () => {
     fetchMock.mockResolvedValueOnce(json(INVOICE));
     await quasar.payments.acceptPayment('inv_1', {
       reason: 'The buyer paid by card for the rest',
+      reviewVersion: 'rv_seen',
       acceptShortfall: true,
     });
-    expect(await sent().body()).toEqual({ reason: 'The buyer paid by card for the rest', acceptShortfall: true });
+    expect(await sent().body()).toEqual({
+      reason: 'The buyer paid by card for the rest',
+      reviewVersion: 'rv_seen',
+      acceptShortfall: true,
+    });
   });
 
   // A refund of the overpaid excess sends it back alone and takes no amount
@@ -242,7 +248,7 @@ describe('quasar.payments', () => {
   it('acts on an invoice: cancel, accept the payment, correct, a new payment link and its ledger with the chain check', async () => {
     fetchMock.mockImplementation(async () => json(INVOICE));
     await quasar.payments.cancelInvoice('inv_1', { reason: 'Duplicate order' });
-    await quasar.payments.acceptPayment('inv_1', { reason: 'Checked the sender' });
+    await quasar.payments.acceptPayment('inv_1', { reason: 'Checked the sender', reviewVersion: 'rv_seen' });
     await quasar.payments.correctInvoice('inv_1', { buyer: { name: 'Acme Labs GmbH', country: 'DE' } });
     await quasar.payments.replacePayLink('inv_1');
     await quasar.payments.getEvents('inv_1', { verify: true });
@@ -257,7 +263,7 @@ describe('quasar.payments', () => {
     );
     expect(calls).toEqual([
       ['POST', '/v1/payments/invoices/inv_1/cancel', { reason: 'Duplicate order' }],
-      ['POST', '/v1/payments/invoices/inv_1/accept', { reason: 'Checked the sender' }],
+      ['POST', '/v1/payments/invoices/inv_1/accept', { reason: 'Checked the sender', reviewVersion: 'rv_seen' }],
       ['POST', '/v1/payments/invoices/inv_1/correct', { buyer: { name: 'Acme Labs GmbH', country: 'DE' } }],
       ['POST', '/v1/payments/invoices/inv_1/checkout', {}],
       ['GET', '/v1/payments/invoices/inv_1/events?verify=true', undefined],
@@ -464,7 +470,9 @@ describe('quasar.payments', () => {
       expect([corrected.payUrl, corrected.invoice.payUrl, corrected.replaced.payUrl]).toEqual([pinned, pinned, pinned]);
       expect((await client.payments.replacePayLink('inv_1')).payUrl).toBe(pinned);
       expect((await client.payments.cancelInvoice('inv_1')).payUrl).toBe(pinned);
-      expect((await client.payments.acceptPayment('inv_1', { reason: 'Paid by phone' })).payUrl).toBe(pinned);
+      expect(
+        (await client.payments.acceptPayment('inv_1', { reason: 'Paid by phone', reviewVersion: 'rv_1' })).payUrl,
+      ).toBe(pinned);
     });
 
     it('leaves the links as they are without pins', async () => {

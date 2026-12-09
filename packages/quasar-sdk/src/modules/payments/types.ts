@@ -349,10 +349,23 @@ export interface Invoice {
    * Quasar cannot confirm and which names no sender: check it in a block explorer (at the payout wallet, by its
    * transaction) and accept it; in an AML mode that screens, Quasar screens the addresses its transaction shows
    * instead of a sender (`unverifiedArrivals` of {@link InvoiceDetails}), and no refund goes back through Quasar
-   * without a sender. A transfer Quasar could tie to no invoice never puts the invoice under review: it is an unmatched
-   * transfer of its own.
+   * without a sender. More such coin that comes at the same address, in the same asset, while the invoice waits for
+   * you is added to what is on review, each with its own `invoice.needs_review`, and accepting takes all of it. If it
+   * is not the buyer's payment, mark it as not a payment for the invoice in the dashboard (in the admin panel of a
+   * self-hosted node; the API has no route for it): Quasar credits nothing and moves nothing, the coin stays where it
+   * arrived, and the invoice is open again with no event of its own, expires with `invoice.expired` when its due date
+   * has passed, or stays cancelled. A transfer Quasar could tie to no invoice never puts the invoice under review: it is
+   * an unmatched transfer of its own.
    */
   reviewReason: string | null;
+  /**
+   * What the review the invoice waits for you on is at, while it is `needs_review`: pass the one you read to
+   * {@link PaymentsModule.acceptPayment} as `reviewVersion`. More coin added to what is on review, another payment, a
+   * new review after one ended: each changes it, and Quasar refuses an acceptance made on another one (`review_changed`),
+   * so that nothing is accepted unseen. `null` when the invoice is not under review; Quasar versions before it leave it
+   * out.
+   */
+  reviewVersion?: string | null;
   /** The payer's AML screening, once there was one. */
   aml: InvoiceAml | null;
   /** The receipt number, once paid. */
@@ -526,8 +539,8 @@ export interface InvoiceUnverifiedArrival {
   /** Set when the transaction held user operations of more smart accounts than Quasar screens. */
   screeningIncomplete?: ArrivalScreeningIncomplete;
   /**
-   * Set on the coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment credits this
-   * coin alone. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
+   * Set on every coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment takes all
+   * of it. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
    */
   held?: true;
 }
