@@ -994,13 +994,15 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     '/invoices/{id}/checkout',
     'Invoices',
     'Replace the payment link',
-    'A new checkout token and payment page, in any status of the invoice; the earlier link stops working, also in emails already sent, and so do the links of invoices it replaced. The current link is in the invoice (`payUrl`).',
+    'A new checkout token and payment page, in any status of the invoice; the earlier link stops working, also in emails already sent, and so do the links of invoices it replaced. The current link is in the invoice (`payUrl`) while it can be paid.',
     {
       request: { params: idParam('id', 'Invoice ID.') },
       responses: {
         200: { description: 'The invoice with its new token and page.', ...json(InvoiceWithCheckout) },
         404: refused('`invoice_not_found`.'),
-        409: refused('`invoice_not_open`.'),
+        409: refused(
+          '`invoice_not_paid_by_checkout`: the invoice is not paid through the checkout, so it has no payment link to replace.',
+        ),
         ...common,
       },
     },
