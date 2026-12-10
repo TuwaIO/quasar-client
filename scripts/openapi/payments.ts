@@ -1881,7 +1881,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           z.object({
             payer: z.string().openapi({ description: 'CAIP-10 EVM account.' }),
             message: z.string().openapi({ description: 'The message as `payer-proof/message` gave it (up to 2,000).' }),
-            signature: z.string().openapi({ description: 'Hex signature, up to 8 KB (a smart wallet signs longer).' }),
+            signature: z.string().openapi({
+              description:
+                "The signature of the message, in hex: 65 bytes from a wallet's own key, longer from a smart wallet (ERC-1271, or ERC-6492 for one not deployed yet), at most 32,768 bytes.",
+            }),
           }),
         ),
       },
