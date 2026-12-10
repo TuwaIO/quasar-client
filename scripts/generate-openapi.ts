@@ -130,9 +130,10 @@ const BaseTransactionSchema = z.object({
     .optional()
     .openapi({ description: 'User-facing title. Single string or [pending, success, error, replaced].' }),
   tracker: TransactionTrackerSchema,
-  txKey: z
-    .string()
-    .openapi({ description: 'Unique key of the transaction, set by Pulsar (for example the transaction hash).' }),
+  txKey: z.string().min(1).max(256).openapi({
+    description:
+      'Unique key of the transaction, set by Pulsar (for example the transaction hash). At most 256 characters, an EIP-5792 batch ID too (its standard allows up to 4,096 bytes).',
+  }),
   type: z.string().openapi({ description: 'Application-specific transaction category (e.g. "SWAP", "APPROVE").' }),
   connectorType: z.string().openapi({ description: 'Connector type of the wallet, e.g. "evm:metamask".' }),
   requiredConfirmations: z.number().optional().openapi({ description: 'Number of confirmations required.' }),
@@ -501,7 +502,13 @@ registry.registerPath({
   tags: ['Pulsar'],
   security: [{ [secretKeyAuth.name]: [] }],
   request: {
-    params: z.object({ txKey: z.string().openapi({ description: 'The batch ID, the `txKey` of the transaction.' }) }),
+    params: z.object({
+      txKey: z
+        .string()
+        .min(1)
+        .max(256)
+        .openapi({ description: 'The batch ID, the `txKey` of the transaction (at most 256 characters).' }),
+    }),
     body: { content: { 'application/json': { schema: BatchHashRequestSchema } }, required: true },
   },
   responses: {

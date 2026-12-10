@@ -38,7 +38,8 @@ export class PulsarModule {
    * Sending a transaction with a `txKey` that Quasar already has does not create a second record: the response has
    * `duplicate: true`.
    *
-   * @param tx - The transaction created by Pulsar, as passed to `onRemoteCreate` of `createPulsarStore`.
+   * @param tx - The transaction created by Pulsar, as passed to `onRemoteCreate` of `createPulsarStore`; its `txKey` is at
+   *   most 256 characters.
    * @param appName - Application name saved with the transaction; filter the history by it with `appName`.
    * @returns `txKey` of the transaction and the tracking `mode`: `fast` (tracked right away) or `lazy` (queued, for
    *   example when the quota of the organization is used up).
