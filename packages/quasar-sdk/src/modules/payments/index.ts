@@ -308,15 +308,15 @@ export class PaymentsModule {
   }
 
   /**
-   * Gives an invoice, in any status, up to 10 times, a new checkout token and payment page
-   * (`POST /v1/payments/invoices/:id/checkout`), for example when its link leaked. The earlier link stops working, also
-   * in the emails already sent, and so does the link of an invoice this one replaced; the current link needs no call:
-   * the invoice shows it (`payUrl`). The link of a settled invoice stops opening 90 days after it settled.
+   * Gives an invoice a new checkout token and payment page (`POST /v1/payments/invoices/:id/checkout`), in any status
+   * and up to 10 times, for example when its link leaked. The earlier link stops working, also in the emails already
+   * sent, and so does the link of an invoice this one replaced; the current link needs no call: the invoice shows it
+   * (`payUrl`). The link of a settled invoice stops opening 90 days after it settled.
    *
    * @param invoiceId - The invoice.
    * @returns The invoice with its new token and page.
    * @throws {QuasarSDKError} `invoice_not_found` (404); `too_many_links` (409): the payment link was replaced 10 times
-   *   already and cannot be replaced again, so if the invoice still has to be paid, cancel it and issue a new one; a
+   *   already and cannot be replaced again; if the invoice still has to be paid, cancel it and issue a new one; a
    *   timeout or a network error.
    */
   async replacePayLink(invoiceId: string): Promise<InvoiceWithCheckout> {
