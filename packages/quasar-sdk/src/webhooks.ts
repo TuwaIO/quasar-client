@@ -222,6 +222,11 @@ export interface PaymentWebhookEvent {
      * that is open again is told by no webhook.
      */
     notAPayment?: true;
+    /**
+     * On `invoice.expired` of an invoice that expired while its payment page could not start new payments (the node had
+     * paused them): the buyer may have been unable to pay. Issue a new invoice if they still want to.
+     */
+    checkoutPaused?: true;
   };
 }
 

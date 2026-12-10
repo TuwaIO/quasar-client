@@ -679,6 +679,11 @@ export interface InvoiceDetails extends Invoice {
    * engine that does not send it yet.
    */
   unverifiedArrivals?: InvoiceUnverifiedArrival[];
+  /**
+   * Set when the invoice expired while its payment page could not start new payments (the node had paused them), as
+   * `checkoutPaused` of `invoice.expired` tells.
+   */
+  expiredWhileCheckoutPaused?: true;
 }
 
 /** An invoice with its checkout token and payment page. */

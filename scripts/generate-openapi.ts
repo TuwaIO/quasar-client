@@ -279,6 +279,10 @@ const HealthResponseSchema = z
     redis: z.string(),
     workers: z.string(),
     workerBacklog: z.number(),
+    checkout: z.enum(['open', 'paused']).openapi({
+      description:
+        '`checkout`: `open` while payment pages start new payments; `paused` while the database is past the size the operator set (`CHECKOUT_PAUSE_DATABASE_GB`) and payment pages start none: quotes, wallet confirmations, buyer details and gasless relays answer `503 checkout_paused`. Payments already started and transfers that arrive are recorded as usual. It is `open` again by itself once the database is under 95% of that size.',
+    }),
     latency: z.string(),
     timestamp: z.string(),
   })

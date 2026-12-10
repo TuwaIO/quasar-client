@@ -610,6 +610,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       description:
         'Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the invoice it replaces too, through every correction.',
     }),
+    expiredWhileCheckoutPaused: z.literal(true).optional().openapi({
+      description:
+        'Set when the invoice expired while its payment page could not start new payments (the node had paused them), as `checkoutPaused` of `invoice.expired` tells.',
+    }),
   }).openapi('InvoiceDetails');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceDetails: z.ZodType<InvoiceDetails> = InvoiceDetails;
@@ -1790,6 +1794,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: extra.responses,
       request: { params: tokenParam, ...extra.request },
     });
+  // The routes of the page that start a payment answer it while the node has paused new payments; a payment handed
+  // over already goes on (`submit`, `paymaster`)
+  const checkoutPaused =
+    '`checkout_paused`: the node has paused new payments while its database is past the size its operator set. A payment handed over already still goes on (`submit`). Ask again after `Retry-After` (300 seconds): the pause ends by itself.';
   const checkoutErrors = {
     404: refused('`checkout_not_found`: a wrong or replaced token.'),
     403: refused('`origin_not_allowed`, `payments_disabled`.'),
@@ -1829,7 +1837,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         409: refused(
           '`payer_mismatch` (the rest of an underpaid invoice is paid from the wallet that paid first; `originWallet` names it), `rest_method_mismatch` (and with the method that paid first; `methodId` names it), `buyer_required`, `consent_required` (a required consent without `consentGiven: true`), `payer_proof_required` (the EVM wallet has not confirmed the invoice: `payer-proof` first; `payer` names it), `invoice_expired`, `invoice_processing`, `invoice_not_payable`, `amount_out_of_range`, `method_not_priced`, `payment_on_its_way` (a payment of the invoice is being followed: wait for it, the quote it pays stays), `native_from_contract` (a smart wallet cannot pay in this coin: choose a token), `payer_is_recipient` (the payer is the wallet the method is paid to: its transfer would pay nothing), `too_many_payments` (the invoice was handed 50 transactions already: the buyer contacts the seller, before any money moves), `payee_unsigned` (the wallet of the receiving address has not signed its payout record yet: the merchant signs it in the dashboard, or in the admin panel of a self-hosted node), `too_many_quotes` (the link was priced 50 times, before the wallet is screened or the invoice priced: the seller gives a new link, `POST /invoices/{id}/checkout`, which quotes again).',
         ),
-        503: refused('`screening_unavailable` (AML in `block` mode while a source is down), `price_unavailable`.'),
+        503: refused(
+          `\`screening_unavailable\` (AML in \`block\` mode while a source is down), \`price_unavailable\`. ${checkoutPaused}`,
+        ),
         ...checkoutErrors,
         404: refused('`checkout_not_found`, `method_not_found`.'),
         403: refused('`payer_blocked` (AML), `payer_not_expected`, `origin_not_allowed`.'),
@@ -1884,7 +1894,11 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     "The exact EIP-4361 (Sign-In with Ethereum) message an EVM wallet signs, for free and without moving funds, to confirm that it pays this invoice: the site of the request `Origin` (else the dashboard URL), the checksummed address, the statement `Pay invoice <number> of <seller> (<total> <currency>) from this wallet. Quasar credits this invoice with transfers from this wallet once it has signed this message. Signing moves no funds.`, the wallet's chain ID, a nonce derived from the invoice and the wallet, `Issued At` the invoice's creation, `Expiration Time` its due date and the resource `urn:quasar:invoice:<id>`. Deterministic: nothing is stored. Quasar credits a transfer only to an invoice it is tied to by proof: the quote's Solana Pay reference, the gasless relay's authorization or an automatic charge, or a sender whose wallet confirmed the invoice this way. Used by `confirmPayer` of `createCheckoutStore`.",
     {
       request: { body: json(z.object({ payer: z.string().openapi({ description: 'CAIP-10 EVM account.' }) })) },
-      responses: { 200: { description: 'The message.', ...json(PayerProofMessageSchema) }, ...payerProofErrors },
+      responses: {
+        200: { description: 'The message.', ...json(PayerProofMessageSchema) },
+        ...payerProofErrors,
+        503: refused(checkoutPaused),
+      },
     },
   );
   checkout(
@@ -1915,7 +1929,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           "`rate_limited` (5 checks of a smart wallet's signature a minute per invoice and IP address, 300 a minute per app; 10 quotes and confirmations a minute per invoice), `too_many_payers` (more than 5 wallets on this payment link, or, with `details.reason` `confirmations`, more than 10 wallet confirmations on it).",
         ),
         503: refused(
-          '`payer_proof_unavailable` with `reason` `rpc_failed`: the network of a smart wallet cannot be asked now.',
+          `\`payer_proof_unavailable\` with \`reason\` \`rpc_failed\`: the network of a smart wallet cannot be asked now. ${checkoutPaused}`,
         ),
       },
     },
@@ -1942,7 +1956,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         409: refused(
           '`buyer_not_requested`, `invoice_not_payable`, `document_issued` (the document of the invoice is already queued or issued).',
         ),
-        503: refused('`documents_busy`: another document of the series is being numbered; try again.'),
+        503: refused(
+          `\`documents_busy\`: another document of the series is being numbered; try again. ${checkoutPaused}`,
+        ),
         ...checkoutErrors,
         429: refused('`rate_limited`: 10 quotes and buyer details a minute per invoice, 120 calls a minute per token.'),
       },
@@ -2014,6 +2030,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`gasless_unavailable` (`details.reason` `erc6492_signature` for a wallet not deployed yet, `chain_unavailable` when the network could not be read: try again), `already_relayed`, `quote_required`.',
         ),
         ...checkoutErrors,
+        503: refused(checkoutPaused),
         429: refused(
           "`sponsorship_limit` (the gas the merchant sponsors per invoice or day is used up: pay with a normal transfer), `rate_limited` (also past 5 checks of a smart wallet's signature a minute per invoice and IP address, or 300 a minute per app, counted together with `payer-proof`: wait a minute, then try again), `too_many_payers` (`details.reason` `confirmations`: more than 10 wallet confirmations on this payment link).",
         ),
@@ -2171,6 +2188,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         mightHaveLanded: z.literal(true).optional().openapi({
           description:
             'Nothing proves that the money stayed: `invoice.expired` of an invoice whose gasless or sponsored payment was still on its way, `refund.failed` of a refund whose transaction may still land. A system that sells the goods on or pays again on this event should check first.',
+        }),
+        checkoutPaused: z.literal(true).optional().openapi({
+          description:
+            'On `invoice.expired` of an invoice that expired while its payment page could not start new payments (the node had paused them): the buyer may have been unable to pay. Issue a new invoice if they still want to.',
         }),
         notAPayment: z.literal(true).optional().openapi({
           description:
