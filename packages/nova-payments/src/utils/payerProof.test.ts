@@ -120,7 +120,7 @@ describe('payerProofErrorText', () => {
       'Switch MetaMask to Base, then confirm again.',
     );
     expect(payerProofErrorText(refusal('too_many_payers'), null, defaultLabels, values)).toBe(
-      'Too many wallets have confirmed this invoice. Pay from one of them, or ask Cosmos for a new invoice.',
+      'Too many wallets have confirmed this invoice. Pay from one of them, or ask Cosmos for a new payment link.',
     );
     // The wallet the invoice is paid to would send to itself
     expect(payerProofErrorText(refusal('payer_is_recipient'), null, defaultLabels, values)).toBe(
