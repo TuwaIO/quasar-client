@@ -296,7 +296,8 @@ export const esLabels: NovaPaymentsLabels = {
     lastTransfer: 'Última transferencia',
     transferOf: 'Transferencia {index} de {count}',
     from: 'Desde',
-    canClose: 'Puedes cerrar esta ventana: el pago sigue su curso y el vendedor envía el recibo.',
+    canClose:
+      'Puedes cerrar esta ventana: el pago sigue su curso. Para volver, abre el mismo enlace: cuando la factura esté pagada, esta página mostrará el recibo.',
     afterDeadline: 'Tu pago se envió antes de que venciera el plazo y se está confirmando.',
     pastDeadline:
       'Tu pago se está confirmando. Si llega después de que se cierre la factura, {merchant} lo acepta o lo devuelve.',
@@ -422,9 +423,9 @@ export const esLabels: NovaPaymentsLabels = {
   },
   leave: {
     title: '¿Salir del pago?',
-    text: 'Todavía no se ha enviado nada. La factura sigue abierta hasta el {date}: vuelve a abrirla desde el enlace de tu correo o desde la web del vendedor.',
+    text: 'Todavía no se ha enviado nada. La factura sigue abierta hasta el {date}: vuelve a abrirla desde el mismo enlace o desde la web del vendedor.',
     textNoDate:
-      'Todavía no se ha enviado nada. La factura sigue abierta: vuelve a abrirla desde el enlace de tu correo o desde la web del vendedor.',
+      'Todavía no se ha enviado nada. La factura sigue abierta: vuelve a abrirla desde el mismo enlace o desde la web del vendedor.',
     price: 'El precio fijado no se conserva; al volver obtendrás uno nuevo.',
     stay: 'Quedarme y pagar',
     leave: 'Salir',

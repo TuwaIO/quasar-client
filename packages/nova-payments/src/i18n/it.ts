@@ -300,7 +300,8 @@ export const itLabels: NovaPaymentsLabels = {
     lastTransfer: 'Ultimo trasferimento',
     transferOf: 'Trasferimento {index} di {count}',
     from: 'Da',
-    canClose: 'Puoi chiudere questa finestra: il pagamento prosegue e il venditore invia la ricevuta.',
+    canClose:
+      'Puoi chiudere questa finestra: il pagamento prosegue. Per tornare, apri lo stesso link: quando la fattura sarà pagata, questa pagina mostrerà la ricevuta.',
     afterDeadline: 'Il pagamento è stato inviato prima del termine ed è in fase di conferma.',
     pastDeadline:
       'Il pagamento è in fase di conferma. Se arriva dopo la chiusura della fattura, {merchant} lo accetta o lo restituisce.',
@@ -428,9 +429,9 @@ export const itLabels: NovaPaymentsLabels = {
   },
   leave: {
     title: 'Uscire dal pagamento?',
-    text: 'Non è ancora stato inviato nulla. La fattura resta aperta fino al {date}: riaprila dal link nella tua email o dal sito del venditore.',
+    text: 'Non è ancora stato inviato nulla. La fattura resta aperta fino al {date}: riaprila dallo stesso link o dal sito del venditore.',
     textNoDate:
-      'Non è ancora stato inviato nulla. La fattura resta aperta: riaprila dal link nella tua email o dal sito del venditore.',
+      'Non è ancora stato inviato nulla. La fattura resta aperta: riaprila dallo stesso link o dal sito del venditore.',
     price: 'Il prezzo bloccato non viene conservato; al ritorno ne ottieni uno nuovo.',
     stay: 'Resta e paga',
     leave: 'Esci',

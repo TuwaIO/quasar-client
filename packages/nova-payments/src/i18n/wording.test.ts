@@ -204,3 +204,37 @@ describe('the words of a language of the checkout', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+/** The seller in each language of the checkout: its word, or the token of the merchant's name. */
+const SELLER: Record<string, RegExp> = {
+  en: /\bseller\b|\{merchant\}/i,
+  uk: /продав|\{merchant\}/i,
+  de: /verkäufer|\{merchant\}/i,
+  es: /vendedor|\{merchant\}/i,
+  it: /venditore|\{merchant\}/i,
+  'zh-CN': /卖方|卖家|\{merchant\}/,
+};
+
+/** An email in each language of the checkout. */
+const EMAIL: Record<string, RegExp> = {
+  en: /e-?mail/i,
+  uk: /лист|пошт/i,
+  de: /e-?mail/i,
+  es: /correo|e-?mail/i,
+  it: /e-?mail|posta/i,
+  'zh-CN': /邮件|邮箱/,
+};
+
+// The page says what it does itself: whether the seller sends a receipt, or whether the buyer got an email with the
+// link of the invoice, it cannot know. The note that lets the window close names no seller, and the way back to an
+// invoice left before paying is the same link
+describe('what the checkout tells the buyer to count on', () => {
+  it.each(Object.keys(SELLER))('in %s lets the window close without naming the seller', async (locale) => {
+    expect((await loadLabels(locale)).confirm.canClose).not.toMatch(SELLER[locale]);
+  });
+
+  it.each(Object.keys(EMAIL))('in %s sends the buyer back to the same link, never to an email', async (locale) => {
+    const { leave } = await loadLabels(locale);
+    expect([leave.text, leave.textNoDate].filter((text) => EMAIL[locale].test(text))).toEqual([]);
+  });
+});

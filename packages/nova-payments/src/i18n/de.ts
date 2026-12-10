@@ -308,7 +308,8 @@ export const deLabels: NovaPaymentsLabels = {
     lastTransfer: 'Letzte Überweisung',
     transferOf: 'Überweisung {index} von {count}',
     from: 'Von',
-    canClose: 'Sie können dieses Fenster schließen: Die Zahlung läuft weiter, und der Verkäufer sendet die Quittung.',
+    canClose:
+      'Sie können dieses Fenster schließen: Die Zahlung läuft weiter. Um zurückzukehren, öffnen Sie denselben Link: Sobald die Rechnung bezahlt ist, zeigt diese Seite die Quittung.',
     afterDeadline: 'Ihre Zahlung wurde vor Fristende gesendet und wird bestätigt.',
     pastDeadline:
       'Ihre Zahlung wird bestätigt. Wenn sie nach Schließung der Rechnung eingeht, nimmt {merchant} sie an oder erstattet sie.',
@@ -438,9 +439,9 @@ export const deLabels: NovaPaymentsLabels = {
   },
   leave: {
     title: 'Checkout verlassen?',
-    text: 'Es wurde noch nichts gesendet. Die Rechnung bleibt bis {date} offen: Öffnen Sie sie über den Link in Ihrer E-Mail oder auf der Website des Verkäufers erneut.',
+    text: 'Es wurde noch nichts gesendet. Die Rechnung bleibt bis {date} offen: Öffnen Sie sie über denselben Link oder auf der Website des Verkäufers erneut.',
     textNoDate:
-      'Es wurde noch nichts gesendet. Die Rechnung bleibt offen: Öffnen Sie sie über den Link in Ihrer E-Mail oder auf der Website des Verkäufers erneut.',
+      'Es wurde noch nichts gesendet. Die Rechnung bleibt offen: Öffnen Sie sie über denselben Link oder auf der Website des Verkäufers erneut.',
     price: 'Der festgelegte Preis bleibt nicht erhalten; wenn Sie zurückkehren, erhalten Sie einen neuen.',
     stay: 'Bleiben und zahlen',
     leave: 'Verlassen',

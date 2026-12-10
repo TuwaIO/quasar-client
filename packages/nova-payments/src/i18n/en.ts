@@ -291,7 +291,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     lastTransfer: 'Last transfer',
     transferOf: 'Transfer {index} of {count}',
     from: 'From',
-    canClose: 'You can close this window: the payment keeps going, and the seller sends the receipt.',
+    canClose:
+      'You can close this window: the payment keeps going. To come back, open the same link: once the invoice is paid, this page shows the receipt.',
     afterDeadline: 'Your payment was sent before the deadline and is being confirmed.',
     pastDeadline:
       'Your payment is being confirmed. If it arrives after the invoice closes, {merchant} accepts it or returns it.',
@@ -412,9 +413,8 @@ export const defaultLabels: NovaPaymentsLabels = {
   },
   leave: {
     title: 'Leave the checkout?',
-    text: "Nothing is sent yet. The invoice stays open until {date}: reopen it from the link in your email or on the seller's site.",
-    textNoDate:
-      "Nothing is sent yet. The invoice stays open: reopen it from the link in your email or on the seller's site.",
+    text: "Nothing is sent yet. The invoice stays open until {date}: reopen it from the same link or on the seller's site.",
+    textNoDate: "Nothing is sent yet. The invoice stays open: reopen it from the same link or on the seller's site.",
     price: 'The locked price is not kept; you get a new one when you come back.',
     stay: 'Stay and pay',
     leave: 'Leave',

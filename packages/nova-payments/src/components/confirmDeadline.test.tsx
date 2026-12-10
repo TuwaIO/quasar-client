@@ -122,7 +122,7 @@ afterEach(() => unmount());
 // of before the deadline while that payment confirms, so the confirm step past the deadline says so instead of leaving
 // the payer to think the payment failed
 describe('the confirm step at the deadline', () => {
-  // Quasar records the payment for the seller; "You can close this window, the seller sends the receipt" is not known yet
+  // A payment that arrives late waits for the seller: the page shows no canClose, which promises a receipt once paid
   it('says of an expired invoice that the seller accepts or returns the payment, and until when the page follows it', () => {
     confirmingAt('2026-10-29T08:52:03Z', DUE, {
       status: 'expired',
