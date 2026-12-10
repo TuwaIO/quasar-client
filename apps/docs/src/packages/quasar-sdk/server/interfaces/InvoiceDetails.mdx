@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceDetails
 
-Defined in: [modules/payments/types.ts:639](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L639)
+Defined in: [modules/payments/types.ts:642](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L642)
 
 An invoice with its newest refunds and how many refunds and credit notes it has, as
 [PaymentsModule.getInvoice](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#getinvoice) returns it. It also names what happened to the money, oldest first. The full lists
@@ -39,7 +39,7 @@ wallets or of an earlier part.
 
 > **attempts**: [`InvoiceAttempt`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceattempt--docs)[]
 
-Defined in: [modules/payments/types.ts:653](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L653)
+Defined in: [modules/payments/types.ts:656](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L656)
 
 The ten newest transactions that did not pay it, newest first; the ledger has them all.
 
@@ -49,7 +49,7 @@ The ten newest transactions that did not pay it, newest first; the ledger has th
 
 > **attemptsTotal**: `number`
 
-Defined in: [modules/payments/types.ts:655](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L655)
+Defined in: [modules/payments/types.ts:658](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L658)
 
 How many transactions did not pay it.
 
@@ -130,7 +130,7 @@ When it was created.
 
 > **creditNotesTotal**: `number`
 
-Defined in: [modules/payments/types.ts:649](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L649)
+Defined in: [modules/payments/types.ts:652](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L652)
 
 How many credit notes it has: one per correction and per confirmed refund of its payment, one for a refund that
 arrived short and its top-up together, and none for a refund of the overpaid excess alone, of a transfer tied to
@@ -338,7 +338,7 @@ BT-13.
 
 > **payments**: [`InvoicePayment`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicepayment--docs)[]
 
-Defined in: [modules/payments/types.ts:651](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L651)
+Defined in: [modules/payments/types.ts:654](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L654)
 
 Every transfer credited to it, oldest first, also through a correction: an invoice paid in parts has several.
 
@@ -362,7 +362,7 @@ The payment page while the invoice can be paid: the link its emails carry.
 
 > `optional` **pendingPayments?**: `number`
 
-Defined in: [modules/payments/types.ts:663](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L663)
+Defined in: [modules/payments/types.ts:666](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L666)
 
 Payments handed over (to the checkout, through the gasless relay or a sponsored smart wallet) and still on their
 way. `invoice.processing` comes in the same step as `invoice.paid`, `invoice.underpaid` or `invoice.needs_review`:
@@ -446,7 +446,7 @@ Refunded so far, in the invoice currency.
 
 > `optional` **refundExcess?**: `string`
 
-Defined in: [modules/payments/types.ts:670](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L670)
+Defined in: [modules/payments/types.ts:673](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L673)
 
 The overpaid excess left to send back alone with a refund of mode `excess`, in base units; `0` when there is none,
 and when no refund of the payment goes back through Quasar: its coin names no sender (held as `unverified_arrival`,
@@ -475,7 +475,7 @@ it yet.
 
 > **refunds**: [`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)[]
 
-Defined in: [modules/payments/types.ts:641](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L641)
+Defined in: [modules/payments/types.ts:644](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L644)
 
 Its five newest refunds and every refund still under way (`requested`, `submitted`), newest first.
 
@@ -499,7 +499,7 @@ What refunds that arrived short delivered, of those nothing completes yet: a new
 
 > **refundsTotal**: `number`
 
-Defined in: [modules/payments/types.ts:643](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L643)
+Defined in: [modules/payments/types.ts:646](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L646)
 
 How many refunds it has.
 
@@ -770,7 +770,7 @@ Total to pay.
 
 > `optional` **unverifiedArrivals?**: [`InvoiceUnverifiedArrival`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceunverifiedarrival--docs)[]
 
-Defined in: [modules/payments/types.ts:678](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L678)
+Defined in: [modules/payments/types.ts:681](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L681)
 
 Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another
 asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the
@@ -798,6 +798,6 @@ When it last changed.
 
 > **walletConfirmations**: [`InvoiceWalletConfirmation`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicewalletconfirmation--docs)[]
 
-Defined in: [modules/payments/types.ts:657](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L657)
+Defined in: [modules/payments/types.ts:660](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L660)
 
 What the wallets that confirmed it signed, oldest first.

@@ -502,10 +502,13 @@ export interface InvoiceWalletConfirmation {
   signature: string | null;
   /**
    * The SHA-256 of the signature's bytes (the signature decoded from hex, not its hex text), as 64 lowercase hex
-   * characters with no `0x`. Every confirmation has it.
+   * characters with no `0x`. Set for every confirmation Quasar writes; `null` only for a record it cannot read.
    */
   signatureSha256: string | null;
-  /** The length of the signature in bytes. */
+  /**
+   * The length of the signature in bytes. Set for every confirmation Quasar writes; `null` only for a record it cannot
+   * read.
+   */
   signatureBytes: number | null;
   /**
    * The block on `chainId`, as a decimal number, at which the smart wallet's contract accepted the signature; `null`

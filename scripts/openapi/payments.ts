@@ -458,9 +458,12 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       }),
       signatureSha256: z.string().nullable().openapi({
         description:
-          "The SHA-256 of the signature's bytes (the signature decoded from hex, not its hex text), as 64 lowercase hex characters with no `0x`. Every confirmation has it.",
+          "The SHA-256 of the signature's bytes (the signature decoded from hex, not its hex text), as 64 lowercase hex characters with no `0x`. Set for every confirmation Quasar writes; `null` only for a record it cannot read.",
       }),
-      signatureBytes: z.number().int().nullable().openapi({ description: 'The length of the signature in bytes.' }),
+      signatureBytes: z.number().int().nullable().openapi({
+        description:
+          'The length of the signature in bytes. Set for every confirmation Quasar writes; `null` only for a record it cannot read.',
+      }),
       acceptedAtBlock: z.string().nullable().openapi({
         description:
           "The block on `chainId`, as a decimal number, at which the smart wallet's contract accepted the signature; `null` for a signature of a wallet's own key, which no contract checks.",
