@@ -3,7 +3,7 @@ import type { Buyer } from '@tuwaio/quasar-sdk';
 import { type FormEvent, Fragment, useId, useMemo, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
-import type { NovaPaymentsLabels } from '../i18n';
+import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import {
   type BuyerCollect,
   buyerFields,
@@ -192,7 +192,14 @@ export function BuyerScreen() {
           })}
         </div>
         {/* What Quasar answers is in English: the buyer reads the language of the checkout */}
-        {state.error && state.phase === 'buyer' && <ScreenError>{labels.buyer.refused}</ScreenError>}
+        {state.error && state.phase === 'buyer' && (
+          <ScreenError>
+            {/* The node has paused new payments: the details are fine, and only the seller can say more */}
+            {state.error.code === 'checkout_paused'
+              ? formatLabel(labels.error.checkoutPaused, { merchant: checkout.merchant.name })
+              : labels.buyer.refused}
+          </ScreenError>
+        )}
       </ScreenContent>
       <ScreenFooter>
         <PrimaryButton type="submit" busy={sending}>

@@ -135,6 +135,10 @@ describe('payerProofErrorText', () => {
     expect(payerProofErrorText(refusal('origin_required'), null, defaultLabels, values)).toBe(
       defaultLabels.error.generic,
     );
+    // The node paused new payments: no signature helps, only the seller can say more
+    expect(payerProofErrorText(refusal('checkout_paused'), null, defaultLabels, values)).toBe(
+      'This page cannot start a new payment right now. Try again later, or contact Cosmos.',
+    );
   });
 
   it('says nothing about the reason the step shows, nor without an error', () => {
@@ -146,7 +150,13 @@ describe('payerProofErrorText', () => {
 // An unmatched transfer from another wallet, or a price refused to the last wallet, opened the step with "Something went wrong"
 describe('isConfirmationError', () => {
   it('takes what is about the confirmation, and nothing else', () => {
-    for (const code of ['payer_proof_declined', 'payer_chain_mismatch', 'rate_limited', 'request_failed']) {
+    for (const code of [
+      'payer_proof_declined',
+      'payer_chain_mismatch',
+      'rate_limited',
+      'request_failed',
+      'checkout_paused',
+    ]) {
       expect(isConfirmationError({ code, message: '' } as never)).toBe(true);
     }
     for (const code of ['payment_mismatch', 'price_unavailable', 'native_from_contract']) {

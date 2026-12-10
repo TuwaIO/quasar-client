@@ -15,6 +15,8 @@ export const esLabels: NovaPaymentsLabels = {
     title: 'No se puede abrir el pago',
     notFound: 'Este enlace de pago es incorrecto o ya no funciona. Pide uno nuevo al vendedor.',
     generic: 'Algo salió mal. Vuelve a intentarlo en un momento.',
+    checkoutPaused:
+      'Ahora mismo esta página no puede iniciar un nuevo pago. Vuelve a intentarlo más tarde o contacta con {merchant}.',
   },
   steps: {
     details: 'Datos',

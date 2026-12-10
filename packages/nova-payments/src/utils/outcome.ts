@@ -226,6 +226,9 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
       return labels.method.payerIsRecipient;
     case 'too_many_payments':
       return formatLabel(labels.method.tooManyPayments, { merchant });
+    // The node has paused new payments: no other method or wallet helps, and only the seller can say more
+    case 'checkout_paused':
+      return formatLabel(labels.error.checkoutPaused, { merchant });
     // Only a wallet that cannot sign for Quasar hears this: one that can is asked to
     case 'too_many_payers':
       return formatLabel(labels.method.tooManyPayers, { merchant });

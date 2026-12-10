@@ -22,6 +22,11 @@ export type NovaPaymentsLabels = {
     notFound: string;
     /** Any other failure */
     generic: string;
+    /**
+     * The node has paused new payments, so the page cannot start one now (`checkout_paused`); `{merchant}` is the seller
+     * (default: `This page cannot start a new payment right now. Try again later, or contact {merchant}.`)
+     */
+    checkoutPaused: string;
   };
   /** The stepper in the header. */
   steps: {

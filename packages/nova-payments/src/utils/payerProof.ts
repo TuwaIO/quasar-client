@@ -104,6 +104,8 @@ const CONFIRMATION_REQUEST_CODES: ReadonlySet<string> = new Set([
   'request_failed',
   'origin_required',
   'invoice_not_payable',
+  // The node has paused new payments, the confirmation's requests too
+  'checkout_paused',
 ]);
 
 /**
@@ -172,6 +174,9 @@ export function payerProofErrorText(
       return labels.method.rateLimited;
     case 'request_failed':
       return labels.pay.noAnswer;
+    // No signature helps while the node has paused new payments: only the seller can say more
+    case 'checkout_paused':
+      return formatLabel(labels.error.checkoutPaused, values);
     default:
       return labels.error.generic;
   }

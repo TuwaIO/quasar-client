@@ -14,6 +14,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     title: "The checkout can't be opened",
     notFound: 'This payment link is wrong or no longer works. Ask the seller for a new one.',
     generic: 'Something went wrong. Try again in a moment.',
+    checkoutPaused: 'This page cannot start a new payment right now. Try again later, or contact {merchant}.',
   },
   steps: {
     details: 'Details',

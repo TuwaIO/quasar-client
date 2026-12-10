@@ -15,6 +15,7 @@ export const zhCNLabels: NovaPaymentsLabels = {
     title: '无法打开付款页面',
     notFound: '此付款链接有误或已失效。请向卖方索取新的链接。',
     generic: '出了点问题。请稍后重试。',
+    checkoutPaused: '此页面暂时无法发起新的付款。请稍后重试，或联系 {merchant}。',
   },
   steps: {
     details: '信息',

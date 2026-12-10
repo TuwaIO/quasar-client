@@ -113,6 +113,14 @@ describe('methodErrorText', () => {
     expect(text).toBe(defaultLabels.method.tooManyPayers.replace('{merchant}', 'Shop'));
   });
 
+  // The node paused new payments: the price is refused before anything is signed, and only the seller can say more
+  it('says the page cannot start a new payment while the node paused them, and whom to ask', () => {
+    const paused = { code: 'checkout_paused', message: 'raw', status: 503 } as never;
+    expect(methodErrorText(paused, defaultLabels, 'Shop')).toBe(
+      formatLabel(defaultLabels.error.checkoutPaused, { merchant: 'Shop' }),
+    );
+  });
+
   // The quote is refused before money moves: the buyer must hear whom to ask, not "try again"
   it('sends the buyer to the merchant when the invoice took all the transactions it follows', () => {
     const text = methodErrorText({ code: 'too_many_payments', message: 'raw' } as never, defaultLabels, 'Shop');

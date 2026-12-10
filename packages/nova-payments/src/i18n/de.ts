@@ -15,6 +15,8 @@ export const deLabels: NovaPaymentsLabels = {
     title: 'Der Checkout kann nicht geöffnet werden',
     notFound: 'Dieser Zahlungslink ist falsch oder funktioniert nicht mehr. Bitten Sie den Verkäufer um einen neuen.',
     generic: 'Etwas ist schiefgelaufen. Versuchen Sie es gleich noch einmal.',
+    checkoutPaused:
+      'Diese Seite kann gerade keine neue Zahlung starten. Versuchen Sie es später erneut oder wenden Sie sich an {merchant}.',
   },
   steps: {
     details: 'Angaben',

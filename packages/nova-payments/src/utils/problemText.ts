@@ -48,6 +48,8 @@ export function problemText(
   // for that network
   if (errorCode === 'price_unavailable' || errorCode === 'price_no_rpc') return labels.method.priceUnavailable;
   if (errorCode === 'rate_limited') return labels.method.rateLimited;
+  // The node has paused new payments (the relay of a gasless one asks it first): only the seller can say more
+  if (errorCode === 'checkout_paused') return formatLabel(labels.error.checkoutPaused, values);
   if (errorCode === 'method_not_found' || errorCode === 'amount_out_of_range' || errorCode === 'testnet_required') {
     return labels.method.methodUnavailable;
   }
