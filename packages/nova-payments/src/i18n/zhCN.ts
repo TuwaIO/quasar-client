@@ -231,7 +231,7 @@ export const zhCNLabels: NovaPaymentsLabels = {
     invalid: '无法验证签名。请重试，或使用其他钱包付款。',
     unavailable: '网络暂时无法验证此钱包的签名。请一分钟后重试。',
     wrongNetwork: '请将 {wallet} 切换到 {network}，然后再次确认。',
-    tooManyWallets: '确认此发票的钱包过多。请使用其中一个钱包付款，或向 {merchant} 索取新发票。',
+    tooManyWallets: '确认此发票的钱包过多。请使用其中一个钱包付款，或向 {merchant} 索取新的付款链接。',
     switchDeclined: '您在 {wallet} 中拒绝了切换到 {network}。请同意切换以确认此钱包，或选择其他方式。',
     willSwitch: '您的钱包当前在 {current}：签名前会切换到 {network}，部分钱包会先请您同意。',
     confirmToPay: '确认此钱包以付款',

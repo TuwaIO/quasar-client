@@ -244,7 +244,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     unavailable: "The network can't check this wallet's signature right now. Try again in a minute.",
     wrongNetwork: 'Switch {wallet} to {network}, then confirm again.',
     tooManyWallets:
-      'Too many wallets have confirmed this invoice. Pay from one of them, or ask {merchant} for a new invoice.',
+      'Too many wallets have confirmed this invoice. Pay from one of them, or ask {merchant} for a new payment link.',
     switchDeclined:
       'You declined the switch to {network} in {wallet}. Approve it to confirm this wallet, or choose another method.',
     willSwitch: 'Your wallet is on {current}: it moves to {network} before signing, and some wallets ask first.',

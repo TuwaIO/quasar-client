@@ -54,7 +54,8 @@ export const itLabels: NovaPaymentsLabels = {
     consentRequired: 'Obbligatorio per continuare.',
     noMethods: 'Al momento questa fattura non si può pagare con nessun metodo. Contatta il venditore.',
     methodUnavailable: 'Questa pagina non accetta questo metodo. Scegline un altro.',
-    tooManyPayers: 'Troppi wallet hanno provato questa fattura. Chiedi a {merchant} un nuovo link di pagamento.',
+    tooManyPayers:
+      'Troppi wallet hanno provato a pagare questa fattura. Chiedi a {merchant} un nuovo link di pagamento.',
     tooManyPayments: 'Questa fattura non può più ricevere un pagamento qui. Contatta {merchant}.',
     nativeFromSmartWallet: 'Uno smart wallet non può pagare con questa moneta: scegli un token.',
     payerNotExpected: 'Il venditore ha chiesto di pagare questa fattura da un altro wallet. Collega quel wallet.',
@@ -249,7 +250,7 @@ export const itLabels: NovaPaymentsLabels = {
     unavailable: 'Al momento la rete non può verificare la firma di questo wallet. Riprova tra un minuto.',
     wrongNetwork: 'Passa {wallet} a {network}, poi conferma di nuovo.',
     tooManyWallets:
-      'Troppi wallet hanno confermato questa fattura. Paga da uno di questi oppure chiedi a {merchant} una nuova fattura.',
+      'Troppi wallet hanno confermato questa fattura. Paga da uno di questi oppure chiedi a {merchant} un nuovo link di pagamento.',
     switchDeclined:
       'Hai rifiutato il passaggio a {network} in {wallet}. Approvalo per confermare questo wallet o scegli un altro metodo.',
     willSwitch:

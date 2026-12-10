@@ -54,7 +54,8 @@ export const deLabels: NovaPaymentsLabels = {
     consentRequired: 'Zum Fortfahren erforderlich.',
     noMethods: 'Diese Rechnung kann derzeit mit keiner Methode bezahlt werden. Wenden Sie sich an den Verkäufer.',
     methodUnavailable: 'Diese Seite kann diese Methode nicht annehmen. Wählen Sie eine andere.',
-    tooManyPayers: 'Zu viele Wallets haben diese Rechnung versucht. Bitten Sie {merchant} um einen neuen Zahlungslink.',
+    tooManyPayers:
+      'Zu viele Wallets haben versucht, diese Rechnung zu bezahlen. Bitten Sie {merchant} um einen neuen Zahlungslink.',
     tooManyPayments: 'Diese Rechnung kann hier keine Zahlung mehr annehmen. Wende dich an {merchant}.',
     nativeFromSmartWallet: 'Eine Smart Wallet kann nicht mit dieser Coin bezahlen: Wähle einen Token.',
     payerNotExpected:
@@ -257,7 +258,7 @@ export const deLabels: NovaPaymentsLabels = {
       'Das Netzwerk kann die Signatur dieses Wallets gerade nicht prüfen. Versuchen Sie es in einer Minute erneut.',
     wrongNetwork: 'Wechseln Sie in {wallet} zu {network} und bestätigen Sie dann erneut.',
     tooManyWallets:
-      'Zu viele Wallets haben diese Rechnung bestätigt. Zahlen Sie mit einem davon oder bitten Sie {merchant} um eine neue Rechnung.',
+      'Zu viele Wallets haben diese Rechnung bestätigt. Zahlen Sie mit einem davon oder bitten Sie {merchant} um einen neuen Zahlungslink.',
     switchDeclined:
       'Sie haben den Wechsel zu {network} in {wallet} abgelehnt. Stimmen Sie zu, um diese Wallet zu bestätigen, oder wählen Sie eine andere Methode.',
     willSwitch:

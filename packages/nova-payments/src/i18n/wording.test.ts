@@ -145,3 +145,30 @@ describe('the refusal of a refund of money a wallet on a sanctions list sent', (
     },
   );
 });
+
+/**
+ * What the refusal of too many wallets asks the buyer for, in each language of the checkout: a new payment link, in the
+ * same words at both steps that meet it.
+ */
+const NEW_PAYMENT_LINK: Record<string, string> = {
+  en: '{merchant} for a new payment link.',
+  uk: 'у {merchant} нове посилання на оплату.',
+  de: 'Sie {merchant} um einen neuen Zahlungslink.',
+  es: 'a {merchant} un nuevo enlace de pago.',
+  it: 'a {merchant} un nuovo link di pagamento.',
+  'zh-CN': '向 {merchant} 索取新的付款链接。',
+};
+
+// The engine counts the wallets and their confirmations on a payment link (too_many_payers): a new payment link of
+// the same invoice counts anew, while a new invoice would be a second bill for one purchase. The quote refuses a wallet
+// before it pays, the confirmation as it signs, and both ask for the link
+describe('the refusal of too many wallets on a payment link', () => {
+  it.each(Object.keys(NEW_PAYMENT_LINK))('in %s asks for a new payment link at both steps', async (locale) => {
+    const { method, payerProof } = await loadLabels(locale);
+    const ask = NEW_PAYMENT_LINK[locale];
+    expect([method.tooManyPayers, payerProof.tooManyWallets].map((text) => text.slice(-ask.length))).toEqual([
+      ask,
+      ask,
+    ]);
+  });
+});
