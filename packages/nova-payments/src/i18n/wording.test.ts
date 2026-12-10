@@ -172,3 +172,17 @@ describe('the refusal of too many wallets on a payment link', () => {
     ]);
   });
 });
+
+// One word for one thing and one form of address in a language, as the rest of its dictionary has them: the Ukrainian
+// checkout names the invoice with the word of every other text, and the German one speaks to the buyer formally
+describe('the words of a language of the checkout', () => {
+  it('in Ukrainian names an invoice one way', async () => {
+    const wrong = textsOf(await loadLabels('uk')).filter(([, text]) => /інвойс/i.test(text));
+    expect(wrong).toEqual([]);
+  });
+
+  it('in German addresses the buyer formally', async () => {
+    const wrong = textsOf(await loadLabels('de')).filter(([, text]) => /\b(du|dich|dir|dein(e[mnrs]?)?)\b/i.test(text));
+    expect(wrong).toEqual([]);
+  });
+});
