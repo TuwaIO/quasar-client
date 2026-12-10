@@ -905,7 +905,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`invalid_request` with `issues`, `seller_details_missing`, `buyer_reference_required`, `invalid_idempotency_key`…',
         ),
         503: refused(
-          '`documents_busy`: another document of the series is being numbered; retry with the same `Idempotency-Key`.',
+          `\`documents_busy\`: another document of the series is being numbered; retry with the same \`Idempotency-Key\`. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. A request repeated with the same \`Idempotency-Key\` still answers with the invoice issued before. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
         ),
         ...common,
       },
@@ -1002,7 +1002,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`invoice_not_correctable`, `invoice_replaced` (correct its replacement), `document_not_issued`, `invoice_processing`.',
         ),
         503: refused(
-          '`document_pending`: the document of the invoice is still being issued (waited for up to 5 seconds); `documents_busy`: another document of the series is being numbered. Try again.',
+          `\`document_pending\`: the document of the invoice is still being issued (waited for up to 5 seconds); \`documents_busy\`: another document of the series is being numbered. Try again. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
         ),
         ...common,
       },
@@ -1797,7 +1797,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // The routes of the page that start a payment answer it while the node has paused new payments; a payment handed
   // over already goes on (`submit`, `paymaster`)
   const checkoutPaused =
-    '`checkout_paused`: the node has paused new payments while its database is past the size its operator set. A payment handed over already still goes on (`submit`). Ask again after `Retry-After` (300 seconds): the pause ends by itself.';
+    '`checkout_paused`: the node has paused new payments, as its database reached the size its operator set. A payment handed over already still goes on (`submit`). Ask again after `Retry-After` (300 seconds): the pause ends by itself once the database is under 95% of that size.';
   const checkoutErrors = {
     404: refused('`checkout_not_found`: a wrong or replaced token.'),
     403: refused('`origin_not_allowed`, `payments_disabled`.'),

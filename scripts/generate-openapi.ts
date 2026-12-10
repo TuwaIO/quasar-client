@@ -281,8 +281,9 @@ const HealthResponseSchema = z
     workerBacklog: z.number(),
     checkout: z.enum(['open', 'paused']).openapi({
       description:
-        '`checkout`: `open` while payment pages start new payments; `paused` while the database is past the size the operator set (`CHECKOUT_PAUSE_DATABASE_GB`) and payment pages start none: quotes, wallet confirmations, buyer details and gasless relays answer `503 checkout_paused`. Payments already started and transfers that arrive are recorded as usual. It is `open` again by itself once the database is under 95% of that size.',
+        '`open` while payment pages start new payments. `paused` from the moment the database reaches the size its operator set (`CHECKOUT_PAUSE_DATABASE_GB`) until it is under 95% of that size: payment pages start no new payment (quotes, wallet confirmations, buyer details and gasless relays answer `503 checkout_paused`) and no new invoice is issued (`invoices_paused`). Payments already started and transfers that arrive are recorded as usual. Callers inside the node also get `checkoutPause`: `databaseBytes` and `thresholdBytes`, `null` when not known or not set.',
     }),
+    checkoutPause: z.object({ databaseBytes: z.number().nullable(), thresholdBytes: z.number().nullable() }).optional(),
     latency: z.string(),
     timestamp: z.string(),
   })
