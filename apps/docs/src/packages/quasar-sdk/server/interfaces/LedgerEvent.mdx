@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # LedgerEvent
 
-Defined in: [modules/payments/types.ts:720](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L720)
+Defined in: [modules/payments/types.ts:738](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L738)
 
 One step of an invoice ledger. Each step's `hash` covers the step and `prevHash`.
 
@@ -14,7 +14,7 @@ One step of an invoice ledger. Each step's `hash` covers the step and `prevHash`
 
 > **actor**: `string`
 
-Defined in: [modules/payments/types.ts:730](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L730)
+Defined in: [modules/payments/types.ts:748](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L748)
 
 Who acted: `merchant_api`, `system`, `checkout`, `dashboard:<userId>`, `admin:<userId>`…
 
@@ -24,7 +24,7 @@ Who acted: `merchant_api`, `system`, `checkout`, `dashboard:<userId>`, `admin:<u
 
 > **chainId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:732](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L732)
+Defined in: [modules/payments/types.ts:750](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L750)
 
 Chain of an on-chain step.
 
@@ -34,7 +34,7 @@ Chain of an on-chain step.
 
 > **createdAt**: `string`
 
-Defined in: [modules/payments/types.ts:736](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L736)
+Defined in: [modules/payments/types.ts:754](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L754)
 
 When.
 
@@ -44,7 +44,7 @@ When.
 
 > **data**: `unknown`
 
-Defined in: [modules/payments/types.ts:728](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L728)
+Defined in: [modules/payments/types.ts:746](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L746)
 
 Details of the step.
 
@@ -54,7 +54,7 @@ Details of the step.
 
 > **hash**: `string`
 
-Defined in: [modules/payments/types.ts:740](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L740)
+Defined in: [modules/payments/types.ts:758](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L758)
 
 Hash of this step.
 
@@ -64,7 +64,7 @@ Hash of this step.
 
 > **id**: `string`
 
-Defined in: [modules/payments/types.ts:722](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L722)
+Defined in: [modules/payments/types.ts:740](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L740)
 
 Event ID; webhooks of this step carry it as their `id`.
 
@@ -74,7 +74,7 @@ Event ID; webhooks of this step carry it as their `id`.
 
 > **prevHash**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:738](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L738)
+Defined in: [modules/payments/types.ts:756](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L756)
 
 Hash of the previous step.
 
@@ -84,7 +84,7 @@ Hash of the previous step.
 
 > **seq**: `number`
 
-Defined in: [modules/payments/types.ts:724](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L724)
+Defined in: [modules/payments/types.ts:742](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L742)
 
 Position in the ledger, from 1.
 
@@ -94,7 +94,7 @@ Position in the ledger, from 1.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:734](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L734)
+Defined in: [modules/payments/types.ts:752](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L752)
 
 Transaction of an on-chain step.
 
@@ -104,6 +104,6 @@ Transaction of an on-chain step.
 
 > **type**: `string`
 
-Defined in: [modules/payments/types.ts:726](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L726)
+Defined in: [modules/payments/types.ts:744](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L744)
 
 What happened, for example `invoice.issued`, `quote.locked`, `invoice.paid`.

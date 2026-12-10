@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceLedger
 
-Defined in: [modules/payments/types.ts:756](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L756)
+Defined in: [modules/payments/types.ts:774](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L774)
 
 A page of an invoice ledger, oldest first, as [PaymentsModule.getEvents](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#getevents) returns it.
 
@@ -14,7 +14,7 @@ A page of an invoice ledger, oldest first, as [PaymentsModule.getEvents](?path=/
 
 > **data**: [`LedgerEvent`](?path=/docs/packages-quasar-sdk-server-interfaces-ledgerevent--docs)[]
 
-Defined in: [modules/payments/types.ts:760](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L760)
+Defined in: [modules/payments/types.ts:778](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L778)
 
 The steps of the page.
 
@@ -24,7 +24,7 @@ The steps of the page.
 
 > **nextCursor**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:764](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L764)
+Defined in: [modules/payments/types.ts:782](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L782)
 
 Pass it as `cursor` for the next page; `null` on the last page.
 
@@ -34,7 +34,7 @@ Pass it as `cursor` for the next page; `null` on the last page.
 
 > **object**: `"list"`
 
-Defined in: [modules/payments/types.ts:758](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L758)
+Defined in: [modules/payments/types.ts:776](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L776)
 
 Always `list`.
 
@@ -44,7 +44,7 @@ Always `list`.
 
 > **summary**: [`LedgerSummary`](?path=/docs/packages-quasar-sdk-server-interfaces-ledgersummary--docs)
 
-Defined in: [modules/payments/types.ts:766](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L766)
+Defined in: [modules/payments/types.ts:784](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L784)
 
 Who created the invoice and when its quote was locked and its receipt issued.
 
@@ -54,7 +54,7 @@ Who created the invoice and when its quote was locked and its receipt issued.
 
 > **total**: `number`
 
-Defined in: [modules/payments/types.ts:762](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L762)
+Defined in: [modules/payments/types.ts:780](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L780)
 
 How many steps the whole ledger has.
 
@@ -64,6 +64,6 @@ How many steps the whole ledger has.
 
 > `optional` **verification?**: [`LedgerVerification`](?path=/docs/packages-quasar-sdk-server-type-aliases-ledgerverification--docs)
 
-Defined in: [modules/payments/types.ts:768](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L768)
+Defined in: [modules/payments/types.ts:786](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L786)
 
 The check of the whole chain, when asked for with `verify: true`.

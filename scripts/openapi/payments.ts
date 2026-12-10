@@ -452,7 +452,19 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           "`eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` (a wallet's own key) and `authorization_eip1271` (a deployed smart wallet) signed the EIP-3009 authorization of a relayed payment.",
       }),
       chainId: z.string(),
-      signature: z.string().nullable(),
+      signature: z.string().nullable().openapi({
+        description:
+          "The signature of a wallet's own key (`eoa`, `authorization`: 65 bytes), whole; `null` for a smart wallet's, of which Quasar keeps only `signatureSha256` and `signatureBytes`.",
+      }),
+      signatureSha256: z.string().nullable().openapi({
+        description:
+          "The SHA-256 of the signature's bytes (the signature decoded from hex, not its hex text), as 64 lowercase hex characters with no `0x`. Every confirmation has it.",
+      }),
+      signatureBytes: z.number().int().nullable().openapi({ description: 'The length of the signature in bytes.' }),
+      acceptedAtBlock: z.string().nullable().openapi({
+        description:
+          "The block on `chainId`, as a decimal number, at which the smart wallet's contract accepted the signature; `null` for a signature of a wallet's own key, which no contract checks.",
+      }),
       message: z
         .string()
         .nullable()
@@ -463,7 +475,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     })
     .openapi('InvoiceWalletConfirmation', {
       description:
-        'What a wallet signed to confirm an invoice. A wallet that confirms may still not be the one that pays: `senders` of `payments` names who did.',
+        "What a wallet signed to confirm an invoice. A wallet that confirms may still not be the one that pays: `senders` of `payments` names who did. Of a smart wallet's signature Quasar keeps only its SHA-256 and its length.",
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceWalletConfirmation: z.ZodType<InvoiceWalletConfirmation> = InvoiceWalletConfirmation;
@@ -1897,7 +1909,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`payer_proof_invalid` with `reason` `message_mismatch` (ask for the message again) or `signature_invalid`, `payer_chain_mismatch`, `origin_required`',
         ),
         429: refused(
-          "`rate_limited` (5 checks of a smart wallet's signature a minute per invoice and IP address, 300 a minute per app; 10 quotes and confirmations a minute per invoice), `too_many_payers` (more than 5 wallets on the invoice).",
+          "`rate_limited` (5 checks of a smart wallet's signature a minute per invoice and IP address, 300 a minute per app; 10 quotes and confirmations a minute per invoice), `too_many_payers` (more than 5 wallets on this payment link, or, with `details.reason` `confirmations`, more than 10 wallet confirmations on it).",
         ),
         503: refused(
           '`payer_proof_unavailable` with `reason` `rpc_failed`: the network of a smart wallet cannot be asked now.',
@@ -2000,7 +2012,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         ),
         ...checkoutErrors,
         429: refused(
-          "`sponsorship_limit` (the gas the merchant sponsors per invoice or day is used up: pay with a normal transfer), `rate_limited` (also past 5 checks of a smart wallet's signature a minute per invoice and IP address, or 300 a minute per app, counted together with `payer-proof`: wait a minute, then try again).",
+          "`sponsorship_limit` (the gas the merchant sponsors per invoice or day is used up: pay with a normal transfer), `rate_limited` (also past 5 checks of a smart wallet's signature a minute per invoice and IP address, or 300 a minute per app, counted together with `payer-proof`: wait a minute, then try again), `too_many_payers` (`details.reason` `confirmations`: more than 10 wallet confirmations on this payment link).",
         ),
       },
     },

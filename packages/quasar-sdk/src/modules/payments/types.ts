@@ -481,7 +481,10 @@ export interface InvoiceAttempt {
   at: string;
 }
 
-/** What a wallet signed to confirm an invoice. A wallet that confirms may still not be the one that pays: `InvoicePayment.senders` names who did. */
+/**
+ * What a wallet signed to confirm an invoice. A wallet that confirms may still not be the one that pays:
+ * `InvoicePayment.senders` names who did. Of a smart wallet's signature Quasar keeps only its SHA-256 and its length.
+ */
 export interface InvoiceWalletConfirmation {
   /** The wallet, as a CAIP-10 account on the network it signed on. */
   account: string;
@@ -492,8 +495,23 @@ export interface InvoiceWalletConfirmation {
   kind: string;
   /** CAIP-2 chain ID it signed on. */
   chainId: string;
-  /** The signature. */
+  /**
+   * The signature of a wallet's own key (`eoa`, `authorization`: 65 bytes), whole; `null` for a smart wallet's, of
+   * which Quasar keeps only `signatureSha256` and `signatureBytes`.
+   */
   signature: string | null;
+  /**
+   * The SHA-256 of the signature's bytes (the signature decoded from hex, not its hex text), as 64 lowercase hex
+   * characters with no `0x`. Every confirmation has it.
+   */
+  signatureSha256: string | null;
+  /** The length of the signature in bytes. */
+  signatureBytes: number | null;
+  /**
+   * The block on `chainId`, as a decimal number, at which the smart wallet's contract accepted the signature; `null`
+   * for a signature of a wallet's own key, which no contract checks.
+   */
+  acceptedAtBlock: string | null;
   /** The EIP-4361 message it signed; `null` for an authorization. */
   message: string | null;
   /** The domain the message names. */

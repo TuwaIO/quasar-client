@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceArrivalAddress
 
-Defined in: [modules/payments/types.ts:520](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L520)
+Defined in: [modules/payments/types.ts:538](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L538)
 
 An address that the transaction of coin held for review shows, with each role it has there and what its AML
 screening found when the coin was held. Quasar screens these addresses instead of the sender, which nobody can tell:
@@ -17,7 +17,7 @@ accounts of its user operations, up to 10 of them.
 
 > **address**: `string`
 
-Defined in: [modules/payments/types.ts:522](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L522)
+Defined in: [modules/payments/types.ts:540](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L540)
 
 The address, EIP-55.
 
@@ -27,7 +27,7 @@ The address, EIP-55.
 
 > **roles**: [`ArrivalAddressRole`](?path=/docs/packages-quasar-sdk-server-type-aliases-arrivaladdressrole--docs)[]
 
-Defined in: [modules/payments/types.ts:524](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L524)
+Defined in: [modules/payments/types.ts:542](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L542)
 
 Its roles in the transaction.
 
@@ -37,7 +37,7 @@ Its roles in the transaction.
 
 > `optional` **screening?**: [`InvoiceAml`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs)
 
-Defined in: [modules/payments/types.ts:529](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L529)
+Defined in: [modules/payments/types.ts:547](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L547)
 
 What its screening found when the coin was held, in the form of `aml` of an invoice; absent when it was not
 screened then, as while the app had AML off.
