@@ -57,7 +57,7 @@ export const deLabels: NovaPaymentsLabels = {
     tooManyPayers:
       'Zu viele Wallets haben versucht, diese Rechnung zu bezahlen. Bitten Sie {merchant} um einen neuen Zahlungslink.',
     tooManyPayments: 'Diese Rechnung kann hier keine Zahlung mehr annehmen. Wenden Sie sich an {merchant}.',
-    nativeFromSmartWallet: 'Eine Smart Wallet kann nicht mit dieser Coin bezahlen: Wähle einen Token.',
+    nativeFromSmartWallet: 'Eine Smart Wallet kann nicht mit diesem Coin bezahlen: Wählen Sie einen Token.',
     payerNotExpected:
       'Der Verkäufer möchte, dass diese Rechnung von einem anderen Wallet bezahlt wird. Verbinden Sie das gewünschte Wallet.',
     payerIsRecipient: 'Dieses Wallet empfängt die Zahlung für diese Rechnung. Zahlen Sie mit einem anderen Wallet.',

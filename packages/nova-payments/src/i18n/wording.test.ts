@@ -181,8 +181,26 @@ describe('the words of a language of the checkout', () => {
     expect(wrong).toEqual([]);
   });
 
+  // Its pronouns, and the imperative of choosing, which the informal form makes without one
   it('in German addresses the buyer formally', async () => {
-    const wrong = textsOf(await loadLabels('de')).filter(([, text]) => /\b(du|dich|dir|dein(e[mnrs]?)?)\b/i.test(text));
+    const wrong = textsOf(await loadLabels('de')).filter(([, text]) =>
+      /\b(du|dich|dir|dein(e[mnrs]?)?|wähle)\b/i.test(text),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  // A wallet's own name (Trust Wallet) and the placeholder of the buyer's wallet are no words of the language
+  it('in Spanish calls a wallet a billetera', async () => {
+    const wrong = textsOf(await loadLabels('es')).filter(([, text]) =>
+      /\bwallets?\b/i.test(text.replace(/\{wallet\}|Trust Wallet/g, '')),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('in Chinese sets full-width punctuation beside Chinese characters', async () => {
+    const wrong = textsOf(await loadLabels('zh-CN')).filter(([, text]) =>
+      /[㐀-䶿一-鿿]\s*[,;:]|[,;:]\s*[㐀-䶿一-鿿]/.test(text),
+    );
     expect(wrong).toEqual([]);
   });
 });

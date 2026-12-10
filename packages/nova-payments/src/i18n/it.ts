@@ -387,7 +387,7 @@ export const itLabels: NovaPaymentsLabels = {
     unconfirmedRetrying:
       'Questa pagina continua a inviare a Quasar la transazione del tuo pagamento. Tienila aperta finché il pagamento non compare qui.',
     unconfirmedInvoiceFull:
-      "Questa fattura non accetta altri pagamenti e Quasar non segue questo. Non pagare di nuovo; se è uscito dal tuo wallet, contatta {merchant} con l'hash della transazione.",
+      "Questa fattura non accetta altri pagamenti e Quasar non segue questo pagamento. Non pagare di nuovo; se è uscito dal tuo wallet, contatta {merchant} con l'hash della transazione.",
     unconfirmedTakenElsewhere:
       "Questa transazione è stata consegnata prima per un'altra fattura. Quasar la accredita alla fattura confermata dal wallet che l'ha inviata, e questa pagina mostra il risultato finché segue il pagamento. Non pagare di nuovo; se il tuo pagamento non compare qui, contatta {merchant} indicando l'hash della transazione.",
     unconfirmedUnmined:
