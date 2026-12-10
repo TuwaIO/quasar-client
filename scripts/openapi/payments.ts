@@ -2128,14 +2128,20 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       },
     },
   );
-  checkout('post', '/locale', 'Change the language', 'Of the page and the documents still to be issued.', {
-    request: { body: json(z.object({ locale: Locale })) },
-    responses: {
-      200: { description: 'The language.', ...json(z.object({ locale: Locale })) },
-      400: invalid(),
-      ...checkoutErrors,
+  checkout(
+    'post',
+    '/locale',
+    'Change the language',
+    "Of the page and the documents still to be issued. A payment link changes the language at most 10 times; past them the answer is still `200` with the language asked for, but the invoice keeps the last language written, for its documents and the buyer's emails. Asking for the language the invoice has already changes nothing and does not count. A new payment link (`POST invoices/:id/checkout`) counts anew.",
+    {
+      request: { body: json(z.object({ locale: Locale })) },
+      responses: {
+        200: { description: 'The language.', ...json(z.object({ locale: Locale })) },
+        400: invalid(),
+        ...checkoutErrors,
+      },
     },
-  });
+  );
 
   // -------------------------------------------------------------------------
   // Webhook
