@@ -1988,7 +1988,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           ),
         },
         400: invalid(
-          "`invalid_signature` (neither the payer's own key nor its contract signed it; `details.reason` `token_refused` when the token does not take a smart wallet's signature: a token without the `bytes` overload of FiatToken v2.2, an authorization used already, a balance too short).",
+          "`invalid_signature` (neither the payer's own key nor its contract signed it; `details.reason` `token_refused` when the token does not take a smart wallet's signature: a token without the `bytes` overload of FiatToken v2.2, an authorization used already, a balance too short)",
         ),
         409: refused(
           '`gasless_unavailable` (`details.reason` `erc6492_signature` for a wallet not deployed yet, `chain_unavailable` when the network could not be read: try again), `already_relayed`, `quote_required`.',
