@@ -96,15 +96,21 @@ const ErrorStateSchema: z.ZodType<TuwaErrorState> = z
   })
   .openapi('TuwaErrorState', { description: 'Error details if the transaction failed.' });
 
-const HexStringSchema = z
-  .string()
-  .startsWith('0x', { message: 'String must start with 0x' })
-  .regex(/^0x[a-fA-F0-9]*$/, { message: 'Must be a valid hex string' }) as unknown as z.ZodType<`0x${string}`>;
+const hexString = () =>
+  z
+    .string()
+    .startsWith('0x', { message: 'String must start with 0x' })
+    .regex(/^0x[a-fA-F0-9]*$/, { message: 'Must be a valid hex string' });
+const HexStringSchema = hexString() as unknown as z.ZodType<`0x${string}`>;
+
+// The engine bounds the fields it indexes, as an entry of an index holds at most 2,704 bytes: an address or a hash
+// takes 128 characters, the name of an app 256, a chain ID given as text 64
+const IndexedHexSchema = hexString().max(128) as unknown as z.ZodType<`0x${string}`>;
 
 // --- Base Transaction ---
 const BaseTransactionSchema = z.object({
-  appName: z.string().optional(),
-  chainId: z.union([z.number(), z.string()]).openapi({
+  appName: z.string().max(256).optional(),
+  chainId: z.union([z.number(), z.string().max(64)]).openapi({
     description:
       'EVM chain ID (1), or for Solana the CAIP-2 chain ID with the genesis hash ("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", Pulsar 0.9 and later); transactions synced by older Pulsar versions carry "solana:mainnet".',
   }),
@@ -114,7 +120,7 @@ const BaseTransactionSchema = z.object({
     .openapi({ description: 'User-facing description. Single string or [pending, success, error, replaced].' }),
   error: ErrorStateSchema.optional(),
   finishedTimestamp: z.number().optional().openapi({ description: 'On-chain timestamp (seconds) when finalized.' }),
-  from: z.string().openapi({ description: "Sender's wallet address." }),
+  from: z.string().max(128).openapi({ description: "Sender's wallet address." }),
   isError: z.boolean().optional().openapi({ description: 'Whether the transaction is in a failed state.' }),
   isTrackedModalOpen: z.boolean().optional(),
   localTimestamp: z.number().openapi({ description: 'Local timestamp (seconds) when initiated by user.' }),
@@ -154,13 +160,13 @@ const _checkBaseTx: z.ZodType<BaseTransaction> = BaseTransactionSchema;
 // --- EVM Transaction ---
 const EvmTransactionSchema = BaseTransactionSchema.extend({
   adapter: z.literal(OrbitAdapter.EVM),
-  hash: HexStringSchema.optional().openapi({ description: 'On-chain transaction hash (0x-prefixed).' }),
+  hash: IndexedHexSchema.optional().openapi({ description: 'On-chain transaction hash (0x-prefixed).' }),
   input: HexStringSchema.optional().openapi({ description: 'Contract interaction data payload (0x-prefixed).' }),
   maxFeePerGas: z.string().optional().openapi({ description: 'EIP-1559 max fee per gas (wei).' }),
   maxPriorityFeePerGas: z.string().optional().openapi({ description: 'EIP-1559 max priority fee per gas (wei).' }),
   nonce: z.number().optional().openapi({ description: 'Transaction nonce.' }),
   replacedTxHash: HexStringSchema.optional().openapi({ description: 'Hash of the transaction this one replaced.' }),
-  to: HexStringSchema.optional().openapi({ description: "Recipient's address or contract address." }),
+  to: IndexedHexSchema.optional().openapi({ description: "Recipient's address or contract address." }),
   value: z.string().optional().openapi({ description: 'Native currency amount in wei.' }),
   bundlerUrl: z
     .string()
