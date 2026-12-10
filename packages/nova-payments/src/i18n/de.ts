@@ -185,17 +185,17 @@ export const deLabels: NovaPaymentsLabels = {
     mismatchTakenElsewhere:
       'Diese Transaktion bezahlt eine andere Rechnung. Wenn es Ihre Zahlung für diese Rechnung war, wenden Sie sich mit dem Transaktions-Hash an {merchant}.',
     mismatchUnmatchedElsewhere:
-      'Diese Transaktion ist einer anderen Rechnung zugeordnet; {merchant} erstattet sie an das sendende Wallet. Für diese Rechnung zählt sie nicht. Wenn es Ihre Zahlung für diese Rechnung war, wenden Sie sich mit dem Transaktions-Hash an {merchant}.',
+      'Diese Transaktion ist einer anderen Rechnung zugeordnet; Quasar erfasst sie für {merchant} als Transfer, der die andere Rechnung nicht bezahlt hat. Für diese Rechnung zählt sie nicht. Um das Geld zurückzubekommen, oder wenn es Ihre Zahlung für diese Rechnung war, wenden Sie sich mit dem Transaktions-Hash an {merchant}.',
     mismatchOtherWallet:
       'Dieser Transfer kam von einem Wallet, das diese Rechnung nicht bestätigt hat, und bezahlt sie daher nicht. Wenn Geld Ihr Wallet verlassen hat, wenden Sie sich an {merchant}.',
     mismatchOtherWalletUnmatched:
-      'Dieser Transfer kam von einem Wallet, das diese Rechnung nicht bestätigt hat, und bezahlt sie daher nicht. {merchant} erstattet ihn an das sendende Wallet, und Sie können diese Rechnung weiterhin mit dem Wallet bezahlen, das sie bestätigt hat.',
+      'Dieser Transfer kam von einem Wallet, das diese Rechnung nicht bestätigt hat, und bezahlt sie daher nicht. Quasar erfasst ihn für {merchant} als Transfer, der diese Rechnung nicht bezahlt hat; um das Geld zurückzubekommen, wenden Sie sich mit dem Transaktions-Hash an {merchant}. Sie können diese Rechnung weiterhin mit dem Wallet bezahlen, das sie bestätigt hat.',
     mismatchChargeUnmatched:
-      'Diese Zahlung wurde zu einem früheren Preis dieser Rechnung gesendet und bezahlt sie daher nicht. {merchant} erstattet sie an Ihr Wallet, und Sie können die Rechnung weiterhin bezahlen.',
+      'Diese Zahlung wurde zu einem früheren Preis dieser Rechnung gesendet und bezahlt sie daher nicht. Quasar erfasst die Zahlung für {merchant} als Transfer, der diese Rechnung nicht bezahlt hat; um das Geld zurückzubekommen, wenden Sie sich mit dem Transaktions-Hash an {merchant}. Sie können die Rechnung weiterhin bezahlen.',
     mismatchTooManyParts:
-      'Diese Rechnung hat so viele Teilzahlungen erhalten, wie sie annimmt, daher bezahlt diese Überweisung sie nicht. {merchant} erstattet sie an Ihr Wallet; senden Sie den gesamten Rest auf einmal.',
+      'Diese Rechnung hat so viele Teilzahlungen erhalten, wie sie annimmt, daher bezahlt diese Überweisung sie nicht. Quasar erfasst die Überweisung für {merchant} als Transfer, der diese Rechnung nicht bezahlt hat; um das Geld zurückzubekommen, wenden Sie sich mit dem Transaktions-Hash an {merchant}. Senden Sie den gesamten Rest auf einmal.',
     mismatchNoReferenceUnmatched:
-      'Diese Überweisung kam ohne die Solana-Pay-Referenz dieser Rechnung an, und ihr Betrag allein ordnet sie der Rechnung nicht zu, daher bezahlt sie die Rechnung nicht. {merchant} erstattet sie an das sendende Wallet, und Sie können die Rechnung weiterhin bezahlen.',
+      'Diese Überweisung kam ohne die Solana-Pay-Referenz dieser Rechnung an, und ihr Betrag allein ordnet sie der Rechnung nicht zu, daher bezahlt sie die Rechnung nicht. Quasar erfasst die Überweisung für {merchant} als Transfer, der diese Rechnung nicht bezahlt hat; um das Geld zurückzubekommen, wenden Sie sich mit dem Transaktions-Hash an {merchant}. Sie können die Rechnung weiterhin bezahlen.',
     payAgain: 'Erneut zahlen',
     unsupported: '{wallet} kann diese Zahlung nicht ausführen.',
     wrongCluster:
@@ -312,7 +312,7 @@ export const deLabels: NovaPaymentsLabels = {
       'Sie können dieses Fenster schließen: Die Zahlung läuft weiter. Um zurückzukehren, öffnen Sie denselben Link: Sobald die Rechnung bezahlt ist, zeigt diese Seite die Quittung.',
     afterDeadline: 'Ihre Zahlung wurde vor Fristende gesendet und wird bestätigt.',
     pastDeadline:
-      'Ihre Zahlung wird bestätigt. Wenn sie nach Schließung der Rechnung eingeht, nimmt {merchant} sie an oder erstattet sie.',
+      'Ihre Zahlung wird bestätigt. Wenn sie nach Schließung der Rechnung eingeht, wird sie erfasst und {merchant} angezeigt, der entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     invoicePayment:
       'Eine Zahlung für diese Rechnung ist unterwegs. Warten Sie die Bestätigung ab, bevor Sie erneut zahlen.',
     viewOnExplorer: 'Im Explorer ansehen',
@@ -353,7 +353,8 @@ export const deLabels: NovaPaymentsLabels = {
     underpaidNote:
       'Bis der Rest eingeht, gilt die Rechnung für {merchant} als nicht vollständig bezahlt. Sie kann bis {date} bezahlt werden.',
     underpaidClosed: 'Der Rest dieser Rechnung kann hier nicht mehr bezahlt werden.',
-    underpaidClosedRefund: 'Nach {date} kann {merchant} den eingegangenen Betrag erstatten.',
+    underpaidClosedRefund:
+      'Um den eingegangenen Betrag zurückzubekommen, wenden Sie sich nach {date} mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     underpaidRateEnded:
       'Der Kurs dieser Rechnung ist abgelaufen, daher wartet ein jetzt gezahlter Rest darauf, dass {merchant} ihn annimmt.',
     underpaidBlocked:
@@ -363,14 +364,15 @@ export const deLabels: NovaPaymentsLabels = {
     payRest: 'Rest bezahlen',
     reviewTitle: 'Zahlung eingegangen, {merchant} prüft sie',
     reviewScreening: '{merchant} prüft die Zahlung, bevor die Bestellung bestätigt wird.',
-    reviewLate: 'Die Zahlung ging nach Schließung der Rechnung ein. {merchant} nimmt sie an oder erstattet sie.',
+    reviewLate:
+      'Die Zahlung ging nach Schließung der Rechnung ein. Sie ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     reviewOverpaid:
-      'Sie haben mehr als den Rechnungsbetrag gesendet. {merchant} bestätigt die Bestellung oder erstattet die Differenz an Ihr Wallet.',
+      'Sie haben mehr als den Rechnungsbetrag gesendet. Die Zahlung ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     reviewQuoteExpired:
-      'Die Zahlung ging nach Ablauf der Preisbindung ein. {merchant} nimmt sie an oder erstattet sie.',
+      'Die Zahlung ging nach Ablauf der Preisbindung ein. Sie ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     reviewUnverifiedArrival:
-      'Das Geld ist an der Adresse dieser Rechnung eingegangen, lässt sich aber nicht automatisch bestätigen. {merchant} prüft es und schreibt es gut.',
-    reviewNote: 'Der Verkäufer meldet sich, falls etwas benötigt wird.',
+      'Das Geld ist an der Adresse dieser Rechnung eingegangen, lässt sich aber nicht automatisch bestätigen. Es ist erfasst und wartet darauf, dass {merchant} es prüft.',
+    reviewNote: 'Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an den Verkäufer.',
     refundedTitle: 'Erstattet',
     refundedText: '{merchant} hat für diese Rechnung {amount} {currency} erstattet.',
     expiredTitle: 'Diese Rechnung ist abgelaufen',
@@ -378,15 +380,16 @@ export const deLabels: NovaPaymentsLabels = {
     expiredPartText: 'Sie konnte bis {date} bezahlt werden. Ein Teil der Zahlung ist eingegangen: {amount}.',
     expiredPartNoAmount: 'Sie konnte bis {date} bezahlt werden. Ein Teil der Zahlung ist eingegangen.',
     closedPartText: '{merchant} hat diese Rechnung geschlossen. {amount} der Zahlung sind eingegangen.',
-    expiredPartRefund: '{merchant} kann ihn an das zahlende Wallet erstatten; wenden Sie sich an {merchant}.',
+    expiredPartRefund:
+      'Um das Geld zurückzubekommen, wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     expiredNote:
-      'Eine nach Fristende gesendete Zahlung erreicht den Verkäufer trotzdem; er nimmt sie an oder erstattet sie.',
+      'Eine nach Fristende gesendete Zahlung erreicht den Verkäufer trotzdem, und nur der Verkäufer kann sie erstatten: Quasar verwahrt kein Geld.',
     expiredWhileConfirming:
-      'Die Rechnung wurde geschlossen, bevor Ihre Zahlung bestätigt war. Wenn sie eingeht, wird sie erfasst und {merchant} angezeigt, der sie annimmt oder erstattet.',
+      'Die Rechnung wurde geschlossen, bevor Ihre Zahlung bestätigt war. Wenn sie eingeht, wird sie erfasst und {merchant} angezeigt, der entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     expiredAfterQr:
-      'Wenn Sie per QR-Code bezahlt haben, nimmt {merchant} die Zahlung bei Eingang an oder erstattet sie.',
+      'Wenn Sie per QR-Code bezahlt haben, ging das Geld an {merchant}, der entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     expiredUnconfirmed:
-      'Ihre Zahlung konnte noch nicht bestätigt werden. Prüfen Sie Ihr Wallet: Wenn die Zahlung es verlassen hat, prüft Quasar sie 24 Stunden lang erneut. Wenn sie eingeht, wird sie erfasst und {merchant} angezeigt, der sie annimmt oder erstattet.',
+      'Ihre Zahlung konnte noch nicht bestätigt werden. Prüfen Sie Ihr Wallet: Wenn die Zahlung es verlassen hat, prüft Quasar sie 24 Stunden lang erneut. Wenn sie eingeht, wird sie erfasst und {merchant} angezeigt, der entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     unconfirmedTitle: 'Wir konnten Ihre Zahlung nicht bestätigen',
     unconfirmedText: 'Prüfen Sie Ihr Wallet, bevor Sie erneut zahlen: Ihre Zahlung könnte noch unterwegs sein.',
     unconfirmedNote:
@@ -408,7 +411,7 @@ export const deLabels: NovaPaymentsLabels = {
     unconfirmedNonceSpent:
       'Ihre Wallet hat die Nummer dieser Transaktion für eine andere verwendet, die Quasar nicht finden konnte. Es kann also Geld aus Ihrer Wallet abgeflossen sein. Zahlen Sie vorerst nicht erneut. Wenn Sie sie beschleunigt haben, geben Sie unten ihren Hash an, sonst wenden Sie sich mit diesem Transaktions-Hash an {merchant}.',
     unconfirmedArrivedUnverified:
-      'Das Geld ist an der Adresse dieser Rechnung eingegangen, lässt sich aber nicht automatisch bestätigen. Der Verkäufer prüft es und schreibt es gut. Bitte nicht erneut zahlen.',
+      'Das Geld ist an der Adresse dieser Rechnung eingegangen, lässt sich aber nicht automatisch bestätigen. Es ist erfasst und wartet darauf, dass der Verkäufer es prüft. Bitte nicht erneut zahlen, bevor der Verkäufer antwortet.',
     unconfirmedSettlementFailed:
       'Das Netzwerk hat Ihre Zahlung bestätigt, aber Quasar hat sie nicht erfasst. Zahlen Sie nicht erneut; wenden Sie sich mit dem Transaktions-Hash an {merchant}.',
     unconfirmedSettlementRetrying:
@@ -423,9 +426,9 @@ export const deLabels: NovaPaymentsLabels = {
     cancelledTitle: 'Diese Rechnung wurde storniert',
     cancelledText: '{merchant} hat sie storniert; es wurde nichts berechnet.',
     cancelledWhilePaying:
-      '{merchant} hat sie storniert. Wenn Ihre Zahlung eingeht, wird sie erfasst und {merchant} angezeigt, der sie annimmt oder erstattet.',
+      '{merchant} hat sie storniert. Wenn Ihre Zahlung eingeht, wird sie erfasst und {merchant} angezeigt, der entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     cancelledAfterQr:
-      '{merchant} hat sie storniert. Wenn Sie per QR-Code bezahlt haben, nimmt {merchant} die Zahlung bei Eingang an oder erstattet sie.',
+      '{merchant} hat sie storniert. Wenn Sie per QR-Code bezahlt haben, ging das Geld an {merchant}, der entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     replacedTitle: '{merchant} hat diese Rechnung korrigiert',
     replacedText: '{number} ersetzt sie. Diese Rechnung kann nicht mehr bezahlt werden.',
     replacedPaid: 'Bereits bezahlt? Ihre Zahlung wurde auf die neue Rechnung übertragen.',

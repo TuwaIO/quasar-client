@@ -106,7 +106,7 @@ const textOf = (tree: unknown) =>
 
 /** The neutral note of a payment not known to be handed over before the deadline, for Cosmos. */
 const NEUTRAL =
-  'Your payment is being confirmed. If it arrives after the invoice closes, Cosmos accepts it or returns it.';
+  'Your payment is being confirmed. If it arrives after the invoice closes, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.';
 
 /** The text of the status note under the payment. */
 const noteOf = (tree: unknown) =>
@@ -123,7 +123,7 @@ afterEach(() => unmount());
 // the payer to think the payment failed
 describe('the confirm step at the deadline', () => {
   // A payment that arrives late waits for the seller: the page shows no canClose, which promises a receipt once paid
-  it('says of an expired invoice that the seller accepts or returns the payment, and until when the page follows it', () => {
+  it('says of an expired invoice that the seller decides what happens to the payment, and until when the page follows it', () => {
     confirmingAt('2026-10-29T08:52:03Z', DUE, {
       status: 'expired',
       paymentOnTheWay: true,
@@ -132,7 +132,7 @@ describe('the confirm step at the deadline', () => {
     });
     const tree = render(ConfirmScreen, {});
     expect(noteOf(tree)).toBe(
-      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to Cosmos, who accepts it or returns it.',
+      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
     );
     expect(textOf(tree)).toMatch(/This page follows the payment until .+\. Later, reload it to see the outcome\./);
   });

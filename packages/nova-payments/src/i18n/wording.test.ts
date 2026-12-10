@@ -238,3 +238,58 @@ describe('what the checkout tells the buyer to count on', () => {
     expect([leave.text, leave.textNoDate].filter((text) => EMAIL[locale].test(text))).toEqual([]);
   });
 });
+
+/**
+ * The seller doing something with the buyer's money in each language of the checkout, the seller its subject: accepting
+ * or returning it, refunding or crediting it, confirming the order, contacting the buyer, or being able to refund it.
+ */
+const SELLER_PROMISES: Record<string, RegExp[]> = {
+  en: [
+    /\baccepts\b[^.!?;]*\bor (returns|refunds)\b/i,
+    /(\{merchant\}|\bseller\b)[^.!?;]*\b(returns|refunds|credits) (it|the difference)\b/i,
+    /\bcontacts you\b/i,
+    /\bcan refund\b/i,
+    /\bconfirms the order\b/i,
+  ],
+  uk: [
+    /(прийме|приймає)[^.!?;]*(або|чи) (поверне|повертає)/iu,
+    /(\{merchant\}|продав\p{L}*)[^.!?;]*(?<!\p{L})(поверне|повертає|зарахує)(?!\p{L})/iu,
+    /зв[’']яжеться з вами/iu,
+    /може повернути/iu,
+    /підтвердить замовлення/iu,
+  ],
+  de: [
+    /(nimmt[^.!?;]*\ban|annimmt) oder erstattet/iu,
+    /(\{merchant\}|verkäufer)[^.!?;]*\b(erstattet (sie|ihn|die Differenz)|schreibt es gut)\b/iu,
+    /\bmeldet sich\b/iu,
+    /\{merchant\} kann|kann \{merchant\}/iu,
+    /bestätigt die Bestellung/iu,
+  ],
+  es: [
+    /\bacepta\b[^.!?;]*\bo (lo|la) (devuelve|reembolsa)\b/iu,
+    /(\{merchant\}|vendedor)[^.!?;]*\b((lo|la|te) devuelve\b|lo acreditará)/iu,
+    /en contacto contigo/iu,
+    /\{merchant\} puede/iu,
+    /confirma el pedido/iu,
+  ],
+  it: [
+    /\baccetta\b[^.!?;]*\bo (lo|la) (restituisce|rimborsa)\b/iu,
+    /(\{merchant\}|venditore)[^.!?;]*\b((lo|la) restituisce\b|restituisce la differenza|lo accrediterà)/iu,
+    /ti contatterà/iu,
+    /\{merchant\} può/iu,
+    /conferma l'ordine/iu,
+  ],
+  'zh-CN': [/接受或退/u, /将(其|差额)退回/u, /与您联系/u, /\{merchant\}\s*可以/u, /核实并入账/u, /会确认订单/u],
+};
+
+// Quasar records a payment and shows it to the seller, who decides what happens to it: the page cannot promise that the
+// seller accepts, returns or credits the money, or contacts the buyer. It says what Quasar records, and that the buyer
+// contacts the seller with the transaction hash to get money back
+describe('what the checkout says the seller does with the money', () => {
+  it.each(Object.keys(SELLER_PROMISES))('in %s promises nothing for the seller', async (locale) => {
+    const wrong = textsOf(await loadLabels(locale)).filter(([, text]) =>
+      SELLER_PROMISES[locale].some((pattern) => pattern.test(text)),
+    );
+    expect(wrong.map(([path]) => path)).toEqual([]);
+  });
+});

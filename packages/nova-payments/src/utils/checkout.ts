@@ -275,10 +275,10 @@ const PAYING_SCREENS: ReadonlySet<CheckoutScreen> = new Set([
 /**
  * Where the invoice deadline stands for the checkout: the countdown shows through every step of the payment, also while
  * the wallet signs, the payment is handed to Quasar and it confirms, and on a payer the wallet check refused
- * (`blocked`, where the buyer can pay with another wallet); it ends with the paid outcome and with the outcomes in which
- * a deadline means nothing. A payment sent before the deadline counts: Quasar keeps an `open` or `underpaid` invoice
- * while a payment it learned of before the deadline confirms (for a limited time), and records a payment that lands
- * after the invoice closed for the seller to accept or return.
+ * (`blocked`, where the buyer can pay with another wallet); it ends with the paid outcome and with the outcomes in
+ * which a deadline means nothing. A payment sent before the deadline counts: Quasar keeps an `open` or `underpaid`
+ * invoice while a payment it learned of before the deadline confirms (for a limited time), and records a payment that
+ * lands after the invoice closed for the seller to decide on.
  *
  * @param status - The invoice state (`checkout.invoice.status`).
  * @param screen - The screen shown.
@@ -288,8 +288,9 @@ const PAYING_SCREENS: ReadonlySet<CheckoutScreen> = new Set([
  * sent in time is being confirmed) and while Quasar could not confirm it (`unconfirmed`: the buyer checks the wallet
  * before paying again, so no minutes left to pay are announced), or `null` once the payment succeeded (`paid`), on the
  * outcomes in which a deadline means nothing (`needs_review`, `refunded`, `expired`, `cancelled`, `replaced`) and for an
- * invoice that can no longer be paid. `closed` while part of an underpaid invoice arrived and its rest cannot be paid: the countdown still
- * shows, as the time after which the seller can refund, and no minutes left to pay are announced.
+ * invoice that can no longer be paid. `closed` while part of an underpaid invoice arrived and its rest cannot be paid:
+ * the countdown still shows, as the time after which the buyer asks the seller for what arrived, and no minutes left
+ * to pay are announced.
  */
 export function deadlineState(
   status: string,
@@ -626,17 +627,17 @@ export function isInvoicePaymentUnresolved(
  * `rechecked` (Quasar still reads it again, for up to 24 hours after it learned of it, and records it for the seller if
  * it arrives), `retrying` (the checkout store keeps handing over a transaction the wallet sent, which Quasar has not
  * received yet: keep the page open), `notReceived` (the store gave up handing it over after an hour: Quasar never
- * received it), `contact` (a reason Quasar never reads again: a relay operation lost, `transaction_failed`, a Quasar
- * or a store that does not say), `closed` (Quasar saw no result on chain within 24 hours and closed it),
- * `takenElsewhere` (the page of another invoice handed the transaction over first: Quasar credits it to the invoice
- * that the wallet that sent it confirmed, and the page shows the result while it follows the payment),
- * `settlementRetrying` (the network confirmed it, but Quasar has not recorded it yet and settles it again daily, for 30
- * days after it learned of it: `rechecked`), `settlementFailed` (the same, without Quasar saying that it still
- * tries), `invoiceFull` (the invoice takes no more payments: Quasar keeps the hash for the seller and follows nothing) and
- * `arrivedUnverified` (coin reached the invoice's own address inside a contract's call, which Quasar cannot confirm: the
- * money arrived, the seller checks it and credits it; the buyer never pays again). For all but `rechecked` and `retrying` the buyer contacts the seller with the transaction hash; after
- * `takenElsewhere`, `settlementRetrying` and `settlementFailed` the payment left the wallet, so the checkout offers no
- * payment.
+ * received it), `contact` (a reason Quasar never reads again: a relay operation lost, `transaction_failed`, a Quasar or
+ * a store that does not say), `closed` (Quasar saw no result on chain within 24 hours and closed it), `takenElsewhere`
+ * (the page of another invoice handed the transaction over first: Quasar credits it to the invoice that the wallet that
+ * sent it confirmed, and the page shows the result while it follows the payment), `settlementRetrying` (the network
+ * confirmed it, but Quasar has not recorded it yet and settles it again daily, for 30 days after it learned of it:
+ * `rechecked`), `settlementFailed` (the same, without Quasar saying that it still tries), `invoiceFull` (the invoice
+ * takes no more payments: Quasar keeps the hash for the seller and follows nothing) and `arrivedUnverified` (coin
+ * reached the invoice's own address inside a contract's call, which Quasar cannot confirm: the money arrived, is
+ * recorded and waits for the seller to check it; the buyer never pays again). For all but `rechecked` and `retrying`
+ * the buyer contacts the seller with the transaction hash; after `takenElsewhere`, `settlementRetrying` and
+ * `settlementFailed` the payment left the wallet, so the checkout offers no payment.
  */
 export type UnconfirmedFollowUp =
   | 'nonceSpent'

@@ -178,17 +178,17 @@ export const esLabels: NovaPaymentsLabels = {
     mismatchTakenElsewhere:
       'Esta transacción paga otra factura. Si era tu pago de esta, contacta con {merchant} e indica el hash de la transacción.',
     mismatchUnmatchedElsewhere:
-      'Esta transacción está vinculada a otra factura; {merchant} la devuelve a la billetera que la envió. No cuenta para esta factura. Si era tu pago de esta, contacta con {merchant} con el hash de la transacción.',
+      'Esta transacción está vinculada a otra factura; Quasar la registra para {merchant} como una transferencia que no pagó esa factura. No cuenta para esta factura. Para recuperar el dinero, o si era tu pago de esta, contacta con {merchant} e indica el hash de la transacción.',
     mismatchOtherWallet:
       'Esta transferencia llegó desde una billetera que no confirmó esta factura, así que no la paga. Si salió dinero de tu billetera, contacta con {merchant}.',
     mismatchOtherWalletUnmatched:
-      'Esta transferencia llegó desde una billetera que no confirmó esta factura, así que no la paga. {merchant} la devuelve a la billetera que la envió, y aún puedes pagar esta factura desde la billetera que la confirmó.',
+      'Esta transferencia llegó desde una billetera que no confirmó esta factura, así que no la paga. Quasar la registra para {merchant} como una transferencia que no pagó esta factura; para recuperar el dinero, contacta con {merchant} e indica el hash de la transacción. Aún puedes pagar esta factura desde la billetera que la confirmó.',
     mismatchChargeUnmatched:
-      'Este pago se envió con un precio anterior de esta factura, así que no la paga. {merchant} lo devuelve a tu billetera y aún puedes pagar la factura.',
+      'Este pago se envió con un precio anterior de esta factura, así que no la paga. Quasar lo registra para {merchant} como una transferencia que no pagó esta factura; para recuperar el dinero, contacta con {merchant} e indica el hash de la transacción. Aún puedes pagar la factura.',
     mismatchTooManyParts:
-      'Esta factura ya recibió todos los pagos parciales que admite, así que esta transferencia no la paga. {merchant} la devuelve a tu billetera; envía todo el resto de una vez.',
+      'Esta factura ya recibió todos los pagos parciales que admite, así que esta transferencia no la paga. Quasar la registra para {merchant} como una transferencia que no pagó esta factura; para recuperar el dinero, contacta con {merchant} e indica el hash de la transacción. Envía todo el resto de una vez.',
     mismatchNoReferenceUnmatched:
-      'Esta transferencia llegó sin la referencia de Solana Pay de esta factura, y su importe por sí solo no la vincula a la factura, así que no la paga. {merchant} la devuelve a la billetera que la envió, y aún puedes pagar la factura.',
+      'Esta transferencia llegó sin la referencia de Solana Pay de esta factura, y su importe por sí solo no la vincula a la factura, así que no la paga. Quasar la registra para {merchant} como una transferencia que no pagó esta factura; para recuperar el dinero, contacta con {merchant} e indica el hash de la transacción. Aún puedes pagar la factura.',
     payAgain: 'Pagar de nuevo',
     unsupported: '{wallet} no puede hacer este pago.',
     wrongCluster: '{wallet} está en otra red, así que no se pagó nada. Cámbiala a {network} y vuelve a pagar.',
@@ -300,7 +300,7 @@ export const esLabels: NovaPaymentsLabels = {
       'Puedes cerrar esta ventana: el pago sigue su curso. Para volver, abre el mismo enlace: cuando la factura esté pagada, esta página mostrará el recibo.',
     afterDeadline: 'Tu pago se envió antes de que venciera el plazo y se está confirmando.',
     pastDeadline:
-      'Tu pago se está confirmando. Si llega después de que se cierre la factura, {merchant} lo acepta o lo devuelve.',
+      'Tu pago se está confirmando. Si llega después de que se cierre la factura, se registra y se muestra a {merchant}, que decide qué hacer con él. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
     invoicePayment: 'Ya hay un pago de esta factura en camino. Espera a que se confirme antes de volver a pagar.',
     viewOnExplorer: 'Ver en el explorador',
     copyHash: 'Copiar la transacción',
@@ -340,7 +340,8 @@ export const esLabels: NovaPaymentsLabels = {
     underpaidNote:
       'Hasta que llegue el resto, {merchant} ve la factura como pagada en parte. Se puede pagar hasta el {date}.',
     underpaidClosed: 'El resto de esta factura ya no se puede pagar aquí.',
-    underpaidClosedRefund: 'Después del {date}, {merchant} puede devolver lo que llegó.',
+    underpaidClosedRefund:
+      'Para recuperar lo que llegó, contacta con {merchant} después del {date} e indica el hash de la transacción que aparece en tu billetera.',
     underpaidRateEnded:
       'El tipo de cambio de esta factura ha terminado, así que el resto pagado ahora espera a que {merchant} lo acepte.',
     underpaidBlocked:
@@ -350,13 +351,16 @@ export const esLabels: NovaPaymentsLabels = {
     payRest: 'Pagar el resto',
     reviewTitle: 'Pago recibido, {merchant} lo está revisando',
     reviewScreening: '{merchant} revisa el pago antes de confirmar el pedido.',
-    reviewLate: 'El pago llegó después de que se cerrara la factura. {merchant} lo acepta o lo devuelve.',
+    reviewLate:
+      'El pago llegó después de que se cerrara la factura. Está registrado y espera a que {merchant} decida qué hacer con él.',
     reviewOverpaid:
-      'Enviaste más de lo que indica la factura. {merchant} confirma el pedido o te devuelve la diferencia a tu billetera.',
-    reviewQuoteExpired: 'El pago llegó después de que venciera el precio fijado. {merchant} lo acepta o lo devuelve.',
+      'Enviaste más de lo que indica la factura. El pago está registrado y espera a que {merchant} decida qué hacer con él.',
+    reviewQuoteExpired:
+      'El pago llegó después de que venciera el precio fijado. Está registrado y espera a que {merchant} decida qué hacer con él.',
     reviewUnverifiedArrival:
-      'El dinero llegó a la dirección de esta factura, pero no se puede confirmar automáticamente. {merchant} lo revisará y lo acreditará.',
-    reviewNote: 'El vendedor se pondrá en contacto contigo si hace falta algo.',
+      'El dinero llegó a la dirección de esta factura, pero no se puede confirmar automáticamente. Está registrado y espera a que {merchant} lo revise.',
+    reviewNote:
+      'Si tienes preguntas, contacta con el vendedor e indica el hash de la transacción que aparece en tu billetera.',
     refundedTitle: 'Reembolsado',
     refundedText: '{merchant} reembolsó esta factura: {amount} {currency}.',
     expiredTitle: 'Esta factura ha vencido',
@@ -364,13 +368,16 @@ export const esLabels: NovaPaymentsLabels = {
     expiredPartText: 'Se podía pagar hasta el {date}. Llegó parte del pago: {amount}.',
     expiredPartNoAmount: 'Se podía pagar hasta el {date}. Llegó parte del pago.',
     closedPartText: '{merchant} cerró esta factura. Llegaron {amount} del pago.',
-    expiredPartRefund: '{merchant} puede reembolsarla a la billetera que pagó; contacta con {merchant}.',
-    expiredNote: 'Un pago enviado después del plazo llega igualmente al vendedor, que lo acepta o lo reembolsa.',
+    expiredPartRefund:
+      'Para recuperar el dinero, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
+    expiredNote:
+      'Un pago enviado después del plazo llega igualmente al vendedor, y solo el vendedor puede devolverlo: Quasar no retiene fondos.',
     expiredWhileConfirming:
-      'La factura se cerró antes de que se confirmara tu pago. Si llega, se registra y se muestra a {merchant}, que lo acepta o lo devuelve.',
-    expiredAfterQr: 'Si pagaste con el código QR, {merchant} acepta el pago cuando llegue o lo devuelve.',
+      'La factura se cerró antes de que se confirmara tu pago. Si llega, se registra y se muestra a {merchant}, que decide qué hacer con él. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
+    expiredAfterQr:
+      'Si pagaste con el código QR, el dinero se envió a {merchant}, que decide qué hacer con él. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
     expiredUnconfirmed:
-      'Aún no se pudo confirmar tu pago. Revisa tu billetera: si el pago salió de ella, Quasar lo vuelve a comprobar durante 24 horas. Si llega, se registra y se muestra a {merchant}, que lo acepta o lo devuelve.',
+      'Aún no se pudo confirmar tu pago. Revisa tu billetera: si el pago salió de ella, Quasar lo vuelve a comprobar durante 24 horas. Si llega, se registra y se muestra a {merchant}, que decide qué hacer con él. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
     unconfirmedTitle: 'No pudimos confirmar tu pago',
     unconfirmedText: 'Revisa tu billetera antes de volver a pagar: es posible que tu pago siga en camino.',
     unconfirmedNote:
@@ -392,7 +399,7 @@ export const esLabels: NovaPaymentsLabels = {
     unconfirmedNonceSpent:
       'Tu billetera usó el número de esta transacción para otra que Quasar no pudo encontrar, así que puede haber salido dinero de tu billetera. No pagues de nuevo por ahora. Si la aceleraste, indica su hash abajo; si no, contacta a {merchant} con este hash de transacción.',
     unconfirmedArrivedUnverified:
-      'El dinero llegó a la dirección de esta factura, pero no se puede confirmar automáticamente. El vendedor lo revisará y lo acreditará. No vuelvas a pagar.',
+      'El dinero llegó a la dirección de esta factura, pero no se puede confirmar automáticamente. Está registrado y espera a que el vendedor lo revise. No vuelvas a pagar hasta que el vendedor responda.',
     unconfirmedSettlementFailed:
       'La red confirmó tu pago, pero Quasar no lo ha registrado. No vuelvas a pagar; contacta con {merchant} e indica el hash de la transacción.',
     unconfirmedSettlementRetrying:
@@ -407,9 +414,9 @@ export const esLabels: NovaPaymentsLabels = {
     cancelledTitle: 'Esta factura se canceló',
     cancelledText: '{merchant} la canceló; no se te cobró nada.',
     cancelledWhilePaying:
-      '{merchant} la canceló. Si tu pago llega, se registra y se muestra a {merchant}, que lo acepta o lo devuelve.',
+      '{merchant} la canceló. Si tu pago llega, se registra y se muestra a {merchant}, que decide qué hacer con él. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
     cancelledAfterQr:
-      '{merchant} la canceló. Si pagaste con el código QR, {merchant} acepta el pago cuando llegue o lo devuelve.',
+      '{merchant} la canceló. Si pagaste con el código QR, el dinero se envió a {merchant}, que decide qué hacer con él. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
     replacedTitle: '{merchant} corrigió esta factura',
     replacedText: 'La sustituye {number}. Esta factura ya no se puede pagar.',
     replacedPaid: '¿Ya pagaste? Tu pago pasó a la nueva factura.',

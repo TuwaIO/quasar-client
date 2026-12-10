@@ -403,12 +403,14 @@ describe('the rest of an underpaid invoice', () => {
     expect(ctx.lockPrice).toHaveBeenCalledOnce();
   });
 
-  it('offers no rest once it cannot be paid, and says when the merchant can refund what arrived', () => {
+  it('offers no rest once it cannot be paid, and says from when to ask the merchant for what arrived', () => {
     const received = { status: 'underpaid', amountPaid: '80000000' } as const;
     const expectClosed = () => {
       const tree = OutcomeScreen({ kind: 'underpaid' });
       expect(textOf(tree)).toContain('The rest of this invoice can no longer be paid here.');
-      expect(textOf(tree)).toMatch(/After .*2026.*, Cosmos can refund what arrived\./);
+      expect(textOf(tree)).toMatch(
+        /To get back what arrived, contact Cosmos after .*2026.*, with the transaction hash from your wallet\./,
+      );
       expect(textOf(tree)).toContain('80.00 USDC of 89.54 USDC received.');
       expect(textOf(tree)).not.toContain('Send the rest');
       expect(textOf(tree)).not.toContain('It stays payable');

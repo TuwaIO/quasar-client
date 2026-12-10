@@ -32,10 +32,11 @@ const WAITING_STATUSES: ReadonlySet<string> = new Set(['open', 'underpaid']);
  * open for a payment it learned of before the deadline while it confirms: for this page's payment Quasar's word on it
  * decides, `paymentSentInTime` of the checkout store, whatever the clock of the page says; else `paymentCountsUntil`;
  * with a Quasar that reports neither, a payment this page handed over before the deadline by its clock); otherwise it
- * says that the seller accepts or returns a payment that arrives after the invoice closes. On an invoice that expired while the
- * payment is on its way the note says the same, with the time until which this page follows it. A payment that failed or
- * settled is no longer on its way, and the usual note comes back. While the store hands the transaction over again, as Quasar is out of
- * reach for a moment, the note asks to keep the page open: closing it is what could lose the hand-over.
+ * says that a payment that arrives after the invoice closes is recorded for the seller, who decides what happens to it.
+ * On an invoice that expired while the payment is on its way the note says the same, with the time until which this
+ * page follows it. A payment that failed or settled is no longer on its way, and the usual note comes back. While the
+ * store hands the transaction over again, as Quasar is out of reach for a moment, the note asks to keep the page open:
+ * closing it is what could lose the hand-over.
  *
  * @returns The confirm step.
  */

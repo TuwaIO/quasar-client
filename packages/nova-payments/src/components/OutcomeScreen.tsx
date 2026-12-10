@@ -170,19 +170,18 @@ export function ContactLink() {
  * invoice whose quoted wallet sent it, and a payment the network confirmed that Quasar has not recorded yet are named
  * with their hash for the seller, and the buyer is asked not to pay again; no payment is offered, only, on a payable
  * invoice and for a payment that may not have left the wallet, "The payment did not leave my wallet", which goes back
- * to it with `payAgain` of the checkout store), an
- * underpaid invoice ("Pay the rest"), a payment the seller reviews (screening,
- * late, overpaid, after the price lock ran out), a refunded invoice, an expired one (with what arrived before the
- * deadline, which the seller can refund; never "nothing was charged" while a payment may still arrive: one this page
- * handed over or saw on its way, or that the wallet sent, also after the checkout stopped following it, which Quasar
- * records and shows to the seller if it arrives, one Quasar could not confirm or reports as unresolved, to check in the
- * wallet, one Quasar does not read again or closed after 24 hours without a result, for the seller with its transaction
- * hash, one that does not pay the invoice and may have moved money, and after a QR code showed, a payment made with it,
- * as this page does not see it; while this page follows a payment on its way, until when it does, `followingUntil` of
- * the checkout store), a cancelled one (the same: never "nothing was charged" while a payment may still
- * arrive, also after a QR code showed, and "recorded if it arrives" only for a payment Quasar records), a corrected one
- * ("Open <new invoice>" opens it here) and a payer the wallet check refused ("Use another wallet"). Each offers to
- * contact the seller.
+ * to it with `payAgain` of the checkout store), an underpaid invoice ("Pay the rest"), a payment the seller reviews
+ * (screening, late, overpaid, after the price lock ran out), a refunded invoice, an expired one (with what arrived
+ * before the deadline, which the buyer asks the seller to get back; never "nothing was charged" while a payment may
+ * still arrive: one this page handed over or saw on its way, or that the wallet sent, also after the checkout stopped
+ * following it, which Quasar records and shows to the seller if it arrives, one Quasar could not confirm or reports as
+ * unresolved, to check in the wallet, one Quasar does not read again or closed after 24 hours without a result, for the
+ * seller with its transaction hash, one that does not pay the invoice and may have moved money, and after a QR code
+ * showed, a payment made with it, as this page does not see it; while this page follows a payment on its way, until
+ * when it does, `followingUntil` of the checkout store), a cancelled one (the same: never "nothing was charged" while a
+ * payment may still arrive, also after a QR code showed, and "recorded if it arrives" only for a payment Quasar
+ * records), a corrected one ("Open <new invoice>" opens it here) and a payer the wallet check refused ("Use another
+ * wallet"). Each offers to contact the seller.
  *
  * @param props - The outcome.
  * @param props.kind - Which outcome.
@@ -302,9 +301,10 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
       const { payAgain } = store.getState() as { payAgain?: () => void };
       const status = state.invoiceStatus ?? checkout.invoice.status;
       if (payAgain && (status === 'open' || status === 'underpaid') && !(followUp && LEFT_THE_WALLET.has(followUp))) {
-        // Quasar read this transfer from the chain, so "it did not leave my wallet" would be false: it does not count, and
-        // the invoice can still be paid. When the seller returns it as an unmatched transfer, that is the way on
-        // Otherwise not the main button: the buyer pays again only after checking that the payment did not leave the wallet
+        // Quasar read this transfer from the chain, so "it did not leave my wallet" would be false: it does not count,
+        // and the invoice can still be paid. When Quasar records it as an unmatched transfer, that is the way on
+        // Otherwise not the main button: the buyer pays again only after checking that the payment did not leave the
+        // wallet
         action = !isMovedMoneyFailure(state.error) ? (
           <SecondaryButton onClick={() => payAgain()}>{labels.outcome.unconfirmedPayAgain}</SecondaryButton>
         ) : (state.error as { unmatched?: boolean }).unmatched === true ? (
@@ -452,13 +452,13 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
     }
     case 'expired': {
       title = labels.outcome.expiredTitle;
-      // What arrived before the deadline stays with the seller, who can refund it: never "nothing was charged"
+      // What arrived before the deadline reached the seller, who is asked for it back: never "nothing was charged"
       const received = receivedAmount(checkout.invoice.amountPaid);
       // It is in base units of the invoice's locked quote: the buyer's, else the one the checkout reports
       const locked = quote ?? checkout.quote;
       // A payment of the invoice may still arrive: on its way (this page's, or one Quasar reports, as on a reopened
       // page), or one this page handed over that the store no longer follows (its time ran out) and that Quasar did not
-      // reject for good. Quasar records it and the seller accepts or returns it, so never "nothing was charged". A
+      // reject for good. Quasar records it and the seller decides what happens to it, so never "nothing was charged". A
       // `needs_review` or `paid` invoice the store hears of later replaces this outcome
       const onItsWay = isPaymentOnTheWay(state) || isInvoicePaymentOnTheWay(state, checkout);
       // Quasar could not confirm a payment (or has not recorded a confirmed one yet: an older store calls it a

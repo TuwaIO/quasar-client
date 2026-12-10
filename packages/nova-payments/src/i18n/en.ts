@@ -175,17 +175,17 @@ export const defaultLabels: NovaPaymentsLabels = {
     mismatchTakenElsewhere:
       'This transaction pays another invoice. If it was your payment for this one, contact {merchant} with the transaction hash.',
     mismatchUnmatchedElsewhere:
-      'This transaction is tied to another invoice; {merchant} returns it to the wallet that sent it. It does not count for this invoice. If it was your payment for this one, contact {merchant} with the transaction hash.',
+      'This transaction is tied to another invoice; Quasar records it for {merchant} as a transfer that did not pay that invoice. It does not count for this invoice. To get it back, or if it was your payment for this one, contact {merchant} with the transaction hash.',
     mismatchOtherWallet:
       'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. If money left your wallet, contact {merchant}.',
     mismatchOtherWalletUnmatched:
-      'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. {merchant} returns it to the wallet that sent it, and you can still pay this invoice from the wallet that confirmed it.',
+      'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Quasar records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant} with the transaction hash. You can still pay this invoice from the wallet that confirmed it.',
     mismatchChargeUnmatched:
-      'This payment was sent under an earlier price of this invoice, so it does not pay it. {merchant} returns it to your wallet, and you can still pay the invoice.',
+      'This payment was sent under an earlier price of this invoice, so it does not pay it. Quasar records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant} with the transaction hash. You can still pay the invoice.',
     mismatchTooManyParts:
-      'This invoice has taken as many parts as it can, so this transfer does not pay it. {merchant} returns it to your wallet; send the whole rest at once.',
+      'This invoice has taken as many parts as it can, so this transfer does not pay it. Quasar records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant} with the transaction hash. Send the whole rest at once.',
     mismatchNoReferenceUnmatched:
-      'This transfer arrived without the Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it. {merchant} returns it to the wallet that sent it, and you can still pay the invoice.',
+      'This transfer arrived without the Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it. Quasar records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant} with the transaction hash. You can still pay the invoice.',
     payAgain: 'Pay again',
     unsupported: "{wallet} can't make this payment.",
     wrongCluster: '{wallet} is on another network, so nothing was paid. Switch it to {network} and pay again.',
@@ -295,7 +295,7 @@ export const defaultLabels: NovaPaymentsLabels = {
       'You can close this window: the payment keeps going. To come back, open the same link: once the invoice is paid, this page shows the receipt.',
     afterDeadline: 'Your payment was sent before the deadline and is being confirmed.',
     pastDeadline:
-      'Your payment is being confirmed. If it arrives after the invoice closes, {merchant} accepts it or returns it.',
+      'Your payment is being confirmed. If it arrives after the invoice closes, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.',
     invoicePayment: 'A payment for this invoice is on its way. Wait until it is confirmed before paying again.',
     viewOnExplorer: 'View on the explorer',
     copyHash: 'Copy the transaction',
@@ -334,20 +334,23 @@ export const defaultLabels: NovaPaymentsLabels = {
     underpaidRest: 'Send the rest, {rest}, from the same wallet on {network}.',
     underpaidNote: 'Until the rest arrives, {merchant} sees the invoice as underpaid. It stays payable until {date}.',
     underpaidClosed: 'The rest of this invoice can no longer be paid here.',
-    underpaidClosedRefund: 'After {date}, {merchant} can refund what arrived.',
+    underpaidClosedRefund:
+      'To get back what arrived, contact {merchant} after {date}, with the transaction hash from your wallet.',
     underpaidRateEnded: 'The rate of this invoice has ended, so a rest paid now waits for {merchant} to accept it.',
     underpaidBlocked: 'This wallet did not pass the wallet check, so it cannot pay the rest. Contact {merchant}.',
     payRestFirstWallet: 'Only the wallet that paid first, {wallet}, can pay the rest. Connect that wallet to pay it.',
     payRest: 'Pay the rest',
     reviewTitle: 'Payment received, {merchant} is checking it',
     reviewScreening: '{merchant} checks the payment before confirming the order.',
-    reviewLate: 'The payment arrived after the invoice closed. {merchant} accepts it or returns it.',
+    reviewLate:
+      'The payment arrived after the invoice closed. It is recorded and waits for {merchant} to decide what happens to it.',
     reviewOverpaid:
-      'You sent more than the invoice. {merchant} confirms the order or returns the difference to your wallet.',
-    reviewQuoteExpired: 'The payment arrived after the price lock ran out. {merchant} accepts it or returns it.',
+      'You sent more than the invoice. The payment is recorded and waits for {merchant} to decide what happens to it.',
+    reviewQuoteExpired:
+      'The payment arrived after the price lock ran out. It is recorded and waits for {merchant} to decide what happens to it.',
     reviewUnverifiedArrival:
-      'The money reached the address of this invoice, but it cannot be confirmed automatically. {merchant} checks it and credits it.',
-    reviewNote: 'The seller contacts you if anything is needed.',
+      'The money reached the address of this invoice, but it cannot be confirmed automatically. It is recorded and waits for {merchant} to check it.',
+    reviewNote: 'For questions, contact the seller with the transaction hash from your wallet.',
     refundedTitle: 'Refunded',
     refundedText: '{merchant} refunded this invoice: {amount} {currency}.',
     expiredTitle: 'This invoice has expired',
@@ -355,13 +358,15 @@ export const defaultLabels: NovaPaymentsLabels = {
     expiredPartText: 'It was payable until {date}. Part of the payment arrived: {amount}.',
     expiredPartNoAmount: 'It was payable until {date}. Part of the payment arrived.',
     closedPartText: '{merchant} closed this invoice. {amount} of the payment arrived.',
-    expiredPartRefund: '{merchant} can refund it to the wallet that paid; contact {merchant}.',
-    expiredNote: 'A payment sent after the deadline still reaches the seller, who accepts it or refunds it.',
+    expiredPartRefund: 'To get it back, contact {merchant} with the transaction hash from your wallet.',
+    expiredNote:
+      'A payment sent after the deadline still reaches the seller, and only the seller can return it: Quasar holds no money.',
     expiredWhileConfirming:
-      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to {merchant}, who accepts it or returns it.',
-    expiredAfterQr: 'If you paid with the QR code, {merchant} accepts the payment when it arrives or returns it.',
+      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.',
+    expiredAfterQr:
+      'If you paid with the QR code, the money went to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.',
     expiredUnconfirmed:
-      'Your payment could not be confirmed yet. Check your wallet: if the payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and shown to {merchant}, who accepts it or returns it.',
+      'Your payment could not be confirmed yet. Check your wallet: if the payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.',
     unconfirmedTitle: 'We could not confirm your payment',
     unconfirmedText: 'Check your wallet before paying again: your payment may still be on its way.',
     unconfirmedNote:
@@ -383,7 +388,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     unconfirmedNonceSpent:
       'Your wallet used the number of this transaction for another one, which Quasar could not find, so money may have left your wallet. Do not pay again yet. If you sped it up, name its hash below; otherwise contact {merchant} with this transaction hash.',
     unconfirmedArrivedUnverified:
-      'The money reached the address of this invoice, but it cannot be confirmed automatically. The seller checks it and credits it. Do not pay again.',
+      'The money reached the address of this invoice, but it cannot be confirmed automatically. It is recorded and waits for the seller to check it. Do not pay again until the seller answers.',
     unconfirmedSettlementFailed:
       'The network confirmed your payment, but Quasar has not recorded it. Do not pay again; contact {merchant} with the transaction hash.',
     unconfirmedSettlementRetrying:
@@ -398,9 +403,9 @@ export const defaultLabels: NovaPaymentsLabels = {
     cancelledTitle: 'This invoice was cancelled',
     cancelledText: '{merchant} cancelled it; nothing was charged.',
     cancelledWhilePaying:
-      '{merchant} cancelled it. If your payment arrives, it is recorded and shown to {merchant}, who accepts it or returns it.',
+      '{merchant} cancelled it. If your payment arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.',
     cancelledAfterQr:
-      '{merchant} cancelled it. If you paid with the QR code, {merchant} accepts the payment when it arrives or returns it.',
+      '{merchant} cancelled it. If you paid with the QR code, the money went to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.',
     replacedTitle: '{merchant} corrected this invoice',
     replacedText: '{number} replaces it. This invoice can no longer be paid.',
     replacedPaid: 'Already paid? Your payment moved to the new invoice.',

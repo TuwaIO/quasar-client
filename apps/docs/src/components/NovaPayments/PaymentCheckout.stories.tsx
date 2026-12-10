@@ -676,7 +676,7 @@ export const Underpaid: Story = {
 
 /**
  * Part of the payment arrived, and the rest can no longer be paid here: the seller turned the method off. After the due
- * date the seller can refund what arrived.
+ * date the buyer asks the seller to get back what arrived.
  */
 export const UnderpaidRestClosed: Story = {
   args: {
@@ -686,7 +686,7 @@ export const UnderpaidRestClosed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('The rest of this invoice can no longer be paid here.')).toBeVisible();
-    await expect(await canvas.findByText(/can refund what arrived/)).toBeVisible();
+    await expect(await canvas.findByText(/To get back what arrived, contact Acme Labs after/)).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Pay the rest' })).toBeNull();
   },
 };
@@ -726,7 +726,7 @@ export const Expired: Story = {
   args: { view: sampleCheckout({}, { status: 'expired', dueAt: new Date(Date.now() - 3_600_000).toISOString() }) },
 };
 
-/** The deadline passed after part of the payment arrived: what arrived, and that the seller can refund it. */
+/** The deadline passed after part of the payment arrived: what arrived, and to ask the seller to get it back. */
 export const ExpiredPartPaid: Story = {
   args: {
     view: settled({ status: 'expired', amountPaid: '80000000', dueAt: new Date(Date.now() - 3_600_000).toISOString() }),
@@ -734,7 +734,9 @@ export const ExpiredPartPaid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(/Part of the payment arrived: 80\.00 USDC\./);
-    await expect(canvas.getByText('Acme Labs can refund it to the wallet that paid; contact Acme Labs.')).toBeVisible();
+    await expect(
+      canvas.getByText('To get it back, contact Acme Labs with the transaction hash from your wallet.'),
+    ).toBeVisible();
     await expect(canvas.queryByText(/nothing was charged/)).toBeNull();
   },
 };
@@ -922,9 +924,9 @@ export const ConfirmBeforePayingGas: Story = {
 };
 
 /**
- * A transfer from a wallet that never confirmed the invoice: Quasar ties it to no invoice and records it as an
- * unmatched transfer, which the seller returns to the wallet that sent it. The invoice stays open: the page says so,
- * and that the confirmed wallet can still pay it. Never "the seller checks your payment".
+ * A transfer from a wallet that never confirmed the invoice: Quasar ties it to no invoice and records it for the seller
+ * as an unmatched transfer, which the buyer asks the seller to get back. The invoice stays open: the page says so, and
+ * that the confirmed wallet can still pay it. Never "the seller checks your payment".
  */
 export const UnmatchedTransfer: Story = {
   args: {
@@ -948,7 +950,9 @@ export const UnmatchedTransfer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByText(/returns it to the wallet that sent it, and you can still pay this invoice/),
+      await canvas.findByText(
+        /to get it back, contact Acme Labs with the transaction hash\. You can still pay this invoice/,
+      ),
     ).toBeVisible();
   },
 };
@@ -1379,5 +1383,5 @@ export const PageUnderpaid: Story = onPage(Underpaid);
 /** The payment page of an invoice that expired. */
 export const PageExpired: Story = onPage(Expired);
 
-/** The payment page after a transfer from another wallet, which the seller returns. */
+/** The payment page after a transfer from another wallet, which Quasar records for the seller. */
 export const PageUnmatchedTransfer: Story = onPage(UnmatchedTransfer);

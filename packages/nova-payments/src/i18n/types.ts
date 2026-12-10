@@ -341,8 +341,9 @@ export type NovaPaymentsLabels = {
     /**
      * Instead of `mismatch` when the transaction is an unmatched transfer at another invoice of the seller, refunded
      * only (`tx_already_used` with `unmatched`): it pays neither invoice, so never say that it pays one: `{merchant}`
-     * (default: `This transaction is tied to another invoice; {merchant} returns it to the wallet that sent it. It does
-     * not count for this invoice. If it was your payment for this one, contact {merchant} with the transaction hash.`)
+     * (default: `This transaction is tied to another invoice; Quasar records it for {merchant} as a transfer that did
+     * not pay that invoice. It does not count for this invoice. To get it back, or if it was your payment for this one,
+     * contact {merchant} with the transaction hash.`)
      */
     mismatchUnmatchedElsewhere: string;
     /**
@@ -353,11 +354,10 @@ export type NovaPaymentsLabels = {
      */
     mismatchOtherWallet: string;
     /**
-     * Instead of `mismatchOtherWallet` when Quasar recorded the transfer as an unmatched transfer, which the seller
-     * returns:
-     * `{merchant}` (default: `This transfer came from a wallet that did not confirm this invoice, so it does not pay
-     * it. {merchant} returns it to the wallet that sent it, and you can still pay this invoice from the wallet that
-     * confirmed it.`)
+     * Instead of `mismatchOtherWallet` when Quasar recorded the transfer as an unmatched transfer: `{merchant}`
+     * (default: `This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Quasar
+     * records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant} with
+     * the transaction hash. You can still pay this invoice from the wallet that confirmed it.`)
      */
     mismatchOtherWalletUnmatched: string;
     /** A payment sent under an earlier price of the invoice: `{merchant}`. */
@@ -365,11 +365,12 @@ export type NovaPaymentsLabels = {
     /** A part past what the invoice takes: `{merchant}`. */
     mismatchTooManyParts: string;
     /**
-     * Instead of `mismatch` for a Solana Pay transfer without the invoice's reference whose amount alone does not tie it
-     * to the invoice, which Quasar records on this invoice as an unmatched transfer for a refund (`reference_missing`
-     * with `unmatched`): never say that another invoice has it: `{merchant}` (default: `This transfer arrived without the Solana Pay reference of this
-     * invoice, and its amount alone does not tie it to the invoice, so it does not pay it. {merchant} returns it to the
-     * wallet that sent it, and you can still pay the invoice.`)
+     * Instead of `mismatch` for a Solana Pay transfer without the invoice's reference whose amount alone does not tie
+     * it to the invoice, which Quasar records on this invoice as an unmatched transfer (`reference_missing` with
+     * `unmatched`): never say that another invoice has it: `{merchant}` (default: `This transfer arrived without the
+     * Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it.
+     * Quasar records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant}
+     * with the transaction hash. You can still pay the invoice.`)
      */
     mismatchNoReferenceUnmatched: string;
     /** Button after a failed transaction (default: `Pay again`) */
@@ -604,8 +605,9 @@ export type NovaPaymentsLabels = {
     /**
      * Instead of `canClose` once the deadline passed while a payment this page handed over at or after the deadline, or
      * at a time it does not know (it was reloaded), is on its way and the invoice is still `open` or `underpaid`:
-     * `{merchant}` (default: `Your payment is being confirmed. If it arrives after the invoice closes, {merchant}
-     * accepts it or returns it.`)
+     * `{merchant}` (default: `Your payment is being confirmed. If it arrives after the invoice closes, it is recorded
+     * and shown to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction
+     * hash from your wallet.`)
      */
     pastDeadline: string;
     /**
@@ -687,7 +689,10 @@ export type NovaPaymentsLabels = {
      * invoice can no longer be paid here.`)
      */
     underpaidClosed: string;
-    /** With it, when the merchant can refund: `{date}`, `{merchant}` (default: `After {date}, {merchant} can refund what arrived.`) */
+    /**
+     * With it, from when to ask the merchant for what arrived: `{date}`, `{merchant}` (default: `To get back what
+     * arrived, contact {merchant} after {date}, with the transaction hash from your wallet.`)
+     */
     underpaidClosedRefund: string;
     /**
      * In an asset that moves against the invoice currency, once the rate ended: `{merchant}` (default: `The rate of this
@@ -715,15 +720,18 @@ export type NovaPaymentsLabels = {
     reviewLate: string;
     /** Reason `overpaid`: `{merchant}` */
     reviewOverpaid: string;
-    /** Reason `quote_expired`: `{merchant}` (default: `The payment arrived after the price lock ran out. {merchant} accepts it or returns it.`) */
+    /**
+     * Reason `quote_expired`: `{merchant}` (default: `The payment arrived after the price lock ran out. It is recorded
+     * and waits for {merchant} to decide what happens to it.`)
+     */
     reviewQuoteExpired: string;
     /**
      * Reason `unverified_arrival`, coin a contract sent to the invoice's own address inside its own call: `{merchant}`
-     * (default: `The money reached the address of this invoice, but it cannot be confirmed automatically. {merchant}
-     * checks it and credits it.`)
+     * (default: `The money reached the address of this invoice, but it cannot be confirmed automatically. It is
+     * recorded and waits for {merchant} to check it.`)
      */
     reviewUnverifiedArrival: string;
-    /** Under it (default: `The seller contacts you if anything is needed.`) */
+    /** Under it (default: `For questions, contact the seller with the transaction hash from your wallet.`) */
     reviewNote: string;
     /** Heading of a refunded invoice (default: `Refunded`) */
     refundedTitle: string;
@@ -739,7 +747,10 @@ export type NovaPaymentsLabels = {
     expiredPartNoAmount: string;
     /** The seller closed an invoice that received part of its payment: `{merchant}`, `{amount}`. */
     closedPartText: string;
-    /** Under it: `{merchant}` (default: `{merchant} can refund it to the wallet that paid; contact {merchant}.`) */
+    /**
+     * Under it: `{merchant}` (default: `To get it back, contact {merchant} with the transaction hash from your
+     * wallet.`)
+     */
     expiredPartRefund: string;
     /** Under it */
     expiredNote: string;
@@ -747,22 +758,24 @@ export type NovaPaymentsLabels = {
      * Under a payment on its way to an invoice that has expired (the confirm step), and instead of `expiredText` and
      * `expiredNote` once this page no longer follows it: `{merchant}`. Quasar records a payment that arrives after the
      * invoice closed for the seller to review (default: `The invoice closed before your payment was confirmed. If it
-     * arrives, it is recorded and shown to {merchant}, who accepts it or returns it.`)
+     * arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact
+     * {merchant} with the transaction hash from your wallet.`)
      */
     expiredWhileConfirming: string;
     /**
      * Instead of `expiredText` and `expiredNote` when the invoice expired after the checkout showed a QR code, which
-     * the buyer may have paid with from a phone: `{merchant}` (default: `If you paid with the QR code, {merchant}
-     * accepts the payment when it arrives or returns it.`)
+     * the buyer may have paid with from a phone: `{merchant}` (default: `If you paid with the QR code, the money went
+     * to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from
+     * your wallet.`)
      */
     expiredAfterQr: string;
     /**
      * Instead of `expiredText` and `expiredNote` when the invoice expired after Quasar could not confirm a payment it
      * still reads again (not found, no receipt in time, replaced: the checkout store's `error.rechecked`), or while it
      * reports a payment it reads again, which may still arrive: `{merchant}`. Quasar reads such a payment again for up
-     * to 24 hours after it learned of it (default: `Your payment could not be confirmed yet.
-     * Check your wallet: if the payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and
-     * shown to {merchant}, who accepts it or returns it.`)
+     * to 24 hours after it learned of it (default: `Your payment could not be confirmed yet. Check your wallet: if the
+     * payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and shown to {merchant}, who
+     * decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.`)
      */
     expiredUnconfirmed: string;
     /**
@@ -822,7 +835,10 @@ export type NovaPaymentsLabels = {
      * `{merchant}` (default: `The network confirmed your payment, but Quasar has not recorded it. Do not pay again;
      * contact {merchant} with the transaction hash.`)
      */
-    /** Coin reached the invoice's own address inside a contract's call, which Quasar cannot confirm: the money arrived, the seller checks it and credits it, and the buyer does not pay again. */
+    /**
+     * Coin reached the invoice's own address inside a contract's call, which Quasar cannot confirm: the money arrived,
+     * is recorded and waits for the seller to check it, and the buyer does not pay again.
+     */
     unconfirmedArrivedUnverified: string;
     unconfirmedSettlementFailed: string;
     /**
@@ -872,15 +888,17 @@ export type NovaPaymentsLabels = {
     /** Its text: `{merchant}` (default: `{merchant} cancelled it; nothing was charged.`) */
     cancelledText: string;
     /**
-     * Instead of `cancelledText` while a payment may still arrive (on its way, not confirmed yet, read again by Quasar),
-     * which Quasar records for the seller to review: `{merchant}` (default: `{merchant} cancelled it. If your payment
-     * arrives, it is recorded and shown to {merchant}, who accepts it or returns it.`)
+     * Instead of `cancelledText` while a payment may still arrive (on its way, not confirmed yet, read again by
+     * Quasar), which Quasar records for the seller to review: `{merchant}` (default: `{merchant} cancelled it. If your
+     * payment arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact
+     * {merchant} with the transaction hash from your wallet.`)
      */
     cancelledWhilePaying: string;
     /**
-     * Instead of `cancelledText` when the invoice was cancelled after the checkout showed a QR code, which the buyer may
-     * have paid with from a phone: `{merchant}` (default: `{merchant} cancelled it. If you paid with the QR code,
-     * {merchant} accepts the payment when it arrives or returns it.`)
+     * Instead of `cancelledText` when the invoice was cancelled after the checkout showed a QR code, which the buyer
+     * may have paid with from a phone: `{merchant}` (default: `{merchant} cancelled it. If you paid with the QR code,
+     * the money went to {merchant}, who decides what happens to it. For questions, contact {merchant} with the
+     * transaction hash from your wallet.`)
      */
     cancelledAfterQr: string;
     /** Heading of a corrected invoice: `{merchant}` (default: `{merchant} corrected this invoice`) */

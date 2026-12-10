@@ -167,17 +167,17 @@ export const zhCNLabels: NovaPaymentsLabels = {
     mismatch: '此交易未支付该发票。如果有款项从您的钱包转出，请联系 {merchant}。',
     mismatchTakenElsewhere: '此交易支付的是另一张发票。如果这是您对此发票的付款，请提供交易哈希联系 {merchant}。',
     mismatchUnmatchedElsewhere:
-      '此交易已关联到另一张发票，{merchant} 会将其退回到发送它的钱包。它不计入此发票。如果这是您对此发票的付款，请提供交易哈希联系 {merchant}。',
+      '此交易已关联到另一张发票，Quasar 会为 {merchant} 将其记录为未支付该发票的转账。它不计入此发票。如需取回款项，或这是您对此发票的付款，请提供交易哈希联系 {merchant}。',
     mismatchOtherWallet:
       '此转账来自未确认此发票的钱包，因此不支付此发票。如果有款项从您的钱包转出，请联系 {merchant}。',
     mismatchOtherWalletUnmatched:
-      '此转账来自未确认此发票的钱包，因此不支付此发票。{merchant} 会将其退回到发送它的钱包，您仍可使用已确认此发票的钱包支付此发票。',
+      '此转账来自未确认此发票的钱包，因此不支付此发票。Quasar 会为 {merchant} 将其记录为未支付此发票的转账；如需取回款项，请提供交易哈希联系 {merchant}。您仍可使用已确认此发票的钱包支付此发票。',
     mismatchChargeUnmatched:
-      '此付款是按此发票先前的价格发送的，因此不计入此发票。{merchant} 会将其退回您的钱包，您仍可支付此发票。',
+      '此付款是按此发票先前的价格发送的，因此不计入此发票。Quasar 会为 {merchant} 将其记录为未支付此发票的转账；如需取回款项，请提供交易哈希联系 {merchant}。您仍可支付此发票。',
     mismatchTooManyParts:
-      '此发票接受的部分付款已达上限，因此这笔转账不计入此发票。{merchant} 会将其退回您的钱包；请一次发送全部余额。',
+      '此发票接受的部分付款已达上限，因此这笔转账不计入此发票。Quasar 会为 {merchant} 将其记录为未支付此发票的转账；如需取回款项，请提供交易哈希联系 {merchant}。请一次发送全部余额。',
     mismatchNoReferenceUnmatched:
-      '此转账没有携带此发票的 Solana Pay 付款参考信息，仅凭金额也无法将其与此发票对应，因此不计入此发票。{merchant} 会将其退回到发送它的钱包，您仍可支付此发票。',
+      '此转账没有携带此发票的 Solana Pay 付款参考信息，仅凭金额也无法将其与此发票对应，因此不计入此发票。Quasar 会为 {merchant} 将其记录为未支付此发票的转账；如需取回款项，请提供交易哈希联系 {merchant}。您仍可支付此发票。',
     payAgain: '再次付款',
     unsupported: '{wallet} 无法完成此笔付款。',
     wrongCluster: '{wallet} 处于其他网络，因此未完成任何付款。请将其切换到 {network} 后重新付款。',
@@ -276,7 +276,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     from: '发送方',
     canClose: '您可以关闭此窗口：付款会继续进行。如需返回，请打开同一链接：发票付款完成后，此页面会显示收据。',
     afterDeadline: '您的付款已在截止时间前发送，正在确认中。',
-    pastDeadline: '您的付款正在确认中。如果付款在发票关闭后到账，{merchant} 会接受或退回这笔款项。',
+    pastDeadline:
+      '您的付款正在确认中。如果付款在发票关闭后到账，将被记录并显示给 {merchant}，由其决定如何处理这笔款项。如有疑问，请提供钱包中的交易哈希联系 {merchant}。',
     invoicePayment: '此发票已有一笔付款正在处理中。请等待其确认后再重新付款。',
     viewOnExplorer: '在区块浏览器中查看',
     copyHash: '复制交易',
@@ -315,18 +316,18 @@ export const zhCNLabels: NovaPaymentsLabels = {
     underpaidRest: '请从同一个钱包在 {network} 上发送剩余的 {rest}。',
     underpaidNote: '在剩余款项到账之前，{merchant} 会将此发票视为未付清。发票在 {date} 之前仍可支付。',
     underpaidClosed: '此发票的剩余款项已无法在此支付。',
-    underpaidClosedRefund: '{date} 之后，{merchant} 可以退还已到账的款项。',
+    underpaidClosedRefund: '如需取回已到账的款项，请在 {date} 之后提供钱包中的交易哈希联系 {merchant}。',
     underpaidRateEnded: '此发票的汇率已失效，因此现在支付的剩余款项需等待 {merchant} 接受。',
     underpaidBlocked: '此钱包未通过钱包检查，因此无法支付剩余款项。请联系 {merchant}。',
     payRestFirstWallet: '只有最先付款的钱包 {wallet} 才能支付剩余款项。请连接该钱包后支付。',
     payRest: '支付剩余款项',
     reviewTitle: '已收到付款，{merchant} 正在核查',
     reviewScreening: '{merchant} 会在确认订单之前核查这笔付款。',
-    reviewLate: '付款在发票关闭后才到账。{merchant} 会接受或退回这笔款项。',
-    reviewOverpaid: '您发送的金额超过了发票金额。{merchant} 会确认订单，或将差额退回您的钱包。',
-    reviewQuoteExpired: '付款在价格锁定到期后才到账。{merchant} 会接受或退回这笔款项。',
-    reviewUnverifiedArrival: '款项已到达此账单的地址，但无法自动确认。{merchant} 会核实并入账。',
-    reviewNote: '如有需要，卖方会与您联系。',
+    reviewLate: '付款在发票关闭后才到账。该付款已被记录，正在等待 {merchant} 决定如何处理。',
+    reviewOverpaid: '您发送的金额超过了发票金额。该付款已被记录，正在等待 {merchant} 决定如何处理。',
+    reviewQuoteExpired: '付款在价格锁定到期后才到账。该付款已被记录，正在等待 {merchant} 决定如何处理。',
+    reviewUnverifiedArrival: '款项已到达此发票的地址，但无法自动确认。该款项已被记录，正在等待 {merchant} 核实。',
+    reviewNote: '如有疑问，请提供钱包中的交易哈希联系卖方。',
     refundedTitle: '已退款',
     refundedText: '{merchant} 已退还此发票的款项：{amount} {currency}。',
     expiredTitle: '此发票已过期',
@@ -334,13 +335,14 @@ export const zhCNLabels: NovaPaymentsLabels = {
     expiredPartText: '付款截止时间为 {date}。已收到部分付款：{amount}。',
     expiredPartNoAmount: '付款截止时间为 {date}。已收到部分付款。',
     closedPartText: '{merchant} 已关闭此发票。已收到 {amount} 付款。',
-    expiredPartRefund: '{merchant} 可以将这笔款项退回付款钱包；请联系 {merchant}。',
-    expiredNote: '截止时间之后发送的付款仍会到达卖方，由卖方接受或退款。',
+    expiredPartRefund: '如需取回这笔款项，请提供钱包中的交易哈希联系 {merchant}。',
+    expiredNote: '截止时间之后发送的付款仍会到达卖方，且只有卖方可以退回：Quasar 不持有任何资金。',
     expiredWhileConfirming:
-      '发票在您的付款确认之前已关闭。如果付款到账，将被记录并显示给 {merchant}，由其接受或退回这笔款项。',
-    expiredAfterQr: '如果您已通过二维码付款，{merchant} 会在款项到账后接受或退回这笔款项。',
+      '发票在您的付款确认之前已关闭。如果付款到账，将被记录并显示给 {merchant}，由其决定如何处理这笔款项。如有疑问，请提供钱包中的交易哈希联系 {merchant}。',
+    expiredAfterQr:
+      '如果您已通过二维码付款，款项已转给 {merchant}，由其决定如何处理。如有疑问，请提供钱包中的交易哈希联系 {merchant}。',
     expiredUnconfirmed:
-      '暂时无法确认您的付款。请检查您的钱包：如果款项已从钱包转出，Quasar 会在 24 小时内再次核查。如果付款到账，将被记录并显示给 {merchant}，由其接受或退回这笔款项。',
+      '暂时无法确认您的付款。请检查您的钱包：如果款项已从钱包转出，Quasar 会在 24 小时内再次核查。如果付款到账，将被记录并显示给 {merchant}，由其决定如何处理这笔款项。如有疑问，请提供钱包中的交易哈希联系 {merchant}。',
     unconfirmedTitle: '无法确认您的付款',
     unconfirmedText: '重新付款前请检查您的钱包：您的付款可能仍在途中。',
     unconfirmedNote: 'Quasar 会在 24 小时内再次核查您的付款。如果付款到账，将被记录并显示给 {merchant}。',
@@ -357,7 +359,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
       '自得知这笔付款起，Quasar 会读取一周，如果它成功就会记录。请检查您的钱包；如果款项已转出且需要帮助，请提供此交易哈希联系 {merchant}。',
     unconfirmedNonceSpent:
       '您的钱包把这笔交易的编号用于了另一笔交易，Quasar 无法找到它，因此款项可能已离开您的钱包。暂时不要再次付款。如果您加速了它，请在下方填写其哈希；否则请携带此交易哈希联系 {merchant}。',
-    unconfirmedArrivedUnverified: '款项已到达此账单的地址，但无法自动确认。卖家会核实并入账。请勿再次付款。',
+    unconfirmedArrivedUnverified:
+      '款项已到达此发票的地址，但无法自动确认。该款项已被记录，正在等待卖方核实。在卖方答复之前，请勿再次付款。',
     unconfirmedSettlementFailed: '网络已确认您的付款，但 Quasar 未记录。请勿再次付款；请提供交易哈希联系 {merchant}。',
     unconfirmedSettlementRetrying:
       '网络已确认您的付款，但 Quasar 尚未记录。Quasar 会在得知这笔付款后的 30 天内每天重试。请勿再次付款；请提供交易哈希联系 {merchant}。',
@@ -371,8 +374,9 @@ export const zhCNLabels: NovaPaymentsLabels = {
     cancelledTitle: '此发票已取消',
     cancelledText: '{merchant} 已取消此发票；您没有被扣款。',
     cancelledWhilePaying:
-      '{merchant} 已取消此发票。如果您的付款到账，将被记录并显示给 {merchant}，由其接受或退回这笔款项。',
-    cancelledAfterQr: '{merchant} 已取消此发票。如果您已通过二维码付款，{merchant} 会在款项到账后接受或退回这笔款项。',
+      '{merchant} 已取消此发票。如果您的付款到账，将被记录并显示给 {merchant}，由其决定如何处理这笔款项。如有疑问，请提供钱包中的交易哈希联系 {merchant}。',
+    cancelledAfterQr:
+      '{merchant} 已取消此发票。如果您已通过二维码付款，款项已转给 {merchant}，由其决定如何处理。如有疑问，请提供钱包中的交易哈希联系 {merchant}。',
     replacedTitle: '{merchant} 已更正此发票',
     replacedText: '{number} 已替代此发票。此发票无法再支付。',
     replacedPaid: '已经付款？您的付款已转到新发票。',

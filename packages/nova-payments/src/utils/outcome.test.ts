@@ -189,14 +189,14 @@ describe('methodErrorText', () => {
   });
 
   // A transfer from a wallet that did not confirm the invoice is an unmatched transfer: the invoice stays payable
-  it('says that the seller returns an unmatched transfer, and that the confirmed wallet can still pay the invoice', () => {
+  it('says that Quasar records an unmatched transfer for the seller, and that the confirmed wallet can still pay', () => {
     const unmatched = methodErrorText(
       { code: 'payment_mismatch', message: 'raw', reason: 'payer_unconfirmed', unmatched: true } as never,
       defaultLabels,
       'Cosmos',
     );
     expect(unmatched).toBe(
-      'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Cosmos returns it to the wallet that sent it, and you can still pay this invoice from the wallet that confirmed it.',
+      'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Quasar records it for Cosmos as a transfer that did not pay this invoice; to get it back, contact Cosmos with the transaction hash. You can still pay this invoice from the wallet that confirmed it.',
     );
     // Without an unmatched transfer nothing promises a refund
     const plain = methodErrorText(
@@ -209,14 +209,14 @@ describe('methodErrorText', () => {
 
   // Phantom dropped the Solana Pay reference. Recorded on this invoice, the transfer read as "tied to another
   // invoice", which sent the buyer looking for an invoice that does not exist
-  it('says that a Solana Pay transfer recorded for its missing reference is returned, never tied to another invoice', () => {
+  it('says that a Solana Pay transfer without its reference is recorded for the seller, never tied to another invoice', () => {
     const unmatched = methodErrorText(
       { code: 'payment_mismatch', message: 'raw', reason: 'reference_missing', unmatched: true } as never,
       defaultLabels,
       'Cosmos',
     );
     expect(unmatched).toBe(
-      'This transfer arrived without the Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it. Cosmos returns it to the wallet that sent it, and you can still pay the invoice.',
+      'This transfer arrived without the Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it. Quasar records it for Cosmos as a transfer that did not pay this invoice; to get it back, contact Cosmos with the transaction hash. You can still pay the invoice.',
     );
     expect(unmatched).not.toMatch(/another invoice/);
     // Without an unmatched transfer nothing promises a refund
@@ -236,7 +236,7 @@ describe('methodErrorText', () => {
       'Cosmos',
     );
     expect(text).toBe(
-      'This transaction is tied to another invoice; Cosmos returns it to the wallet that sent it. It does not count for this invoice. If it was your payment for this one, contact Cosmos with the transaction hash.',
+      'This transaction is tied to another invoice; Quasar records it for Cosmos as a transfer that did not pay that invoice. It does not count for this invoice. To get it back, or if it was your payment for this one, contact Cosmos with the transaction hash.',
     );
     expect(text).not.toMatch(/\bpays\b/);
   });
@@ -310,7 +310,7 @@ describe('a transfer from a wallet that did not confirm the invoice', () => {
   const OTHER_WALLET =
     'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. If money left your wallet, contact Cosmos.';
 
-  it('never promises a refund: without an unmatched transfer, nothing says the seller returns it', () => {
+  it('never promises a refund: without an unmatched transfer, nothing says Quasar records it for the seller', () => {
     for (const reason of ['payer_mismatch', 'payer_unconfirmed']) {
       const error = { code: 'payment_mismatch', message: '', reason } as never;
       expect(methodErrorText(error, defaultLabels, 'Cosmos')).toBe(OTHER_WALLET);
