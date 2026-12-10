@@ -125,7 +125,7 @@ Whether the buyer ticked the merchant's consent (`checkout.consent`).
 
 > **destroy**: () => `void`
 
-Defined in: [checkout/store.ts:504](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L504)
+Defined in: [checkout/store.ts:505](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L505)
 
 Stops following the invoice (closes the event stream or the reads). Call it when the page goes away.
 
@@ -271,7 +271,7 @@ The chosen payment method.
 
 > **payAgain**: () => `void`
 
-Defined in: [checkout/store.ts:502](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L502)
+Defined in: [checkout/store.ts:503](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L503)
 
 Goes back to the payment from `unconfirmed`, once the buyer checked that the payment did not leave the wallet:
 `awaitingPayment` while the locked quote is valid, `underpaid` for the rest of an underpaid invoice, otherwise
@@ -440,7 +440,7 @@ Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentO
 
 > **relayFromPage**: (`signature`, `send`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:494](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L494)
+Defined in: [checkout/store.ts:495](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L495)
 
 Pays the quote without gas from the page's one-time account, and Quasar signs nothing for it: Quasar takes the
 payer's signature of `quote.gasless.relay.typedData` (`POST relay/authorize`) and answers the one call to make;
@@ -455,7 +455,8 @@ itself ([CheckoutState.relay](#relay)).
 
 `string`
 
-The 65-byte EIP-712 signature.
+The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed smart wallet
+  (ERC-1271).
 
 ##### send
 

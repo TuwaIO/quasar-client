@@ -486,7 +486,8 @@ export interface CheckoutState {
    * Quasar answers the same call. An engine without the route (a 404 with no Payments code) relays the signature
    * itself ({@link CheckoutState.relay}).
    *
-   * @param signature - The 65-byte EIP-712 signature.
+   * @param signature - The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed smart wallet
+   *   (ERC-1271).
    * @param send - Sends the call from a one-time account and resolves with the user operation's hash.
    * @returns Whether it was sent; `phase` is then `confirming`. Quasar's refusals set `error`; an error of `send` is
    *   thrown, with the phase as it was.

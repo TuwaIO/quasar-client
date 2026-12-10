@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # CheckoutPayerProof
 
-Defined in: [checkout/types.ts:356](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L356)
+Defined in: [checkout/types.ts:357](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L357)
 
 A wallet that confirmed the invoice ([CheckoutView.payerProofs](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutview--docs#payerproofs)).
 
@@ -14,9 +14,10 @@ A wallet that confirmed the invoice ([CheckoutView.payerProofs](?path=/docs/pack
 
 > **chainId**: `string`
 
-Defined in: [checkout/types.ts:362](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L362)
+Defined in: [checkout/types.ts:366](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L366)
 
-The CAIP-2 network it confirmed on: the only one where an `eip1271` or `eip6492` confirmation counts.
+The CAIP-2 network it confirmed on: the only one where an `eip1271`, `eip6492` or `authorization_eip1271`
+confirmation counts.
 
 ***
 
@@ -24,7 +25,7 @@ The CAIP-2 network it confirmed on: the only one where an `eip1271` or `eip6492`
 
 > **confirmedAt**: `string`
 
-Defined in: [checkout/types.ts:364](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L364)
+Defined in: [checkout/types.ts:368](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L368)
 
 When.
 
@@ -34,7 +35,7 @@ When.
 
 > **kind**: [`PayerProofKind`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payerproofkind--docs)
 
-Defined in: [checkout/types.ts:360](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L360)
+Defined in: [checkout/types.ts:361](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L361)
 
 How it confirmed.
 
@@ -44,6 +45,6 @@ How it confirmed.
 
 > **payer**: `string`
 
-Defined in: [checkout/types.ts:358](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L358)
+Defined in: [checkout/types.ts:359](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L359)
 
 The wallet, as a CAIP-10 account on the network it confirmed on (the EVM address checksummed).

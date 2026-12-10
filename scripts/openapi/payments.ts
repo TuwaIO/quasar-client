@@ -449,7 +449,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       account: z.string().openapi({ description: 'The wallet, as a CAIP-10 account on the network it signed on.' }),
       kind: z.string().openapi({
         description:
-          '`eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` signed the EIP-3009 authorization of a relayed payment.',
+          "`eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` (a wallet's own key) and `authorization_eip1271` (a deployed smart wallet) signed the EIP-3009 authorization of a relayed payment.",
       }),
       chainId: z.string(),
       signature: z.string().nullable(),
@@ -1383,10 +1383,12 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('PaymentInstructions', {
       description: 'What the wallet sends: the exact amount in base units to `to`; Solana transfers carry `reference`.',
     });
-  const PayerProofKind = z.enum(['eoa', 'eip1271', 'eip6492', 'authorization']).openapi('PayerProofKind', {
-    description:
-      'How a wallet confirmed the invoice: `eoa` (an EIP-191 signature, valid on every EVM network), `eip1271` or `eip6492` (a smart wallet whose contract, deployed or not yet, accepted the signature on its network: valid there only), `authorization` (the EIP-3009 authorization of the gasless relay, on every EVM network).',
-  });
+  const PayerProofKind = z
+    .enum(['eoa', 'eip1271', 'eip6492', 'authorization', 'authorization_eip1271'])
+    .openapi('PayerProofKind', {
+      description:
+        "How a wallet confirmed the invoice: `eoa` (an EIP-191 signature, valid on every EVM network), `eip1271` or `eip6492` (a smart wallet whose contract, deployed or not yet, accepted the signature on its network: valid there only), `authorization` (the EIP-3009 authorization of the gasless relay, signed by the wallet's own key: valid on every EVM network), `authorization_eip1271` (the same authorization signed by a deployed smart wallet, which its contract and the token accepted on its network: valid there only).",
+    });
   const RejectedPayment = z
     .object({
       txKey: z.string().openapi({
@@ -1890,7 +1892,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`payer_proof_invalid` with `reason` `message_mismatch` (ask for the message again) or `signature_invalid`, `payer_chain_mismatch`, `origin_required`',
         ),
         429: refused(
-          '`rate_limited` (30 smart-wallet checks a minute per app; 10 quotes and confirmations a minute per invoice), `too_many_payers` (more than 5 wallets on the invoice).',
+          "`rate_limited` (5 checks of a smart wallet's signature a minute per invoice and IP address, 300 a minute per app; 10 quotes and confirmations a minute per invoice), `too_many_payers` (more than 5 wallets on the invoice).",
         ),
         503: refused(
           '`payer_proof_unavailable` with `reason` `rpc_failed`: the network of a smart wallet cannot be asked now.',
@@ -1962,10 +1964,17 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     'post',
     '/relay/authorize',
     'Authorize a gasless payment sent by the page',
-    "The signature of `quote.gasless.relay.typedData`, checked against the quote, and nothing is sent: the answer is the one call the page may make, `transferWithAuthorization` of the token with this signature, on the quote's chain. The page sends it from a one-time account (a key it makes for the payment, delegated with EIP-7702 to `Simple7702Account` 0xe6Cae83BdE06E4c305530e199D7217f42808555B of EntryPoint 0.8) through the `paymaster` route, where the merchant's paymaster sponsors exactly that call and the merchant's bundler takes it; Quasar signs nothing and follows the user operation. Asked again before the operation was sent (the page was closed, or its send failed), it answers the same call; once sent, `409 already_relayed`. The signed authorization confirms the wallet for the invoice (`payerProofs`, kind `authorization`).",
+    "The signature of `quote.gasless.relay.typedData`, checked against the quote, and nothing is sent: the answer is the one call the page may make, `transferWithAuthorization` of the token with this signature, on the quote's chain. The page sends it from a one-time account (a key it makes for the payment, delegated with EIP-7702 to `Simple7702Account` 0xe6Cae83BdE06E4c305530e199D7217f42808555B of EntryPoint 0.8) through the `paymaster` route, where the merchant's paymaster sponsors exactly that call and the merchant's bundler takes it; Quasar signs nothing and follows the user operation. Asked again before the operation was sent (the page was closed, or its send failed), it answers the same call; once sent, `409 already_relayed`. The signed authorization confirms the wallet for the invoice (`payerProofs`, kind `authorization`, or `authorization_eip1271` for a deployed smart wallet). A deployed smart wallet's signature (ERC-1271) is checked on the quote's chain first: its contract must confirm it, and the token must take it whole in the overload of `transferWithAuthorization` that takes the signature as `bytes`, which FiatToken v2.2 has (USDC and EURC where their contract runs that version). The answered call is then that overload. A wallet not deployed yet (ERC-6492) cannot pay this way.",
     {
       request: {
-        body: json(z.object({ signature: z.string().openapi({ description: '65-byte EIP-712 signature.' }) })),
+        body: json(
+          z.object({
+            signature: z.string().openapi({
+              description:
+                "The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed smart wallet (ERC-1271), at most 8,192 bytes.",
+            }),
+          }),
+        ),
       },
       responses: {
         200: {
@@ -1978,11 +1987,15 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
             }),
           ),
         },
-        400: invalid('`invalid_signature`'),
-        409: refused('`gasless_unavailable`, `already_relayed`, `quote_required`.'),
+        400: invalid(
+          "`invalid_signature` (neither the payer's own key nor its contract signed it; `details.reason` `token_refused` when the token does not take a smart wallet's signature: a token without the `bytes` overload of FiatToken v2.2, an authorization used already, a balance too short).",
+        ),
+        409: refused(
+          '`gasless_unavailable` (`details.reason` `erc6492_signature` for a wallet not deployed yet, `chain_unavailable` when the network could not be read: try again), `already_relayed`, `quote_required`.',
+        ),
         ...checkoutErrors,
         429: refused(
-          '`sponsorship_limit` (the gas the merchant sponsors per invoice or day is used up: pay with a normal transfer), `rate_limited`.',
+          "`sponsorship_limit` (the gas the merchant sponsors per invoice or day is used up: pay with a normal transfer), `rate_limited` (also past 5 checks of a smart wallet's signature a minute per invoice and IP address, or 300 a minute per app, counted together with `payer-proof`: wait a minute, then try again).",
         ),
       },
     },
@@ -1991,7 +2004,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     'post',
     '/paymaster',
     'ERC-7677 paymaster',
-    "JSON-RPC `pm_getPaymasterStubData` and `pm_getPaymasterData` for the buyer's smart wallet, sponsored when the user operation is exactly the quoted transfer from the quoted wallet, which confirmed the invoice (`payer-proof`; otherwise a JSON-RPC error `-32000` with `data.reason` `payer_proof_required`). For the page's one-time account of a gasless payment (`relay/authorize`) it is also the merchant's bundler: `pm_getPaymasterStubData`, `pm_getPaymasterData`, `eth_estimateUserOperationGas` and `eth_sendUserOperation` (`[userOperation, entryPoint]`) for an operation of an account delegated to `Simple7702Account` whose one call is the authorized one (otherwise `data.reason` `unknown_account` or the refusal of the call), and `pimlico_getUserOperationGasPrice`; the paymaster requests go without the caller's context. Any origin may call it (the wallet calls from its own site).",
+    "JSON-RPC `pm_getPaymasterStubData` and `pm_getPaymasterData` for the buyer's smart wallet, sponsored when the user operation is exactly the quoted transfer from the quoted wallet, which confirmed the invoice (`payer-proof`; otherwise a JSON-RPC error `-32000` with `data.reason` `payer_proof_required`). For the page's one-time account of a gasless payment (`relay/authorize`) it is also the merchant's bundler: `pm_getPaymasterStubData`, `pm_getPaymasterData`, `eth_estimateUserOperationGas` and `eth_sendUserOperation` (`[userOperation, entryPoint]`) for an operation of an account delegated to `Simple7702Account` whose one call is the authorized one (otherwise `data.reason` `unknown_account` or the refusal of the call; `chain_unavailable` when the network could not be read to check a smart wallet's signature again: try again; `rate_limited` past the limit of those checks, as for `relay/authorize`: wait a minute), and `pimlico_getUserOperationGasPrice`; the paymaster requests go without the caller's context. Any origin may call it (the wallet calls from its own site).",
     {
       request: {
         body: json(

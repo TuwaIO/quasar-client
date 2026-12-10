@@ -56,8 +56,8 @@ The domain the message names.
 
 Defined in: [modules/payments/types.ts:492](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L492)
 
-How it confirmed: `eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` signed the EIP-3009
-authorization of a relayed payment.
+How it confirmed: `eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` (a wallet's own key)
+and `authorization_eip1271` (a deployed smart wallet) signed the EIP-3009 authorization of a relayed payment.
 
 ***
 

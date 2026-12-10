@@ -486,8 +486,8 @@ export interface InvoiceWalletConfirmation {
   /** The wallet, as a CAIP-10 account on the network it signed on. */
   account: string;
   /**
-   * How it confirmed: `eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` signed the EIP-3009
-   * authorization of a relayed payment.
+   * How it confirmed: `eoa`, `eip1271` and `eip6492` signed an EIP-4361 message; `authorization` (a wallet's own key)
+   * and `authorization_eip1271` (a deployed smart wallet) signed the EIP-3009 authorization of a relayed payment.
    */
   kind: string;
   /** CAIP-2 chain ID it signed on. */

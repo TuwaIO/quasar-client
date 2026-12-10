@@ -3012,6 +3012,33 @@ describe('createCheckoutStore: the paying wallet confirms the invoice, unmatched
     checkout.getState().destroy();
   });
 
+  it("remembers a relay's authorization a smart wallet signed only on its network, as the wallet's own key everywhere", async () => {
+    const smart = 'eip155:8453:0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa';
+    answer({
+      payerProofs: [
+        {
+          payer: smart,
+          kind: 'authorization_eip1271',
+          chainId: 'eip155:8453',
+          confirmedAt: '2026-10-29T10:01:00.000Z',
+        },
+        { payer: OTHER, kind: 'authorization', chainId: 'eip155:8453', confirmedAt: '2026-10-29T10:02:00.000Z' },
+      ],
+    });
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.getState().selectMethod('ap_evm');
+    checkout.getState().setPayer(smart.toLowerCase());
+    expect(checkout.getState().payerProof).toBe('confirmed');
+    // Its contract and the token took the signature on Base only
+    checkout.getState().selectMethod('ap_eth');
+    checkout.getState().setPayer('eip155:1:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(checkout.getState().payerProof).toBe('required');
+    checkout.getState().setPayer('eip155:1:0x2222222222222222222222222222222222222222');
+    expect(checkout.getState().payerProof).toBe('confirmed');
+    checkout.getState().destroy();
+  });
+
   it('needs no confirmation on Solana, nor before a quote the gasless relay may pay, nor with an older Quasar', async () => {
     answer();
     const checkout = store();

@@ -113,7 +113,7 @@ export interface PaymentsAdapter {
    * Signs the EIP-3009 authorization of a gasless quote (`eth_signTypedData_v4`), with the wallet's prompt.
    *
    * @param params - The typed data and the signer.
-   * @returns The 65-byte signature.
+   * @returns The signature: 65 bytes from a wallet's own key, longer from a smart wallet.
    */
   signTransferAuthorization?: (params: {
     typedData: TransferAuthorizationTypedData;

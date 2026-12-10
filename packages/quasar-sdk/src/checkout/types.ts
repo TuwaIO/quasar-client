@@ -347,10 +347,11 @@ export type PayerProofNeed = 'before_quote' | 'unless_relayed' | 'none';
 /**
  * How a wallet confirmed the invoice: `eoa` (an EIP-191 signature of Quasar's message, which counts on every EVM
  * network), `eip1271` and `eip6492` (a smart wallet's signature its contract accepted, deployed or not yet, which
- * counts on that network only), `authorization` (the EIP-3009 authorization of the invoice's gasless relay, on every
- * EVM network).
+ * counts on that network only), `authorization` (the EIP-3009 authorization of the invoice's gasless relay, signed by
+ * the wallet's own key, which counts on every EVM network), `authorization_eip1271` (the same authorization signed by
+ * a deployed smart wallet, which counts on that network only).
  */
-export type PayerProofKind = 'eoa' | 'eip1271' | 'eip6492' | 'authorization';
+export type PayerProofKind = 'eoa' | 'eip1271' | 'eip6492' | 'authorization' | 'authorization_eip1271';
 
 /** A wallet that confirmed the invoice ({@link CheckoutView.payerProofs}). */
 export interface CheckoutPayerProof {
@@ -358,7 +359,10 @@ export interface CheckoutPayerProof {
   payer: string;
   /** How it confirmed. */
   kind: PayerProofKind;
-  /** The CAIP-2 network it confirmed on: the only one where an `eip1271` or `eip6492` confirmation counts. */
+  /**
+   * The CAIP-2 network it confirmed on: the only one where an `eip1271`, `eip6492` or `authorization_eip1271`
+   * confirmation counts.
+   */
   chainId: string;
   /** When. */
   confirmedAt: string;
