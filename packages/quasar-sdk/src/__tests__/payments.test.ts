@@ -465,6 +465,55 @@ describe('quasar.payments', () => {
     consoleError.mockRestore();
   });
 
+  it('preserves extra refusal fields (reason, hours, retryAfterSeconds) on flat 429 node_daily_limit JSON responses', async () => {
+    const msg = 'No more requests can be accepted for the rest of the day (UTC): try again in 2 h.';
+    // Flat NestJS body with string `error`
+    fetchMock.mockImplementation(async () =>
+      json(
+        {
+          statusCode: 429,
+          error: 'Too Many Requests',
+          code: 'node_daily_limit',
+          reason: 'node_daily_limit',
+          hours: 2,
+          retryAfterSeconds: 7200,
+          message: msg,
+        },
+        429,
+      ),
+    );
+    const withErrorStr = await quasar.payments.listMethods().catch((e: unknown) => e);
+    expect(withErrorStr).toBeInstanceOf(QuasarSDKError);
+    expect(withErrorStr).toMatchObject({
+      status: 429,
+      code: 'node_daily_limit',
+      message: `[Quasar SDK] Request Failed (429): ${msg}`,
+      details: { reason: 'node_daily_limit', hours: 2, retryAfterSeconds: 7200 },
+    });
+
+    // Flat EngineGuard body without `error` field
+    fetchMock.mockImplementation(async () =>
+      json(
+        {
+          code: 'node_daily_limit',
+          reason: 'node_daily_limit',
+          hours: 3,
+          retryAfterSeconds: 10800,
+          message: msg,
+        },
+        429,
+      ),
+    );
+    const withoutErrorStr = await quasar.payments.listMethods().catch((e: unknown) => e);
+    expect(withoutErrorStr).toBeInstanceOf(QuasarSDKError);
+    expect(withoutErrorStr).toMatchObject({
+      status: 429,
+      code: 'node_daily_limit',
+      message: `[Quasar SDK] Request Failed (429): ${msg}`,
+      details: { reason: 'node_daily_limit', hours: 3, retryAfterSeconds: 10800 },
+    });
+  });
+
   it('reads the refusal of a document download too, and the details a refusal adds', async () => {
     fetchMock.mockResolvedValueOnce(
       json({ error: { code: 'document_not_found', message: 'There is no receipt document', retryAfter: 5 } }, 404),

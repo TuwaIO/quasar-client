@@ -93,7 +93,7 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
   if (typeof refusal === 'string') {
     // A NestJS refusal `{ statusCode, error: 'Forbidden', message }` says why in its message
     message = typeof data?.statusCode === 'number' && typeof data.message === 'string' ? data.message : refusal;
-    if (typeof data?.code === 'string') details = { code: data.code };
+    details = flatDetailsOf(data);
   } else if (typeof refusal === 'object' && refusal !== null) {
     const { code, message: text, issues, ...rest } = refusal as Record<string, unknown>;
     if (typeof text === 'string') message = text;
@@ -103,8 +103,9 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
       details: Object.keys(rest).length > 0 ? rest : undefined,
     };
   } else if (typeof data?.message === 'string') {
-    // The engine's own refusals (rate limit, authentication): `{ statusCode, message }`
+    // The engine's own refusals (rate limit, daily node budget, authentication): `{ statusCode?, code?, message, ... }`
     message = data.message;
+    details = flatDetailsOf(data);
   }
 
   // A Payments refusal names itself (`payer_blocked`, `origin_not_allowed`…); only the key check has no code
@@ -113,6 +114,26 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
   }
 
   return new QuasarSDKError(`[Quasar SDK] Request Failed (${status}): ${message}`, status, fetchError, details);
+}
+
+const FLAT_ENVELOPE_KEYS = new Set(['statusCode', 'error', 'message', 'code', 'issues']);
+
+/** Extracts `code`, `issues`, and any remaining refusal fields from a flat JSON error body. */
+function flatDetailsOf(data: Record<string, unknown> | undefined): {
+  code?: string;
+  issues?: QuasarRequestIssue[];
+  details?: Record<string, unknown>;
+} {
+  if (!data) return {};
+  const rest: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!FLAT_ENVELOPE_KEYS.has(key)) rest[key] = value;
+  }
+  return {
+    code: typeof data.code === 'string' ? data.code : undefined,
+    issues: Array.isArray(data.issues) ? (data.issues as QuasarRequestIssue[]) : undefined,
+    details: Object.keys(rest).length > 0 ? rest : undefined,
+  };
 }
 
 /** An error body as an object: parsed JSON, or the bytes of a download decoded and parsed; `undefined` otherwise. */

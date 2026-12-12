@@ -207,7 +207,7 @@ const SolanaTransactionSchema = BaseTransactionSchema.extend({
     .array(z.unknown())
     .optional()
     .openapi({ description: 'Transaction instructions (at most 16 KiB as UTF-8 JSON).' }),
-  recentBlockhash: z.string().max(128).optional().openapi({ description: 'Recent blockhash used.' }),
+  recentBlockhash: z.string().max(256).optional().openapi({ description: 'Recent blockhash used.' }),
   slot: z.number().optional().openapi({ description: 'Slot in which the transaction was processed.' }),
   confirmationStatus: z.enum(['processed', 'confirmed', 'finalized']).optional().openapi({
     description:
@@ -345,6 +345,23 @@ const ErrorResponseSchema = z
   })
   .openapi('ErrorResponse');
 registry.register('ErrorResponse', ErrorResponseSchema);
+
+const RateLimitErrorResponseSchema = ErrorResponseSchema.extend({
+  reason: z.string().optional().openapi({ description: 'Machine reason for the refusal, such as `node_daily_limit`.' }),
+  hours: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .openapi({ description: 'Whole hours remaining until the daily UTC budget resets (`node_daily_limit`).' }),
+  retryAfterSeconds: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .openapi({ description: 'Seconds until the next request may succeed (matches the `Retry-After` header).' }),
+}).openapi('RateLimitErrorResponse');
+registry.register('RateLimitErrorResponse', RateLimitErrorResponseSchema);
 
 // --- The erasure and the export of what an app keeps of a wallet address (the rights of the person behind it) ---
 const ErasedAddressSchema = z.string().min(1).max(100).openapi({
@@ -568,8 +585,8 @@ registry.registerPath({
     },
     429: {
       description:
-        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
-      content: { 'application/json': { schema: ErrorResponseSchema } },
+        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`, `reason`, `hours`, and `retryAfterSeconds`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
+      content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
     },
   },
 });
@@ -620,8 +637,8 @@ registry.registerPath({
     },
     429: {
       description:
-        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
-      content: { 'application/json': { schema: ErrorResponseSchema } },
+        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`, `reason`, `hours`, and `retryAfterSeconds`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
+      content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
     },
   },
 });

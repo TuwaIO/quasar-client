@@ -934,7 +934,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     ),
     429: {
       description:
-        'The rate limit of the organization, or `node_daily_limit` (with `Retry-After`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
+        'The rate limit of the organization, or `node_daily_limit` (with `Retry-After`, `reason`, `hours`, and `retryAfterSeconds`) in Quasar Cloud on billable operations when an unmarked organization hits the daily UTC node units budget (reads and payment/refund submission are unaffected).',
     },
   };
   const invalid = (codes = '') => refused(`\`invalid_request\` with \`issues\`${codes ? `, ${codes}` : ''}.`);
