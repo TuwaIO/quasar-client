@@ -1,0 +1,65 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoiceTransfersPastCapChecks" />
+
+# InvoiceTransfersPastCapChecks
+
+Defined in: [modules/payments/types.ts:696](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L696)
+
+Timestamps and list versions for the first and last list check performed on transfers past a watcher's cap.
+
+## Properties
+
+### firstAt
+
+> **firstAt**: `string`
+
+Defined in: [modules/payments/types.ts:698](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L698)
+
+ISO 8601 timestamp of the first check.
+
+***
+
+### lastAt
+
+> **lastAt**: `string`
+
+Defined in: [modules/payments/types.ts:700](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L700)
+
+ISO 8601 timestamp of the last check.
+
+***
+
+### measures
+
+> **measures**: `object`
+
+Defined in: [modules/payments/types.ts:704](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L704)
+
+FinCEN special-measures list versions (`null` when none or disabled for the app) at the first and last check.
+
+#### first
+
+> **first**: `number` \| `null`
+
+#### last
+
+> **last**: `number` \| `null`
+
+***
+
+### ofac
+
+> **ofac**: `object`
+
+Defined in: [modules/payments/types.ts:702](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L702)
+
+OFAC list sync timestamps (`null` when unavailable) at the first and last check.
+
+#### first
+
+> **first**: `string` \| `null`
+
+#### last
+
+> **last**: `string` \| `null`

@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceSettlement
 
-Defined in: [modules/payments/types.ts:204](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L204)
+Defined in: [modules/payments/types.ts:208](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L208)
 
 The payment that settled an invoice. An invoice paid in parts has several transfers: this names the last one, and
 [InvoiceDetails.payments](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#payments) names them all.
@@ -15,7 +15,7 @@ The payment that settled an invoice. An invoice paid in parts has several transf
 
 > **amountPaid**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:219](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L219)
+Defined in: [modules/payments/types.ts:223](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L223)
 
 Amount received in all, in base units.
 
@@ -25,7 +25,7 @@ Amount received in all, in base units.
 
 > **blockRef**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:217](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L217)
+Defined in: [modules/payments/types.ts:221](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L221)
 
 Block (EVM) or slot (Solana) of the last transfer.
 
@@ -35,7 +35,7 @@ Block (EVM) or slot (Solana) of the last transfer.
 
 > **chainId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:208](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L208)
+Defined in: [modules/payments/types.ts:212](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L212)
 
 CAIP-2 chain ID of the payment.
 
@@ -45,7 +45,7 @@ CAIP-2 chain ID of the payment.
 
 > **methodId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:206](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L206)
+Defined in: [modules/payments/types.ts:210](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L210)
 
 ID of the payment method paid with (see `listMethods`): its token and network read [InvoiceSettlement.amountPaid](#amountpaid).
 
@@ -55,7 +55,7 @@ ID of the payment method paid with (see `listMethods`): its token and network re
 
 > **originWallet**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:221](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L221)
+Defined in: [modules/payments/types.ts:225](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L225)
 
 The address that paid.
 
@@ -65,7 +65,7 @@ The address that paid.
 
 > **overpaid**: `string`
 
-Defined in: [modules/payments/types.ts:227](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L227)
+Defined in: [modules/payments/types.ts:231](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L231)
 
 Base units received beyond what was due; [InvoiceDetails.refundExcess](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#refundexcess) says what of them a refund can return.
 
@@ -75,7 +75,7 @@ Base units received beyond what was due; [InvoiceDetails.refundExcess](?path=/do
 
 > **paidAt**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:223](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L223)
+Defined in: [modules/payments/types.ts:227](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L227)
 
 When it was paid.
 
@@ -85,7 +85,7 @@ When it was paid.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:215](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L215)
+Defined in: [modules/payments/types.ts:219](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L219)
 
 Transaction hash or Solana signature of the last transfer. One transaction may pay several invoices (an exchange's
 batch withdrawal to several invoice addresses): it is then the `txHash` of each. `null` for coin that no

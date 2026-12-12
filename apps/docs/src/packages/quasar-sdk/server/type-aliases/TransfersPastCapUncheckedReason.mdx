@@ -1,0 +1,13 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Type Aliases/TransfersPastCapUncheckedReason" />
+
+# TransfersPastCapUncheckedReason
+
+> **TransfersPastCapUncheckedReason** = `"lists_stale"` \| `"aml_off"` \| `"no_sender"`
+
+Defined in: [modules/payments/types.ts:649](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L649)
+
+Why transfers counted past a watcher's non-paying limit went unchecked against the node's lists: `lists_stale` (the
+node's copy of the OFAC list was missing or over 72 hours old), `aml_off` (the app does not screen wallets), or
+`no_sender` (no transaction names who sent the coin).

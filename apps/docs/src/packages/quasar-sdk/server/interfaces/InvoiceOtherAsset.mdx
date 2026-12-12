@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # InvoiceOtherAsset
 
-Defined in: [modules/payments/types.ts:568](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L568)
+Defined in: [modules/payments/types.ts:572](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L572)
 
 The asset of coin of another asset or network than the invoice's latest quote asked for
 ([InvoiceUnverifiedArrival.otherAsset](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceunverifiedarrival--docs#otherasset)).
@@ -15,7 +15,7 @@ The asset of coin of another asset or network than the invoice's latest quote as
 
 > **assetId**: `string`
 
-Defined in: [modules/payments/types.ts:570](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L570)
+Defined in: [modules/payments/types.ts:574](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L574)
 
 Its CAIP-19 asset ID.
 
@@ -25,7 +25,7 @@ Its CAIP-19 asset ID.
 
 > `optional` **decimals?**: `number`
 
-Defined in: [modules/payments/types.ts:578](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L578)
+Defined in: [modules/payments/types.ts:582](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L582)
 
 Its decimals, given with its symbol.
 
@@ -35,7 +35,7 @@ Its decimals, given with its symbol.
 
 > `optional` **quoted?**: `object`
 
-Defined in: [modules/payments/types.ts:583](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L583)
+Defined in: [modules/payments/types.ts:587](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L587)
 
 What the quote asked for when the coin was told: the asset of its payment method and the method's symbol. A later
 quote does not change it. Absent on coin told before Quasar recorded it.
@@ -54,7 +54,7 @@ quote does not change it. Absent on coin told before Quasar recorded it.
 
 > `optional` **symbol?**: `string`
 
-Defined in: [modules/payments/types.ts:576](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L576)
+Defined in: [modules/payments/types.ts:580](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L580)
 
 Its symbol, where Quasar knows it: a payment method of the app, a built-in preset or the coin of the network.
 Nothing is read from the network, as a token's contract may name itself anything: without a symbol, the amount is

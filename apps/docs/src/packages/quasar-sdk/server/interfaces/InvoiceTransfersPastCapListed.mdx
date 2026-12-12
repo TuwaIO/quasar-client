@@ -1,0 +1,50 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoiceTransfersPastCapListed" />
+
+# InvoiceTransfersPastCapListed
+
+Defined in: [modules/payments/types.ts:670](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L670)
+
+Transfers past a watcher's non-paying limit whose sender appeared on a list kept by the node (OFAC, FinCEN special
+measures or the app's own denied list).
+
+## Properties
+
+### amount
+
+> **amount**: `string`
+
+Defined in: [modules/payments/types.ts:674](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L674)
+
+Their combined amount, in base units of the asset.
+
+***
+
+### count
+
+> **count**: `number`
+
+Defined in: [modules/payments/types.ts:672](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L672)
+
+How many such transfers were counted.
+
+***
+
+### lists
+
+> **lists**: `string`[]
+
+Defined in: [modules/payments/types.ts:678](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L678)
+
+Up to 8 list identifiers that named those senders (for example `ofac`, `merchant`, `fincen:<measure>`).
+
+***
+
+### txHashes
+
+> **txHashes**: `string`[]
+
+Defined in: [modules/payments/types.ts:676](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L676)
+
+Up to the first 20 transaction hashes or Solana signatures.

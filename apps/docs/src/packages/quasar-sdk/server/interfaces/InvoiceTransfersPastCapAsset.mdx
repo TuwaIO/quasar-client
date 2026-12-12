@@ -1,0 +1,40 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoiceTransfersPastCapAsset" />
+
+# InvoiceTransfersPastCapAsset
+
+Defined in: [modules/payments/types.ts:654](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L654)
+
+The asset of transfers counted past a watcher's non-paying limit ([InvoiceTransfersPastCap.asset](?path=/docs/packages-quasar-sdk-server-interfaces-invoicetransferspastcap--docs#asset)).
+
+## Properties
+
+### assetId
+
+> **assetId**: `string`
+
+Defined in: [modules/payments/types.ts:656](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L656)
+
+Its CAIP-19 asset ID.
+
+***
+
+### decimals?
+
+> `optional` **decimals?**: `number`
+
+Defined in: [modules/payments/types.ts:663](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L663)
+
+Its decimals, given with its symbol.
+
+***
+
+### symbol?
+
+> `optional` **symbol?**: `string`
+
+Defined in: [modules/payments/types.ts:661](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L661)
+
+Its symbol where Quasar knows it from a payment method of the app, a built-in preset or the native coin of the
+network. Absent for unknown tokens, whose amount is in base units of the contract named in `assetId`.

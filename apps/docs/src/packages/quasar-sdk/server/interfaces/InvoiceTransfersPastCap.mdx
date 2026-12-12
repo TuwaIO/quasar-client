@@ -1,0 +1,122 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoiceTransfersPastCap" />
+
+# InvoiceTransfersPastCap
+
+Defined in: [modules/payments/types.ts:712](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L712)
+
+Non-paying transfers to an invoice counted by asset once a watcher passed its per-invoice non-paying limit. Transfers
+that pay the invoice still pass as usual; further non-paying transfers are summarized here rather than tracked one by
+one.
+
+## Properties
+
+### amount
+
+> **amount**: `string`
+
+Defined in: [modules/payments/types.ts:720](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L720)
+
+Combined amount of those transfers, in base units of `asset`.
+
+***
+
+### asset
+
+> **asset**: [`InvoiceTransfersPastCapAsset`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicetransferspastcapasset--docs)
+
+Defined in: [modules/payments/types.ts:716](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L716)
+
+The asset that arrived, with any known symbol and decimals.
+
+***
+
+### checks?
+
+> `optional` **checks?**: [`InvoiceTransfersPastCapChecks`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicetransferspastcapchecks--docs)
+
+Defined in: [modules/payments/types.ts:737](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L737)
+
+Timestamps and list versions of the first and last sender checks, when any check ran.
+
+***
+
+### count
+
+> **count**: `number`
+
+Defined in: [modules/payments/types.ts:718](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L718)
+
+How many transfers were counted.
+
+***
+
+### firstBlock
+
+> **firstBlock**: `string`
+
+Defined in: [modules/payments/types.ts:722](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L722)
+
+First block (EVM) or slot (Solana) seen among them.
+
+***
+
+### incomplete?
+
+> `optional` **incomplete?**: `true`
+
+Defined in: [modules/payments/types.ts:731](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L731)
+
+Set when more transfers arrived than the watcher could safely remember without double-counting (such as past the
+per-invoice seen-signature cap on Solana Pay): additional transfers are not added to `count` or `amount`.
+
+***
+
+### lastBlock
+
+> **lastBlock**: `string`
+
+Defined in: [modules/payments/types.ts:724](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L724)
+
+Last block (EVM) or slot (Solana) seen among them.
+
+***
+
+### listed?
+
+> `optional` **listed?**: [`InvoiceTransfersPastCapListed`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicetransferspastcaplisted--docs)
+
+Defined in: [modules/payments/types.ts:733](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L733)
+
+Summary of transfers whose sender appeared on a node list.
+
+***
+
+### source
+
+> **source**: [`TransfersPastCapSource`](?path=/docs/packages-quasar-sdk-server-type-aliases-transferspastcapsource--docs)
+
+Defined in: [modules/payments/types.ts:714](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L714)
+
+Which watcher counted them, indicating whether the asset reached the invoice's own address or the payout wallet.
+
+***
+
+### txHashes
+
+> **txHashes**: `string`[]
+
+Defined in: [modules/payments/types.ts:726](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L726)
+
+Up to the first 20 transaction hashes or Solana signatures.
+
+***
+
+### unchecked?
+
+> `optional` **unchecked?**: [`InvoiceTransfersPastCapUnchecked`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicetransferspastcapunchecked--docs)
+
+Defined in: [modules/payments/types.ts:735](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L735)
+
+Summary of transfers that could not be checked against the node's lists.
