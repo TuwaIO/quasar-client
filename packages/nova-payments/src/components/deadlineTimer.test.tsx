@@ -67,7 +67,7 @@ describe('the countdown to the deadline', () => {
   });
 
   // Part arrived and the rest cannot be paid here: the time still runs until the invoice closes, and it means a refund
-  it('keeps counting beside a rest that cannot be paid, as the time until the seller can refund', () => {
+  it('keeps counting beside a rest that cannot be paid, as the time until the invoice closes', () => {
     const text = (tree: unknown) =>
       fixture
         .elements(tree)
@@ -78,7 +78,7 @@ describe('the countdown to the deadline', () => {
     const closed = render(DeadlineTimer, {});
     expect(hasTimer(closed)).toBe(true);
     expect(hasTimer(render(CompactSummary, {}))).toBe(true);
-    expect(text(closed)).toContain('Refund possible after');
+    expect(text(closed)).toContain('Invoice closes');
     expect(text(closed)).not.toContain('Payment deadline');
     expect(text(closed)).not.toContain('until');
     unmount();

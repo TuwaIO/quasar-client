@@ -122,9 +122,10 @@ export const itLabels: NovaPaymentsLabels = {
     payeeRefusedTitle: 'Pagamento interrotto',
     payeeRefused:
       "Non è stato possibile confermare che l'indirizzo di destinazione appartenga a {merchant}, quindi questa pagina non lo mostra e non chiede al tuo wallet di pagare. Non è stato inviato nulla. Scegli un altro metodo o contatta {merchant}.",
-    restRateUntil: 'Questo tasso vale fino a {time}. Un pagamento successivo attende che {merchant} lo accetti.',
+    restRateUntil:
+      'Questo tasso vale fino a {time}. Un pagamento successivo viene registrato e attende che {merchant} decida cosa farne.',
     restRateEnded:
-      'Questo tasso è stato bloccato in precedenza, quindi questo pagamento attende che {merchant} lo accetti.',
+      'Questo tasso è stato bloccato in precedenza, quindi questo pagamento viene registrato e attende che {merchant} decida cosa farne.',
     restTimeLeft: "Tempo rimasto per l'invio: {time}",
     transferFee: 'Commissione di trasferimento del token {percent}%',
     merchantReceives: '{merchant} riceve',
@@ -348,14 +349,14 @@ export const itLabels: NovaPaymentsLabels = {
     underpaidClosedRefund:
       "Per riavere quanto ricevuto, contatta {merchant} dopo il {date} indicando l'hash della transazione che trovi nel tuo wallet.",
     underpaidRateEnded:
-      'Il tasso di questa fattura è terminato, quindi il resto pagato ora attende che {merchant} lo accetti.',
+      'Il tasso di questa fattura è terminato, quindi il resto pagato ora viene registrato e attende che {merchant} decida cosa farne.',
     underpaidBlocked:
       'Questo wallet non ha superato il controllo, quindi non può pagare il resto. Contatta {merchant}.',
     payRestFirstWallet:
       'Solo il wallet che ha pagato per primo, {wallet}, può pagare il resto. Collega quel wallet per pagarlo.',
     payRest: 'Paga il resto',
     reviewTitle: 'Pagamento ricevuto, {merchant} lo sta verificando',
-    reviewScreening: "{merchant} verifica il pagamento prima di confermare l'ordine.",
+    reviewScreening: 'Il pagamento è registrato e attende che {merchant} decida cosa farne.',
     reviewLate:
       'Il pagamento è arrivato dopo la chiusura della fattura. È registrato e attende che {merchant} decida cosa farne.',
     reviewOverpaid:
@@ -451,7 +452,7 @@ export const itLabels: NovaPaymentsLabels = {
     refundPolicy: 'Politica di rimborso',
     privacy: 'Privacy',
     payWithin: 'Termine di pagamento',
-    refundAfter: 'Rimborso possibile dopo',
+    refundAfter: 'Chiusura della fattura',
     until: 'fino al {date}',
     minutesLeft: 'Restano {minutes} minuti per pagare',
     oneMinuteLeft: 'Resta 1 minuto per pagare',

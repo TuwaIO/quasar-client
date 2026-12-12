@@ -506,17 +506,19 @@ describe('the rest of an underpaid invoice', () => {
     const received = { status: 'underpaid', amountPaid: '80000000', restPayable: true } as const;
     show('underpaid', { phase: 'underpaid', quote: rest }, received);
     expect(textOf(OutcomeScreen({ kind: 'underpaid' }))).toMatch(
-      /This rate holds until .+\. A payment after that waits for Cosmos to accept it\./,
+      /This rate applies until .+\. A payment after that is recorded and waits for Cosmos to decide what happens to it\./,
     );
     show('pay', { phase: 'awaitingPayment', invoiceStatus: 'underpaid', quote: rest }, received);
-    expect(textOf(render(PayScreen, {}))).toContain('A payment after that waits for Cosmos to accept it.');
+    expect(textOf(render(PayScreen, {}))).toContain(
+      'A payment after that is recorded and waits for Cosmos to decide what happens to it.',
+    );
     unmount();
 
     // Past that time the buyer can still pay, and knows the merchant decides
     const ended = { ...rest, rateHeldUntil: new Date(Date.now() - 60_000).toISOString() };
     show('pay', { phase: 'awaitingPayment', invoiceStatus: 'underpaid', quote: ended }, received);
     expect(textOf(render(PayScreen, {}))).toContain(
-      'This rate was locked earlier, so this payment waits for Cosmos to accept it.',
+      'This rate was locked earlier, so this payment is recorded and waits for Cosmos to decide what happens to it.',
     );
   });
 
@@ -586,8 +588,10 @@ describe('the rest of an underpaid invoice', () => {
       { status: 'underpaid', amountPaid: '80000000', restPayable: true },
     );
     const text = textOf(OutcomeScreen({ kind: 'underpaid' }));
-    expect(text).toContain('The rate of this invoice has ended, so a rest paid now waits for Cosmos to accept it.');
-    expect(text).not.toContain('this payment waits');
+    expect(text).toContain(
+      'The rate of this invoice has ended, so a rest paid now is recorded and waits for Cosmos to decide what happens to it.',
+    );
+    expect(text).not.toContain('this payment is recorded');
   });
 
   it('promises no locked price on a rest in a moving asset: it counts the time to send and says what the rate does', () => {

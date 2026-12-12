@@ -226,11 +226,14 @@ export type NovaPaymentsLabels = {
      */
     payeeRefused: string;
     /**
-     * On a rest in an asset that moves against the invoice currency: `{time}`, `{merchant}` (default: `This rate holds until
-     * {time}. A payment after that waits for {merchant} to accept it.`)
+     * On a rest in an asset that moves against the invoice currency: `{time}`, `{merchant}` (default: `This rate applies
+     * until {time}. A payment after that is recorded and waits for {merchant} to decide what happens to it.`)
      */
     restRateUntil: string;
-    /** The same, past that time: `{merchant}` (default: `This rate was locked earlier, so this payment waits for {merchant} to accept it.`) */
+    /**
+     * The same, past that time: `{merchant}` (default: `This rate was locked earlier, so this payment is recorded and
+     * waits for {merchant} to decide what happens to it.`)
+     */
     restRateEnded: string;
     /** Instead of the price lock on a rest in such an asset: `{time}` (default: `Time left to send: {time}`) */
     restTimeLeft: string;
@@ -696,7 +699,7 @@ export type NovaPaymentsLabels = {
     underpaidClosedRefund: string;
     /**
      * In an asset that moves against the invoice currency, once the rate ended: `{merchant}` (default: `The rate of this
-     * invoice has ended, so a rest paid now waits for {merchant} to accept it.`)
+     * invoice has ended, so a rest paid now is recorded and waits for {merchant} to decide what happens to it.`)
      */
     underpaidRateEnded: string;
     /**
@@ -714,7 +717,10 @@ export type NovaPaymentsLabels = {
     payRest: string;
     /** Heading of a payment under review: `{merchant}` (default: `Payment received, {merchant} is checking it`) */
     reviewTitle: string;
-    /** Reason `screening`, also while the reason is unknown or not read yet: `{merchant}` (default: `{merchant} checks the payment before confirming the order.`) */
+    /**
+     * Reason `screening`, also while the reason is unknown or not read yet: `{merchant}` (default: `The payment is
+     * recorded and waits for {merchant} to decide what happens to it.`)
+     */
     reviewScreening: string;
     /** Reason `late`: `{merchant}` */
     reviewLate: string;
@@ -956,8 +962,8 @@ export type NovaPaymentsLabels = {
     /** Above the countdown, which also shows while the payment confirms (default: `Payment deadline`) */
     payWithin: string;
     /**
-     * Instead of it once the rest of an underpaid invoice cannot be paid: the time still runs until the invoice closes,
-     * and then the seller can refund what arrived (default: `Refund possible after`)
+     * Instead of it once the rest of an underpaid invoice cannot be paid: the time still runs until the invoice closes
+     * (default: `Invoice closes`)
      */
     refundAfter: string;
     /** Under the countdown; `{date}` is the deadline (default: `until {date}`) */

@@ -241,7 +241,9 @@ describe('what the checkout tells the buyer to count on', () => {
 
 /**
  * The seller doing something with the buyer's money in each language of the checkout, the seller its subject: accepting
- * or returning it, refunding or crediting it, confirming the order, contacting the buyer, or being able to refund it.
+ * or returning it, refunding or crediting it, confirming the order, contacting the buyer, or being able to refund it; a
+ * payment that waits for the seller to accept it, a check of the seller before confirming the order, and a refund that
+ * becomes possible after the deadline.
  */
 const SELLER_PROMISES: Record<string, RegExp[]> = {
   en: [
@@ -250,6 +252,9 @@ const SELLER_PROMISES: Record<string, RegExp[]> = {
     /\bcontacts you\b/i,
     /\bcan refund\b/i,
     /\bconfirms the order\b/i,
+    /\bwaits? for\b[^.!?;]*\bto accept\b/i,
+    /\bconfirming the order\b/i,
+    /\brefund possible after\b/i,
   ],
   uk: [
     /(прийме|приймає)[^.!?;]*(або|чи) (поверне|повертає)/iu,
@@ -257,6 +262,9 @@ const SELLER_PROMISES: Record<string, RegExp[]> = {
     /зв[’']яжеться з вами/iu,
     /може повернути/iu,
     /підтвердить замовлення/iu,
+    /чека\p{L}*[^.!?;]*(?<!\p{L})(прийме|приймає|прийняв)(?!\p{L})/iu,
+    /підтвердж\p{L}* замовлення/iu,
+    /повернення можливе/iu,
   ],
   de: [
     /(nimmt[^.!?;]*\ban|annimmt) oder erstattet/iu,
@@ -264,6 +272,9 @@ const SELLER_PROMISES: Record<string, RegExp[]> = {
     /\bmeldet sich\b/iu,
     /\{merchant\} kann|kann \{merchant\}/iu,
     /bestätigt die Bestellung/iu,
+    /\bwartet\b[^.!?;]*\b(annimmt|anzunehmen)\b/iu,
+    /Bestellung bestätigt/iu,
+    /erstattung möglich/iu,
   ],
   es: [
     /\bacepta\b[^.!?;]*\bo (lo|la) (devuelve|reembolsa)\b/iu,
@@ -271,6 +282,9 @@ const SELLER_PROMISES: Record<string, RegExp[]> = {
     /en contacto contigo/iu,
     /\{merchant\} puede/iu,
     /confirma el pedido/iu,
+    /\bespera\b[^.!?;]*\b(lo|la) acepte\b/iu,
+    /confirmar el pedido/iu,
+    /reembolso posible/iu,
   ],
   it: [
     /\baccetta\b[^.!?;]*\bo (lo|la) (restituisce|rimborsa)\b/iu,
@@ -278,8 +292,21 @@ const SELLER_PROMISES: Record<string, RegExp[]> = {
     /ti contatterà/iu,
     /\{merchant\} può/iu,
     /conferma l'ordine/iu,
+    /\battende\b[^.!?;]*\b(lo|la) accetti\b/iu,
+    /confermare l['’]ordine/iu,
+    /rimborso possibile/iu,
   ],
-  'zh-CN': [/接受或退/u, /将(其|差额)退回/u, /与您联系/u, /\{merchant\}\s*可以/u, /核实并入账/u, /会确认订单/u],
+  'zh-CN': [
+    /接受或退/u,
+    /将(其|差额)退回/u,
+    /与您联系/u,
+    /\{merchant\}\s*可以/u,
+    /核实并入账/u,
+    /会确认订单/u,
+    /等待[^。！？；]*接受/u,
+    /确认订单之前/u,
+    /此后可退款/u,
+  ],
 };
 
 // Quasar records a payment and shows it to the seller, who decides what happens to it: the page cannot promise that the

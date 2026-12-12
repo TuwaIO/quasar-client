@@ -121,8 +121,10 @@ export const esLabels: NovaPaymentsLabels = {
     payeeRefusedTitle: 'Pago detenido',
     payeeRefused:
       'No se pudo confirmar que la dirección de destino sea de {merchant}, así que esta página no la muestra ni pide a tu billetera que pague. No se envió nada. Elige otro método o contacta con {merchant}.',
-    restRateUntil: 'Este tipo de cambio es válido hasta {time}. Un pago posterior espera a que {merchant} lo acepte.',
-    restRateEnded: 'Este tipo de cambio se fijó antes, así que este pago espera a que {merchant} lo acepte.',
+    restRateUntil:
+      'Este tipo de cambio es válido hasta {time}. Un pago posterior se registra y espera a que {merchant} decida qué hacer con él.',
+    restRateEnded:
+      'Este tipo de cambio se fijó antes, así que este pago se registra y espera a que {merchant} decida qué hacer con él.',
     restTimeLeft: 'Tiempo restante para enviar: {time}',
     transferFee: 'Comisión de transferencia del token {percent} %',
     merchantReceives: '{merchant} recibe',
@@ -343,14 +345,14 @@ export const esLabels: NovaPaymentsLabels = {
     underpaidClosedRefund:
       'Para recuperar lo que llegó, contacta con {merchant} después del {date} e indica el hash de la transacción que aparece en tu billetera.',
     underpaidRateEnded:
-      'El tipo de cambio de esta factura ha terminado, así que el resto pagado ahora espera a que {merchant} lo acepte.',
+      'El tipo de cambio de esta factura ha terminado, así que el resto pagado ahora se registra y espera a que {merchant} decida qué hacer con él.',
     underpaidBlocked:
       'Esta billetera no superó la comprobación, así que no puede pagar el resto. Contacta con {merchant}.',
     payRestFirstWallet:
       'Solo la billetera que pagó primero, {wallet}, puede pagar el resto. Conecta esa billetera para pagarlo.',
     payRest: 'Pagar el resto',
     reviewTitle: 'Pago recibido, {merchant} lo está revisando',
-    reviewScreening: '{merchant} revisa el pago antes de confirmar el pedido.',
+    reviewScreening: 'El pago está registrado y espera a que {merchant} decida qué hacer con él.',
     reviewLate:
       'El pago llegó después de que se cerrara la factura. Está registrado y espera a que {merchant} decida qué hacer con él.',
     reviewOverpaid:
@@ -447,7 +449,7 @@ export const esLabels: NovaPaymentsLabels = {
     refundPolicy: 'Política de reembolso',
     privacy: 'Privacidad',
     payWithin: 'Plazo de pago',
-    refundAfter: 'Reembolso posible después de',
+    refundAfter: 'Cierre de la factura',
     until: 'hasta el {date}',
     minutesLeft: 'Quedan {minutes} minutos para pagar',
     oneMinuteLeft: 'Queda 1 minuto para pagar',

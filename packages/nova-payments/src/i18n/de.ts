@@ -124,9 +124,10 @@ export const deLabels: NovaPaymentsLabels = {
     payeeRefusedTitle: 'Zahlung gestoppt',
     payeeRefused:
       'Die Empfangsadresse konnte nicht als Adresse von {merchant} bestätigt werden. Diese Seite zeigt sie deshalb nicht an und fordert Ihr Wallet nicht zur Zahlung auf. Es wurde nichts gesendet. Wählen Sie eine andere Methode oder wenden Sie sich an {merchant}.',
-    restRateUntil: 'Dieser Kurs gilt bis {time}. Eine spätere Zahlung wartet darauf, dass {merchant} sie annimmt.',
+    restRateUntil:
+      'Dieser Kurs gilt bis {time}. Eine spätere Zahlung wird erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     restRateEnded:
-      'Dieser Kurs wurde früher festgelegt, daher wartet diese Zahlung darauf, dass {merchant} sie annimmt.',
+      'Dieser Kurs wurde früher festgelegt, daher wird diese Zahlung erfasst; sie wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     restTimeLeft: 'Verbleibende Zeit zum Senden: {time}',
     transferFee: 'Token-Transfergebühr {percent} %',
     merchantReceives: '{merchant} erhält',
@@ -356,14 +357,14 @@ export const deLabels: NovaPaymentsLabels = {
     underpaidClosedRefund:
       'Um den eingegangenen Betrag zurückzubekommen, wenden Sie sich nach {date} mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     underpaidRateEnded:
-      'Der Kurs dieser Rechnung ist abgelaufen, daher wartet ein jetzt gezahlter Rest darauf, dass {merchant} ihn annimmt.',
+      'Der Kurs dieser Rechnung ist abgelaufen, daher wird ein jetzt gezahlter Rest erfasst; er wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     underpaidBlocked:
       'Dieses Wallet hat die Wallet-Prüfung nicht bestanden und kann den Rest daher nicht bezahlen. Wenden Sie sich an {merchant}.',
     payRestFirstWallet:
       'Nur das Wallet, das zuerst bezahlt hat ({wallet}), kann den Rest bezahlen. Verbinden Sie dieses Wallet, um zu zahlen.',
     payRest: 'Rest bezahlen',
     reviewTitle: 'Zahlung eingegangen, {merchant} prüft sie',
-    reviewScreening: '{merchant} prüft die Zahlung, bevor die Bestellung bestätigt wird.',
+    reviewScreening: 'Die Zahlung ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     reviewLate:
       'Die Zahlung ging nach Schließung der Rechnung ein. Sie ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     reviewOverpaid:
@@ -459,7 +460,7 @@ export const deLabels: NovaPaymentsLabels = {
     refundPolicy: 'Erstattungsrichtlinie',
     privacy: 'Datenschutz',
     payWithin: 'Zahlungsfrist',
-    refundAfter: 'Erstattung möglich nach',
+    refundAfter: 'Schließung der Rechnung',
     until: 'bis {date}',
     minutesLeft: 'Noch {minutes} Minuten zum Bezahlen',
     oneMinuteLeft: 'Noch 1 Minute zum Bezahlen',

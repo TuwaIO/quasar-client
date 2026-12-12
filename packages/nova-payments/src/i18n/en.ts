@@ -119,8 +119,10 @@ export const defaultLabels: NovaPaymentsLabels = {
     payeeRefusedTitle: 'Payment stopped',
     payeeRefused:
       "The receiving address could not be confirmed as {merchant}'s, so this page does not show it or ask your wallet to pay. Nothing was sent. Choose another method or contact {merchant}.",
-    restRateUntil: 'This rate holds until {time}. A payment after that waits for {merchant} to accept it.',
-    restRateEnded: 'This rate was locked earlier, so this payment waits for {merchant} to accept it.',
+    restRateUntil:
+      'This rate applies until {time}. A payment after that is recorded and waits for {merchant} to decide what happens to it.',
+    restRateEnded:
+      'This rate was locked earlier, so this payment is recorded and waits for {merchant} to decide what happens to it.',
     restTimeLeft: 'Time left to send: {time}',
     transferFee: 'Token transfer fee {percent}%',
     merchantReceives: '{merchant} receives',
@@ -336,12 +338,13 @@ export const defaultLabels: NovaPaymentsLabels = {
     underpaidClosed: 'The rest of this invoice can no longer be paid here.',
     underpaidClosedRefund:
       'To get back what arrived, contact {merchant} after {date}, with the transaction hash from your wallet.',
-    underpaidRateEnded: 'The rate of this invoice has ended, so a rest paid now waits for {merchant} to accept it.',
+    underpaidRateEnded:
+      'The rate of this invoice has ended, so a rest paid now is recorded and waits for {merchant} to decide what happens to it.',
     underpaidBlocked: 'This wallet did not pass the wallet check, so it cannot pay the rest. Contact {merchant}.',
     payRestFirstWallet: 'Only the wallet that paid first, {wallet}, can pay the rest. Connect that wallet to pay it.',
     payRest: 'Pay the rest',
     reviewTitle: 'Payment received, {merchant} is checking it',
-    reviewScreening: '{merchant} checks the payment before confirming the order.',
+    reviewScreening: 'The payment is recorded and waits for {merchant} to decide what happens to it.',
     reviewLate:
       'The payment arrived after the invoice closed. It is recorded and waits for {merchant} to decide what happens to it.',
     reviewOverpaid:
@@ -434,7 +437,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     refundPolicy: 'Refund policy',
     privacy: 'Privacy',
     payWithin: 'Payment deadline',
-    refundAfter: 'Refund possible after',
+    refundAfter: 'Invoice closes',
     until: 'until {date}',
     minutesLeft: '{minutes} minutes left to pay',
     oneMinuteLeft: '1 minute left to pay',
