@@ -2046,6 +2046,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
             methodId: z.string().optional().openapi({
               description: 'The method the transaction was sent with: a wallet prompt can outlive its quote.',
             }),
+            replaces: z.string().optional().openapi({
+              description:
+                'The earlier transaction on this invoice that the wallet replaced (sped up or cancelled): Quasar records the link only when that transaction is already on this invoice and verifies on-chain.',
+            }),
           }),
         ),
       },
@@ -2265,6 +2269,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         checkoutPaused: z.literal(true).optional().openapi({
           description:
             'On `invoice.expired` of an invoice that expired while its payment page could not start new payments (the node had paused them): the buyer may have been unable to pay. Issue a new invoice if they still want to.',
+        }),
+        byHand: z.literal(true).optional().openapi({
+          description:
+            'On `refund.confirmed` when the merchant confirmed the refund manually without on-chain verification by Quasar. Omitted when Quasar verified the transaction on-chain.',
         }),
         notAPayment: z.literal(true).optional().openapi({
           description:

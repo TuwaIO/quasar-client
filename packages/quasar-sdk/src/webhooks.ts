@@ -227,6 +227,11 @@ export interface PaymentWebhookEvent {
      * paused them): the buyer may have been unable to pay. Issue a new invoice if they still want to.
      */
     checkoutPaused?: true;
+    /**
+     * On `refund.confirmed` when the merchant confirmed the refund manually without on-chain verification by Quasar.
+     * Omitted when Quasar verified the refund transaction on-chain.
+     */
+    byHand?: true;
   };
 }
 

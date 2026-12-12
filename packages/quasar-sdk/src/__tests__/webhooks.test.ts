@@ -448,6 +448,23 @@ describe('verifyWebhook', () => {
     if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
     expect(event.data.review).toEqual(review);
   });
+
+  it('reads byHand on a manually recorded refund.confirmed webhook and omits recordedBy from the type', async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'refund.confirmed',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'refunded' },
+        refund: { id: 'ref_1', object: 'refund', status: 'confirmed' },
+        byHand: true,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.byHand).toBe(true);
+    expectTypeOf<PaymentWebhookEvent['data']['byHand']>().toEqualTypeOf<true | undefined>();
+    expect('recordedBy' in event.data).toBe(false);
+  });
 });
 
 // The test event an owner or admin sends from the endpoint's page in the Quasar dashboard (Send test event): signed and

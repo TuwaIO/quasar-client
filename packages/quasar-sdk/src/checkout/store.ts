@@ -462,13 +462,20 @@ export interface CheckoutState {
    * next {@link CheckoutState.load} of the same checkout, in any tab of the browser, for 30 days.
    *
    * @param params - `txKey`: transaction hash or Solana signature; `from`: the sender, for a Solana Pay quote without
-   *   a payer; `connectorType`: the wallet connector, for the record.
+   *   a payer; `connectorType`: the wallet connector, for the record; `methodId`: the method the transaction was sent
+   *   with; `replaces`: the earlier `txKey` on this invoice that the wallet replaced (sped up or cancelled).
    * @returns Whether Quasar recorded it; `phase` is then `confirming` (`expired` or `cancelled` when the invoice expired
    *   or was cancelled meanwhile: Quasar still records the transaction, as a late payment to review) and
    *   {@link CheckoutState.paymentOnTheWay} `true`. `false` while the hand-over is retried, after a refusal, and for
    *   `tx_already_used` (followed all the same).
    */
-  submit: (params: { txKey: string; from?: string; connectorType?: string; methodId?: string }) => Promise<boolean>;
+  submit: (params: {
+    txKey: string;
+    from?: string;
+    connectorType?: string;
+    methodId?: string;
+    replaces?: string;
+  }) => Promise<boolean>;
   /**
    * Sends the payer's signature of `quote.gasless.relay.typedData` (`POST relay`): Quasar sends the transfer and the
    * merchant pays the gas.
@@ -716,6 +723,7 @@ interface KeptHandOver {
   from?: string;
   connectorType?: string;
   methodId?: string;
+  replaces?: string;
   at: number;
 }
 
@@ -1320,7 +1328,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
     }
   };
   /** Keeps a hand-over until Quasar has recorded or refused it: the transaction, its sender and connector, when first kept. */
-  const keepHandOver = (params: { txKey: string; from?: string; connectorType?: string; methodId?: string }) => {
+  const keepHandOver = (params: {
+    txKey: string;
+    from?: string;
+    connectorType?: string;
+    methodId?: string;
+    replaces?: string;
+  }) => {
     if (!handOverStorage) return;
     const kept = keptHandOvers();
     const before = kept.find(({ txKey }) => txKey === params.txKey);
@@ -1331,6 +1345,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         ...(params.from ? { from: params.from } : {}),
         ...(params.connectorType ? { connectorType: params.connectorType } : {}),
         ...(params.methodId ? { methodId: params.methodId } : {}),
+        ...(params.replaces ? { replaces: params.replaces } : {}),
         at: before?.at ?? Date.now(),
       },
     ]);
@@ -1943,7 +1958,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
      * `before` is the phase a refusal goes back to.
      */
     const sendHandOver = async (
-      params: { txKey: string; from?: string; connectorType?: string; methodId?: string },
+      params: { txKey: string; from?: string; connectorType?: string; methodId?: string; replaces?: string },
       before: CheckoutPhase,
     ): Promise<boolean> => {
       const body = {
@@ -1951,6 +1966,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         ...(params.from ? { from: params.from } : {}),
         ...(params.connectorType ? { connectorType: params.connectorType } : {}),
         ...(params.methodId ? { methodId: params.methodId } : {}),
+        ...(params.replaces ? { replaces: params.replaces } : {}),
       };
       // Kept in the tab first: a page closed before Quasar answers hands it over on the next load
       keepHandOver(body);

@@ -524,6 +524,60 @@ describe('createCheckoutStore', () => {
     checkout.getState().destroy();
   });
 
+  it('hands over a replacement transaction with replaces, keeps it in storage, and falls back for older engines', async () => {
+    const items = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    };
+    fetchMock
+      .mockResolvedValueOnce(json(view({ quote: QUOTE as never })))
+      .mockResolvedValueOnce(json({ error: { code: 'invalid_request', message: 'unknown field replaces' } }, 400))
+      .mockResolvedValueOnce(json({ txKey: '0xnew', status: 'open' }, 202));
+    const checkout = createCheckoutStore({
+      token: 'tok_1',
+      baseUrl: BASE,
+      pollMs: 1_000,
+      EventSource: FakeEventSource as never,
+      handOverStorage: storage,
+    });
+    await checkout.getState().load();
+    expect(
+      await checkout.getState().submit({
+        txKey: '0xnew',
+        connectorType: 'evm:metamask',
+        methodId: 'ap_1',
+        replaces: '0xold',
+      }),
+    ).toBe(true);
+    expect(await sent(1)).toEqual({
+      method: 'POST',
+      path: '/v1/payments/checkout/tok_1/submit',
+      body: { txKey: '0xnew', connectorType: 'evm:metamask', methodId: 'ap_1', replaces: '0xold' },
+    });
+    expect(await sent(2)).toEqual({
+      method: 'POST',
+      path: '/v1/payments/checkout/tok_1/submit',
+      body: { txKey: '0xnew', connectorType: 'evm:metamask', methodId: 'ap_1' },
+    });
+
+    // Persists replaces across a transient network failure
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    expect(
+      await checkout.getState().submit({
+        txKey: '0xnew2',
+        connectorType: 'evm:metamask',
+        methodId: 'ap_1',
+        replaces: '0xold',
+      }),
+    ).toBe(false);
+    expect(JSON.parse(items.get('quasar-sdk:checkoutHandOvers:tok_1') ?? '[]')).toEqual([
+      expect.objectContaining({ txKey: '0xnew2', replaces: '0xold' }),
+    ]);
+    checkout.getState().destroy();
+  });
+
   it('returns to the payment when the transaction fails, so the buyer may pay again', async () => {
     fetchMock
       .mockResolvedValueOnce(json(view({ quote: QUOTE as never })))

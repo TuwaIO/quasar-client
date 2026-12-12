@@ -57,19 +57,32 @@ export function checkoutApi(token: string, baseUrl: string = BASE_API_URL): Chec
     locale: (locale: InvoiceLocale) => call<{ locale: InvoiceLocale }>('locale', { locale }),
     submit: async ({
       methodId,
+      replaces,
       ...body
     }: {
       txKey: string;
       from?: string;
       connectorType?: string;
       methodId?: string;
+      replaces?: string;
     }) => {
-      if (!methodId) return call<{ txKey: string; status: string }>('submit', body);
+      const extra = {
+        ...(methodId ? { methodId } : {}),
+        ...(replaces ? { replaces } : {}),
+      };
+      if (Object.keys(extra).length === 0) return call<{ txKey: string; status: string }>('submit', body);
       try {
-        return await call<{ txKey: string; status: string }>('submit', { ...body, methodId });
+        return await call<{ txKey: string; status: string }>('submit', { ...body, ...extra });
       } catch (error) {
-        // An engine older than the field refuses what it does not know. A real refusal comes again, with one more request
+        // An engine older than these optional fields refuses what it does not know. A real refusal comes again, with one more request
         if (!(error instanceof QuasarSDKError) || error.status !== 400) throw error;
+        if (methodId && replaces) {
+          try {
+            return await call<{ txKey: string; status: string }>('submit', { ...body, methodId });
+          } catch (inner) {
+            if (!(inner instanceof QuasarSDKError) || inner.status !== 400) throw inner;
+          }
+        }
         return call<{ txKey: string; status: string }>('submit', body);
       }
     },

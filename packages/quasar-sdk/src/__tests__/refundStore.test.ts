@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createRefundStore, refundAction } from '../checkout';
+import { createRefundStore, keptRefundHandOver, refundAction } from '../checkout';
 import { QuasarSDKError } from '../core/errors';
 import type { Refund, RefundStart } from '../modules/payments/types';
 
@@ -556,5 +556,46 @@ describe('createRefundStore', () => {
     });
     store.getState().reset();
     expect(store.getState()).toMatchObject({ phase: 'idle', refund: null, error: null });
+  });
+
+  describe('keptRefundHandOver', () => {
+    const memory = () => {
+      const items = new Map<string, string>();
+      return {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+      };
+    };
+
+    it('reads a saved hand-over by refund ID and returns null once Quasar records it', async () => {
+      const storage = memory();
+      const store = createRefundStore({
+        request: vi.fn().mockResolvedValue(START),
+        submit: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(refund('submitted')),
+        get: vi.fn().mockResolvedValue(refund('confirmed')),
+        handOverStorage: storage,
+      });
+
+      expect(keptRefundHandOver('ref_1', storage)).toBeNull();
+      await store.getState().start('inv_1');
+      await store.getState().submit({ txHash: '0xsent', from: '0xmerchant' });
+
+      expect(keptRefundHandOver('ref_1', storage)).toEqual({ txHash: '0xsent', from: '0xmerchant' });
+      expect(keptRefundHandOver('ref_other', storage)).toBeNull();
+
+      await store.getState().submit({ txHash: '0xsent', from: '0xmerchant' });
+      expect(keptRefundHandOver('ref_1', storage)).toBeNull();
+    });
+
+    it('returns null when storage is null, empty or malformed', () => {
+      const broken = {
+        getItem: () => '{not-json',
+        setItem: vi.fn(),
+        removeItem: vi.fn(),
+      };
+      expect(keptRefundHandOver('ref_1', null)).toBeNull();
+      expect(keptRefundHandOver('ref_1', broken)).toBeNull();
+    });
   });
 });

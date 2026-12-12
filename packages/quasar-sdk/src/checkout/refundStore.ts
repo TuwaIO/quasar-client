@@ -172,6 +172,45 @@ interface KeptRefundTransaction extends SentRefundTransaction {
   instructions: RefundStart['instructions'];
 }
 
+/** Reads valid refund hand-overs from storage; malformed or unreadable entries are skipped. */
+function readKeptRefundTransactions(storage: CheckoutHandOverStorage | null): KeptRefundTransaction[] {
+  try {
+    const kept: unknown = JSON.parse(storage?.getItem(HAND_OVERS_KEY) ?? '[]');
+    if (!Array.isArray(kept)) return [];
+    return kept.filter(
+      (entry): entry is KeptRefundTransaction =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        typeof (entry as KeptRefundTransaction).refundId === 'string' &&
+        typeof (entry as KeptRefundTransaction).invoiceId === 'string' &&
+        typeof (entry as KeptRefundTransaction).txHash === 'string' &&
+        typeof (entry as KeptRefundTransaction).from === 'string' &&
+        typeof (entry as KeptRefundTransaction).instructions === 'object' &&
+        (entry as KeptRefundTransaction).instructions !== null,
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Returns a refund transaction already sent from this browser that Quasar has not recorded yet, if one is kept under
+ * `quasar-sdk:refundHandOvers` for `refundId`.
+ *
+ * Side effects: reads `localStorage` (or the supplied storage) under `quasar-sdk:refundHandOvers`.
+ *
+ * @param refundId - The refund ID to look up.
+ * @param storage - Storage to read from; defaults to the browser's `localStorage`, or `null` to read nothing.
+ * @returns The saved transaction (`txHash` and `from`), or `null` when none is kept for this refund.
+ */
+export function keptRefundHandOver(
+  refundId: string,
+  storage: CheckoutHandOverStorage | null = browserLocalStorage(),
+): SentRefundTransaction | null {
+  const entry = readKeptRefundTransactions(storage).find((item) => item.refundId === refundId);
+  return entry ? { txHash: entry.txHash, from: entry.from } : null;
+}
+
 /** Statuses that say nothing about the transaction: the session, a limit or a wait. It may still be taken. */
 const NOT_ABOUT_THE_TRANSACTION = new Set([401, 403, 408, 425, 429]);
 
@@ -252,25 +291,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   };
 
   /** The kept transactions; entries that are not one (the browser keeps them across tabs and sessions) are skipped. */
-  const keptTransactions = (): KeptRefundTransaction[] => {
-    try {
-      const kept: unknown = JSON.parse(storage?.getItem(HAND_OVERS_KEY) ?? '[]');
-      if (!Array.isArray(kept)) return [];
-      return kept.filter(
-        (entry): entry is KeptRefundTransaction =>
-          typeof entry === 'object' &&
-          entry !== null &&
-          typeof (entry as KeptRefundTransaction).refundId === 'string' &&
-          typeof (entry as KeptRefundTransaction).invoiceId === 'string' &&
-          typeof (entry as KeptRefundTransaction).txHash === 'string' &&
-          typeof (entry as KeptRefundTransaction).from === 'string' &&
-          typeof (entry as KeptRefundTransaction).instructions === 'object' &&
-          (entry as KeptRefundTransaction).instructions !== null,
-      );
-    } catch {
-      return [];
-    }
-  };
+  const keptTransactions = (): KeptRefundTransaction[] => readKeptRefundTransactions(storage);
   const writeKept = (entries: KeptRefundTransaction[]) => {
     try {
       if (entries.length > 0) storage?.setItem(HAND_OVERS_KEY, JSON.stringify(entries));
