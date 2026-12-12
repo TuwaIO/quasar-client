@@ -43,7 +43,11 @@ export type PaymentsEnvironment = 'live' | 'test';
 export interface Buyer {
   /** Name of the person or the company. */
   name?: string;
-  /** Email address; Quasar Cloud sends the invoice, receipt and credit notes to it. */
+  /**
+   * Email address; Quasar Cloud sends the invoice, receipt and credit notes to it while the organization has quota and
+   * stays within its daily buyer-email allowance (1,000 per 24 hours). Emails skipped for either reason are recorded as
+   * `email.skipped` in the invoice ledger and are not sent later.
+   */
   email?: string;
   /** First address line. */
   addressLine1?: string;
@@ -632,6 +636,108 @@ export interface InvoiceUnverifiedArrival {
 }
 
 /**
+ * Which watcher counted transfers past its per-invoice non-paying limit (`invoice_address` for the invoice's own
+ * address, `solana_pay` for the payout wallet on Solana Pay).
+ */
+export type TransfersPastCapSource = 'invoice_address' | 'solana_pay';
+
+/**
+ * Why transfers counted past a watcher's non-paying limit went unchecked against the node's lists: `lists_stale` (the
+ * node's copy of the OFAC list was missing or over 72 hours old), `aml_off` (the app does not screen wallets), or
+ * `no_sender` (no transaction names who sent the coin).
+ */
+export type TransfersPastCapUncheckedReason = 'lists_stale' | 'aml_off' | 'no_sender';
+
+/**
+ * The asset of transfers counted past a watcher's non-paying limit ({@link InvoiceTransfersPastCap.asset}).
+ */
+export interface InvoiceTransfersPastCapAsset {
+  /** Its CAIP-19 asset ID. */
+  assetId: string;
+  /**
+   * Its symbol where Quasar knows it from a payment method of the app, a built-in preset or the native coin of the
+   * network. Absent for unknown tokens, whose amount is in base units of the contract named in `assetId`.
+   */
+  symbol?: string;
+  /** Its decimals, given with its symbol. */
+  decimals?: number;
+}
+
+/**
+ * Transfers past a watcher's non-paying limit whose sender appeared on a list kept by the node (OFAC, FinCEN special
+ * measures or the app's own denied list).
+ */
+export interface InvoiceTransfersPastCapListed {
+  /** How many such transfers were counted. */
+  count: number;
+  /** Their combined amount, in base units of the asset. */
+  amount: string;
+  /** Up to the first 20 transaction hashes or Solana signatures. */
+  txHashes: string[];
+  /** Up to 8 list identifiers that named those senders (for example `ofac`, `merchant`, `fincen:<measure>`). */
+  lists: string[];
+}
+
+/**
+ * Transfers past a watcher's non-paying limit that no list check could clear, with the ordered reasons why.
+ */
+export interface InvoiceTransfersPastCapUnchecked {
+  /** How many such transfers went unchecked. */
+  count: number;
+  /** Their combined amount, in base units of the asset. */
+  amount: string;
+  /** Ordered reasons those transfers went unchecked. */
+  reasons: TransfersPastCapUncheckedReason[];
+}
+
+/**
+ * Timestamps and list versions for the first and last list check performed on transfers past a watcher's cap.
+ */
+export interface InvoiceTransfersPastCapChecks {
+  /** ISO 8601 timestamp of the first check. */
+  firstAt: string;
+  /** ISO 8601 timestamp of the last check. */
+  lastAt: string;
+  /** OFAC list sync timestamps (`null` when unavailable) at the first and last check. */
+  ofac: { first: string | null; last: string | null };
+  /** FinCEN special-measures list versions (`null` when none or disabled for the app) at the first and last check. */
+  measures: { first: number | null; last: number | null };
+}
+
+/**
+ * Non-paying transfers to an invoice counted by asset once a watcher passed its per-invoice non-paying limit. Transfers
+ * that pay the invoice still pass as usual; further non-paying transfers are summarized here rather than tracked one by
+ * one.
+ */
+export interface InvoiceTransfersPastCap {
+  /** Which watcher counted them, indicating whether the asset reached the invoice's own address or the payout wallet. */
+  source: TransfersPastCapSource;
+  /** The asset that arrived, with any known symbol and decimals. */
+  asset: InvoiceTransfersPastCapAsset;
+  /** How many transfers were counted. */
+  count: number;
+  /** Combined amount of those transfers, in base units of `asset`. */
+  amount: string;
+  /** First block (EVM) or slot (Solana) seen among them. */
+  firstBlock: string;
+  /** Last block (EVM) or slot (Solana) seen among them. */
+  lastBlock: string;
+  /** Up to the first 20 transaction hashes or Solana signatures. */
+  txHashes: string[];
+  /**
+   * Set when more transfers arrived than the watcher could safely remember without double-counting (such as past the
+   * per-invoice seen-signature cap on Solana Pay): additional transfers are not added to `count` or `amount`.
+   */
+  incomplete?: true;
+  /** Summary of transfers whose sender appeared on a node list. */
+  listed?: InvoiceTransfersPastCapListed;
+  /** Summary of transfers that could not be checked against the node's lists. */
+  unchecked?: InvoiceTransfersPastCapUnchecked;
+  /** Timestamps and list versions of the first and last sender checks, when any check ran. */
+  checks?: InvoiceTransfersPastCapChecks;
+}
+
+/**
  * An invoice with its newest refunds and how many refunds and credit notes it has, as
  * {@link PaymentsModule.getInvoice} returns it. It also names what happened to the money, oldest first. The full lists
  * are {@link PaymentsModule.listInvoiceRefunds} and {@link PaymentsModule.listInvoiceDocuments}. A credit note comes
@@ -679,6 +785,11 @@ export interface InvoiceDetails extends Invoice {
    * engine that does not send it yet.
    */
   unverifiedArrivals?: InvoiceUnverifiedArrival[];
+  /**
+   * Non-paying transfers counted by asset once a watcher passed its per-invoice non-paying limit, ordered by asset ID.
+   * Empty when nothing arrived past the limit; absent from an engine that does not send it yet.
+   */
+  transfersPastCap?: InvoiceTransfersPastCap[];
   /**
    * Set when the invoice expired while its payment page could not start new payments (the node had paused them), as
    * `checkoutPaused` of `invoice.expired` tells.
@@ -748,7 +859,7 @@ export interface LedgerEvent {
   id: string;
   /** Position in the ledger, from 1. */
   seq: number;
-  /** What happened, for example `invoice.issued`, `quote.locked`, `invoice.paid`. */
+  /** What happened, for example `invoice.issued`, `quote.locked`, `invoice.paid`, or `email.skipped`. */
   type: string;
   /** Details of the step. */
   data: unknown;

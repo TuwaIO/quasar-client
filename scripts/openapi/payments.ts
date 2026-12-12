@@ -19,6 +19,7 @@ import type {
   InvoiceOtherAsset,
   InvoicePayment,
   InvoiceSeller,
+  InvoiceTransfersPastCap,
   InvoiceUnverifiedArrival,
   InvoiceWalletConfirmation,
   InvoiceWithCheckout,
@@ -119,10 +120,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   const Buyer = z
     .object({
       name: z.string().optional(),
-      email: z
-        .string()
-        .optional()
-        .openapi({ description: 'Quasar Cloud sends the invoice, receipt and credit notes to it.' }),
+      email: z.string().optional().openapi({
+        description:
+          'Quasar Cloud sends the invoice, receipt and credit notes to it while the organization has quota and stays within 1,000 buyer emails per 24 hours; skipped emails are recorded as `email.skipped` in the invoice ledger and are not resent automatically.',
+      }),
       addressLine1: z.string().optional(),
       addressLine2: z.string().optional(),
       postalCode: z.string().optional(),
@@ -578,6 +579,65 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceUnverifiedArrival: z.ZodType<InvoiceUnverifiedArrival> = InvoiceUnverifiedArrival;
 
+  const InvoiceTransfersPastCap = z
+    .object({
+      source: z.enum(['invoice_address', 'solana_pay']).openapi({
+        description:
+          'Which watcher counted these transfers: `invoice_address` (the own address of the invoice) or `solana_pay` (the payout wallet on Solana Pay).',
+      }),
+      asset: z.object({
+        assetId: z.string().openapi({ description: 'CAIP-19 asset ID.' }),
+        symbol: z
+          .string()
+          .optional()
+          .openapi({ description: 'Symbol where Quasar knows it from a method, preset or native coin.' }),
+        decimals: z.number().int().optional().openapi({ description: 'Decimals, given with `symbol`.' }),
+      }),
+      count: z.number().int().openapi({ description: 'How many transfers were counted.' }),
+      amount: z.string().openapi({ description: 'Combined amount of those transfers in base units of `asset`.' }),
+      firstBlock: z.string().openapi({ description: 'First block (EVM) or slot (Solana) seen among them.' }),
+      lastBlock: z.string().openapi({ description: 'Last block (EVM) or slot (Solana) seen among them.' }),
+      txHashes: z.array(z.string()).openapi({ description: 'Up to the first 20 transaction hashes or signatures.' }),
+      incomplete: z.literal(true).optional().openapi({
+        description:
+          'Set when more transfers arrived than the watcher could safely remember without double-counting: further transfers are not added to `count` or `amount`.',
+      }),
+      listed: z
+        .object({
+          count: z.number().int(),
+          amount: z.string(),
+          txHashes: z.array(z.string()),
+          lists: z.array(z.string()),
+        })
+        .optional()
+        .openapi({
+          description: 'Transfers among them whose sender appeared on a node list (`ofac`, `merchant`, `fincen:…`).',
+        }),
+      unchecked: z
+        .object({
+          count: z.number().int(),
+          amount: z.string(),
+          reasons: z.array(z.enum(['lists_stale', 'aml_off', 'no_sender'])),
+        })
+        .optional()
+        .openapi({ description: 'Transfers among them that no list check could clear, with ordered reasons why.' }),
+      checks: z
+        .object({
+          firstAt: z.string(),
+          lastAt: z.string(),
+          ofac: z.object({ first: z.string().nullable(), last: z.string().nullable() }),
+          measures: z.object({ first: z.number().nullable(), last: z.number().nullable() }),
+        })
+        .optional()
+        .openapi({ description: 'Timestamps and list versions of the first and last sender checks.' }),
+    })
+    .openapi('InvoiceTransfersPastCap', {
+      description:
+        'Non-paying transfers counted by asset once a watcher passed its per-invoice non-paying limit. Transfers that pay the invoice still pass as usual.',
+    });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _checkTransfersPastCap: z.ZodType<InvoiceTransfersPastCap> = InvoiceTransfersPastCap;
+
   const InvoiceDetails = Invoice.extend({
     refunds: z
       .array(Refund)
@@ -609,6 +669,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     unverifiedArrivals: z.array(InvoiceUnverifiedArrival).optional().openapi({
       description:
         'Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its payment over, so it lists the arrivals of the invoice it replaces too, through every correction.',
+    }),
+    transfersPastCap: z.array(InvoiceTransfersPastCap).optional().openapi({
+      description:
+        'Non-paying transfers counted by asset once a watcher passed its per-invoice non-paying limit, ordered by asset ID.',
     }),
     expiredWhileCheckoutPaused: z.literal(true).optional().openapi({
       description:
@@ -868,7 +932,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     403: forbidden(
       '`secret_key_required` (a public key), `not_a_payments_app`, `payments_disabled` (the node does not run Payments for the organization)',
     ),
-    429: { description: 'The rate limit of the organization.' },
+    429: {
+      description:
+        'The rate limit of the organization, or `node_daily_limit` (with `Retry-After`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
+    },
   };
   const invalid = (codes = '') => refused(`\`invalid_request\` with \`issues\`${codes ? `, ${codes}` : ''}.`);
   const route = (

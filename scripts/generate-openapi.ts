@@ -91,8 +91,8 @@ const TransactionStatusSchema: z.ZodType<TransactionStatus> = z
 // --- Error State ---
 const ErrorStateSchema: z.ZodType<TuwaErrorState> = z
   .object({
-    message: z.string(),
-    raw: z.record(z.string(), z.unknown()),
+    message: z.string().max(1000).openapi({ description: 'Error message (at most 1,000 characters).' }),
+    raw: z.record(z.string(), z.unknown()).openapi({ description: 'Raw error payload (at most 4 KiB as UTF-8 JSON).' }),
   })
   .openapi('TuwaErrorState', { description: 'Error details if the transaction failed.' });
 
@@ -101,11 +101,15 @@ const hexString = () =>
     .string()
     .startsWith('0x', { message: 'String must start with 0x' })
     .regex(/^0x[a-fA-F0-9]*$/, { message: 'Must be a valid hex string' });
-const HexStringSchema = hexString() as unknown as z.ZodType<`0x${string}`>;
+const BoundedHexSchema = (maxLength: number) => hexString().max(maxLength) as unknown as z.ZodType<`0x${string}`>;
 
 // The engine bounds the fields it indexes, as an entry of an index holds at most 2,704 bytes: an address or a hash
 // takes 128 characters, the name of an app 256, a chain ID given as text 64
-const IndexedHexSchema = hexString().max(128) as unknown as z.ZodType<`0x${string}`>;
+const IndexedHexSchema = BoundedHexSchema(128);
+const TextLabelSchema = z.union([
+  z.string().max(256),
+  z.tuple([z.string().max(256), z.string().max(256), z.string().max(256), z.string().max(256)]),
+]);
 
 // --- Base Transaction ---
 const BaseTransactionSchema = z.object({
@@ -114,10 +118,10 @@ const BaseTransactionSchema = z.object({
     description:
       'EVM chain ID (1), or for Solana the CAIP-2 chain ID with the genesis hash ("solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", Pulsar 0.9 and later); transactions synced by older Pulsar versions carry "solana:mainnet".',
   }),
-  description: z
-    .union([z.string(), z.tuple([z.string(), z.string(), z.string(), z.string()])])
-    .optional()
-    .openapi({ description: 'User-facing description. Single string or [pending, success, error, replaced].' }),
+  description: TextLabelSchema.optional().openapi({
+    description:
+      'User-facing description. Single string or [pending, success, error, replaced] (at most 256 characters each).',
+  }),
   error: ErrorStateSchema.optional(),
   finishedTimestamp: z.number().optional().openapi({ description: 'On-chain timestamp (seconds) when finalized.' }),
   from: z.string().max(128).openapi({ description: "Sender's wallet address." }),
@@ -128,23 +132,28 @@ const BaseTransactionSchema = z.object({
     z.record(z.string(), z.union([z.string(), z.number()])) as unknown as z.ZodType<Record<string, string | number>>
   )
     .optional()
-    .openapi({ description: 'Arbitrary custom data associated with the transaction.' }),
+    .openapi({ description: 'Arbitrary custom data associated with the transaction (at most 4 KiB as UTF-8 JSON).' }),
   pending: z.boolean().openapi({ description: 'Whether the transaction is awaiting on-chain confirmation.' }),
   status: TransactionStatusSchema.optional(),
-  title: z
-    .union([z.string(), z.tuple([z.string(), z.string(), z.string(), z.string()])])
-    .optional()
-    .openapi({ description: 'User-facing title. Single string or [pending, success, error, replaced].' }),
+  title: TextLabelSchema.optional().openapi({
+    description:
+      'User-facing title. Single string or [pending, success, error, replaced] (at most 256 characters each).',
+  }),
   tracker: TransactionTrackerSchema,
   txKey: z.string().min(1).max(256).openapi({
     description:
       'Unique key of the transaction, set by Pulsar (for example the transaction hash). At most 256 characters, an EIP-5792 batch ID too (its standard allows up to 4,096 bytes).',
   }),
-  type: z.string().openapi({ description: 'Application-specific transaction category (e.g. "SWAP", "APPROVE").' }),
-  connectorType: z.string().openapi({ description: 'Connector type of the wallet, e.g. "evm:metamask".' }),
+  type: z.string().max(256).openapi({
+    description: 'Application-specific transaction category (e.g. "SWAP", "APPROVE"; at most 256 characters).',
+  }),
+  connectorType: z
+    .string()
+    .max(256)
+    .openapi({ description: 'Connector type of the wallet, e.g. "evm:metamask" (at most 256 characters).' }),
   requiredConfirmations: z.number().optional().openapi({ description: 'Number of confirmations required.' }),
   confirmations: z
-    .union([z.number(), z.string(), z.null()])
+    .union([z.number(), z.string().max(256), z.null()])
     .optional()
     .openapi({ description: 'Number of confirmations or finality status.' }),
   syncStatus: z
@@ -161,18 +170,29 @@ const _checkBaseTx: z.ZodType<BaseTransaction> = BaseTransactionSchema;
 const EvmTransactionSchema = BaseTransactionSchema.extend({
   adapter: z.literal(OrbitAdapter.EVM),
   hash: IndexedHexSchema.optional().openapi({ description: 'On-chain transaction hash (0x-prefixed).' }),
-  input: HexStringSchema.optional().openapi({ description: 'Contract interaction data payload (0x-prefixed).' }),
-  maxFeePerGas: z.string().optional().openapi({ description: 'EIP-1559 max fee per gas (wei).' }),
-  maxPriorityFeePerGas: z.string().optional().openapi({ description: 'EIP-1559 max priority fee per gas (wei).' }),
+  input: BoundedHexSchema(65_536)
+    .optional()
+    .openapi({ description: 'Contract interaction data payload (0x-prefixed hex, at most 65,536 characters).' }),
+  maxFeePerGas: z.string().max(256).optional().openapi({ description: 'EIP-1559 max fee per gas (wei).' }),
+  maxPriorityFeePerGas: z
+    .string()
+    .max(256)
+    .optional()
+    .openapi({ description: 'EIP-1559 max priority fee per gas (wei).' }),
   nonce: z.number().optional().openapi({ description: 'Transaction nonce.' }),
-  replacedTxHash: HexStringSchema.optional().openapi({ description: 'Hash of the transaction this one replaced.' }),
+  replacedTxHash: IndexedHexSchema.optional().openapi({ description: 'Hash of the transaction this one replaced.' }),
   to: IndexedHexSchema.optional().openapi({ description: "Recipient's address or contract address." }),
-  value: z.string().optional().openapi({ description: 'Native currency amount in wei.' }),
+  value: z.string().max(256).optional().openapi({ description: 'Native currency amount in wei.' }),
   bundlerUrl: z
     .string()
+    .max(2048)
     .optional()
-    .openapi({ description: 'Custom bundler RPC URL for ERC-4337 UserOperation tracking.' }),
-  pimlicoApiKey: z.string().optional().openapi({ description: 'Pimlico API key for ERC-4337 UserOperation tracking.' }),
+    .openapi({ description: 'Custom bundler RPC URL for ERC-4337 UserOperation tracking (at most 2,048 characters).' }),
+  pimlicoApiKey: z
+    .string()
+    .max(256)
+    .optional()
+    .openapi({ description: 'Pimlico API key for ERC-4337 UserOperation tracking.' }),
 }).openapi('EvmTransaction');
 
 // PHANTOM TYPE CHECK: Enforces 1:1 alignment with pulsar-core EvmTransaction
@@ -183,8 +203,11 @@ const _checkEvmTx: z.ZodType<EvmTransaction> = EvmTransactionSchema;
 const SolanaTransactionSchema = BaseTransactionSchema.extend({
   adapter: z.literal(OrbitAdapter.SOLANA),
   fee: z.number().optional().openapi({ description: 'Transaction fee in lamports.' }),
-  instructions: z.array(z.unknown()).optional().openapi({ description: 'Transaction instructions.' }),
-  recentBlockhash: z.string().optional().openapi({ description: 'Recent blockhash used.' }),
+  instructions: z
+    .array(z.unknown())
+    .optional()
+    .openapi({ description: 'Transaction instructions (at most 16 KiB as UTF-8 JSON).' }),
+  recentBlockhash: z.string().max(128).optional().openapi({ description: 'Recent blockhash used.' }),
   slot: z.number().optional().openapi({ description: 'Slot in which the transaction was processed.' }),
   confirmationStatus: z.enum(['processed', 'confirmed', 'finalized']).optional().openapi({
     description:
@@ -349,10 +372,10 @@ registry.register('AddressEraseRequest', AddressEraseRequestSchema);
 
 const AddressErasureSchema = z
   .object({
-    erasure: z
-      .string()
-      .nullable()
-      .openapi({ description: 'The ID of the record of the erasure; `null` in a dry run.' }),
+    erasure: z.string().nullable().openapi({
+      description:
+        'The ID of the record in `address_erasures`; `null` in a dry run or when nothing matched and no new block was added (counted in the daily counter instead).',
+    }),
     transactions: z
       .number()
       .int()
@@ -371,6 +394,13 @@ const AddressErasureSchema = z
       .string()
       .nullable()
       .openapi({ description: 'When the address was erased (ISO 8601); `null` in a dry run.' }),
+    listedAt: z.string().nullable().openapi({
+      description:
+        "Since when the app's own denied list holds the address, or `null` when it does not (an erasure leaves that list to the merchant).",
+    }),
+    logged: z.boolean().openapi({
+      description: "Whether the app's change log keeps an addition or removal of the address on its denied list.",
+    }),
   })
   .openapi('AddressErasure');
 registry.register('AddressErasure', AddressErasureSchema);
@@ -403,9 +433,31 @@ const ExportedDeliverySchema = z
   .openapi('ExportedDelivery');
 registry.register('ExportedDelivery', ExportedDeliverySchema);
 
+const DeniedListSectionSchema = z
+  .object({
+    entry: z
+      .object({
+        app: z.string(),
+        namespace: z.enum(['eip155', 'solana']),
+        address: z.string(),
+        addedAt: z.string(),
+      })
+      .nullable(),
+    history: z.array(z.object({ change: z.enum(['added', 'removed']), at: z.string() })),
+    notice: z.string(),
+  })
+  .openapi('AddressDeniedListSection', {
+    description:
+      "What the app's own denied list and its change log keep of the address, on the first page of an export only.",
+  });
+registry.register('AddressDeniedListSection', DeniedListSectionSchema);
+
 const AddressExportSchema = z
   .object({
-    export: z.string().openapi({ description: 'The ID of the record of this page.' }),
+    export: z.string().nullable().openapi({
+      description:
+        'The ID of the record of this page in `address_erasures`, or `null` when nothing matched or the same page was already exported within 24 hours (counted in the daily counter instead).',
+    }),
     transactions: z
       .array(
         TransactionSchema.and(
@@ -429,18 +481,35 @@ const AddressExportSchema = z
       .int()
       .nullable()
       .openapi({ description: 'How many transactions name the address, on the first page only; `null` after it.' }),
+    deniedList: DeniedListSectionSchema.nullable(),
   })
   .openapi('AddressExport');
 registry.register('AddressExport', AddressExportSchema);
 
 const AddressRateLimitedSchema = ErrorResponseSchema.extend({
-  retryAfterSeconds: z
+  retryAfterSeconds: z.number().int().optional().openapi({
+    description: 'Seconds until the app may erase or export again (`address_requests_limited`; matches `Retry-After`).',
+  }),
+  minutes: z
     .number()
     .int()
     .optional()
-    .openapi({ description: 'Seconds until the minute ends and the app may erase or export again (`rate_limited`).' }),
+    .openapi({ description: 'Whole minutes rounded up until the app may try again.' }),
+  limit: z
+    .number()
+    .int()
+    .optional()
+    .openapi({ description: 'Hourly per-app limit in Quasar Cloud (60 for verified organizations, 10 for unmarked).' }),
 }).openapi('AddressRateLimited');
 registry.register('AddressRateLimited', AddressRateLimitedSchema);
+
+const AddressBlocksLimitedSchema = ErrorResponseSchema.extend({
+  scope: z
+    .enum(['app', 'node'])
+    .openapi({ description: 'Whether the app block cap (`app`, 100) or the daily node cap (`node`) was reached.' }),
+  limit: z.number().int().optional().openapi({ description: 'Per-app block limit (100) when `scope` is `app`.' }),
+}).openapi('AddressBlocksLimited');
+registry.register('AddressBlocksLimited', AddressBlocksLimitedSchema);
 
 // ---------------------------------------------------------------------------
 // Routes
@@ -484,7 +553,7 @@ registry.registerPath({
     },
     402: {
       description:
-        '`quota_exhausted`: the quota of the organization is used up past the small allowance a sync has (work under way finishes; `mode: lazy` within it).',
+        '`quota_exhausted`: the quota of the organization is used up past the small allowance a sync has (admission also reserves webhook delivery quota for active endpoints; work under way finishes with `mode: lazy` within the allowance).',
       content: { 'application/json': { schema: ErrorResponseSchema } },
     },
     403: {
@@ -498,7 +567,8 @@ registry.registerPath({
       content: { 'application/json': { schema: ErrorResponseSchema } },
     },
     429: {
-      description: 'Too many requests per second for the app.',
+      description:
+        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
       content: { 'application/json': { schema: ErrorResponseSchema } },
     },
   },
@@ -549,7 +619,8 @@ registry.registerPath({
       content: { 'application/json': { schema: ErrorResponseSchema } },
     },
     429: {
-      description: 'Too many requests per second for the app.',
+      description:
+        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
       content: { 'application/json': { schema: ErrorResponseSchema } },
     },
   },
@@ -643,7 +714,7 @@ const addressResponses = (what: 'Erasing' | 'Exporting') => ({
   },
   429: {
     description:
-      '`rate_limited`: an app erases or exports at most 10 times a minute, dry runs and every page of an export included; `retryAfterSeconds` says how long to wait. Also too many requests per second for the app.',
+      '`address_requests_limited`: an app erases or exports at most 10 times a minute (plus an hourly allowance in Quasar Cloud: 60 an hour for verified organizations, 10 an hour for unmarked organizations; dry runs do not count against the hourly allowance). `retryAfterSeconds`, `minutes` and the `Retry-After` header say how long to wait. Also too many requests per second for the app.',
     content: { 'application/json': { schema: AddressRateLimitedSchema } },
   },
 });
@@ -669,6 +740,11 @@ registry.registerPath({
       content: { 'application/json': { schema: ErrorResponseSchema } },
     },
     ...addressResponses('Erasing'),
+    409: {
+      description:
+        '`app_deleting`: the app is being deleted, and its data with it. `address_blocks_limited` (`scope: app` or `node`): the app reached 100 blocked addresses or the daily node block budget was reached; nothing was erased and the address was not blocked (call again with `block: false` to erase immediately without blocking).',
+      content: { 'application/json': { schema: z.union([ErrorResponseSchema, AddressBlocksLimitedSchema]) } },
+    },
     503: {
       description:
         '`erase_too_large`: nothing was erased, because the app keeps too many transactions to erase the address within 30 seconds; the operator erases it by hand.',
@@ -681,7 +757,7 @@ registry.registerPath({
   method: 'post',
   path: '/v1/engine/pulsar/address/export',
   summary: 'Export a wallet address',
-  description: `Gives a copy of what the app keeps of a wallet address, for the person behind it (GDPR Articles 15 and 20), a page at a time: the transactions that name it, found exactly as an erasure finds them, with their webhook deliveries, and whether an erasure would keep each one. Ask for the next page with the \`next\` of the page before, until it is \`null\`. An export gives at most 10,000 transactions; each page takes one of the 10 erasures and exports of the minute and runs 30 seconds at most. A larger export is done by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Free: an export costs no quota. Each page is recorded, never with the address.`,
+  description: `Gives a copy of what the app keeps of a wallet address, for the person behind it (GDPR Articles 15 and 20), a page at a time: the transactions that name it, found exactly as an erasure finds them, with their webhook deliveries, and whether an erasure would keep each one. Ask for the next page with the \`next\` of the page before, until it is \`null\`. An export gives at most 10,000 transactions; each page takes one of the app's 10 erasures and exports per minute (and hourly allowance in Quasar Cloud) and runs 30 seconds at most. A larger export is done by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Free: an export costs no quota. Each page that finds data is recorded, never with the address; empty pages and identical repeats within 24 hours increment the daily counter instead.`,
   tags: ['Pulsar'],
   security: [{ [secretKeyAuth.name]: [] }],
   request: {

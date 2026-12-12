@@ -89,6 +89,36 @@ describe('quasar.payments', () => {
     expect(sent(1).url).toBe('https://quasar.example/v1/payments/invoices/inv%2F1');
   });
 
+  it('reads transfersPastCap with listed, unchecked reasons, checks and incomplete on invoice details', async () => {
+    const pastCap = [
+      {
+        source: 'solana_pay' as const,
+        asset: { assetId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501', symbol: 'SOL', decimals: 9 },
+        count: 14,
+        amount: '14000',
+        firstBlock: '299000100',
+        lastBlock: '299000250',
+        txHashes: ['5sigA', '5sigB'],
+        incomplete: true as const,
+        listed: { count: 2, amount: '2000', txHashes: ['5sigA'], lists: ['ofac'] },
+        unchecked: { count: 3, amount: '3000', reasons: ['lists_stale' as const, 'no_sender' as const] },
+        checks: {
+          firstAt: '2026-10-09T00:00:00.000Z',
+          lastAt: '2026-10-09T01:00:00.000Z',
+          ofac: { first: '2026-10-09T00:00:00.000Z', last: '2026-10-09T00:00:00.000Z' },
+          measures: { first: 1, last: 1 },
+        },
+      },
+    ];
+    fetchMock.mockResolvedValueOnce(
+      json({ ...INVOICE, refunds: [], refundsTotal: 0, creditNotesTotal: 0, transfersPastCap: pastCap }),
+    );
+
+    const invoice = await quasar.payments.getInvoice('inv_1');
+    expectTypeOf(invoice.transfersPastCap).toEqualTypeOf<InvoiceDetails['transfersPastCap']>();
+    expect(invoice.transfersPastCap).toEqual(pastCap);
+  });
+
   // Corrections and confirmed refunds add credit notes without end: an invoice's refunds and documents page
   it("pages an invoice's refunds and documents newest first, with a cursor", async () => {
     const document = {
