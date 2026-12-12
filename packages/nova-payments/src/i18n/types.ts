@@ -116,6 +116,10 @@ export type NovaPaymentsLabels = {
     restSameMethod: string;
     /** Quasar cannot read the price of the method now: its feed or network is down (`price_unavailable`) */
     priceUnavailable: string;
+    /** Inline notice in a mobile browser with no injected wallet when a payment link can be copied (default: `No wallet is available in this browser. Copy the payment link and open it in the browser inside your wallet app.`) */
+    noBrowserWallet: string;
+    /** Inline notice in a mobile browser with no injected wallet when no payment link is available (default: `No wallet is available in this browser. Open this page in the browser inside your wallet app.`) */
+    noBrowserWalletNoLink: string;
   };
   /** The buyer details step. */
   buyer: {
@@ -568,6 +572,16 @@ export type NovaPaymentsLabels = {
     handoffNote: string;
     /** Copies the link of the payment page (default: `Copy link`) */
     copyLink: string;
+    /** Heading of the mobile hand-off when opened in a mobile browser without an injected wallet (default: `Open in your wallet app`) */
+    handoffMobileTitle: string;
+    /** Guidance under the mobile hand-off heading (default: `This browser has no wallet. Copy the payment link and open it in the browser inside your wallet app.`) */
+    handoffMobileHint: string;
+    /** Copies the payment link on the mobile hand-off (default: `Copy payment link`) */
+    copyPaymentLink: string;
+    /** Reveals the QR code on a phone for scanning from a second device (default: `Paying from another device? Show QR code`) */
+    handoffShowQr: string;
+    /** Hides the QR code on a phone (default: `Hide QR code`) */
+    handoffHideQr: string;
     /** Link back to the method step (default: `Back to methods`) */
     back: string;
   };

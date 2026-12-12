@@ -69,6 +69,10 @@ export const deLabels: NovaPaymentsLabels = {
     restSameMethod: 'Der Rest wird im selben Token und im selben Netzwerk bezahlt wie der erste Teil.',
     priceUnavailable:
       'Der Preis dieser Methode kann gerade nicht ermittelt werden. Wählen Sie eine andere Methode oder versuchen Sie es in einer Minute erneut.',
+    noBrowserWallet:
+      'In diesem Browser ist kein Wallet verfügbar. Kopieren Sie den Zahlungslink und öffnen Sie ihn im Browser Ihrer Wallet-App.',
+    noBrowserWalletNoLink:
+      'In diesem Browser ist kein Wallet verfügbar. Öffnen Sie diese Seite im Browser Ihrer Wallet-App.',
   },
   buyer: {
     title: 'Ihre Angaben',
@@ -294,6 +298,12 @@ export const deLabels: NovaPaymentsLabels = {
     handoffCode: 'QR-Code, der diesen Checkout auf Ihrem Smartphone öffnet',
     handoffNote: 'Diese Seite verfolgt die Zahlung und zeigt die Quittung an, sobald sie eingeht.',
     copyLink: 'Link kopieren',
+    handoffMobileTitle: 'In Ihrer Wallet-App öffnen',
+    handoffMobileHint:
+      'Dieser Browser hat kein Wallet. Kopieren Sie den Zahlungslink und öffnen Sie ihn im Browser Ihrer Wallet-App.',
+    copyPaymentLink: 'Zahlungslink kopieren',
+    handoffShowQr: 'Zahlen Sie von einem anderen Gerät? QR-Code anzeigen',
+    handoffHideQr: 'QR-Code ausblenden',
     back: 'Zurück zu den Methoden',
   },
   confirm: {

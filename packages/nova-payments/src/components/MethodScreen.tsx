@@ -8,6 +8,7 @@ import { formatLabel, formatLabelParts, type NovaPaymentsLabels } from '../i18n'
 import { type CheckoutTokenGroup, groupMethodsByToken, priceLockMinutes } from '../utils/checkout';
 import { shortAddress } from '../utils/format';
 import { canPayWithQr, methodFamily, networkName, payerFor, priceAdjustment } from '../utils/methods';
+import { isMobileWithoutInjectedWallet } from '../utils/mobileWallet';
 import { methodErrorText } from '../utils/outcome';
 import { CapsLabel } from './CapsLabel';
 import { chip, chipTone, focusRing, mono } from './classes';
@@ -17,6 +18,7 @@ import { RadioCards } from './RadioCards';
 import {
   CheckBox,
   CheckoutWalletIcon,
+  CopyButton,
   FailedTransaction,
   GroupLabel,
   PrimaryButton,
@@ -139,6 +141,7 @@ export function MethodScreen() {
   const walletAvailable = family ? Boolean(adapterFor(family)) : false;
   const ways = [...(walletAvailable ? ['wallet' as const] : []), ...(qrAvailable ? ['qr' as const] : [])];
   const way = ways.includes(payWith) ? payWith : (ways[0] ?? null);
+  const mobileNoWallet = isMobileWithoutInjectedWallet(family, Boolean(wallet));
   const [cannotConnect, setCannotConnect] = useState(false);
   const consentTextId = useId();
   const consentHintId = useId();
@@ -188,7 +191,14 @@ export function MethodScreen() {
     }
     if (payWith !== 'wallet') setPayWith('wallet');
     const payer = payerFor(wallet, selected);
-    if (!payer) return setCannotConnect(!connectWallet(selected));
+    if (!payer) {
+      // A mobile browser with no injected wallet opens an empty connect modal: guide the buyer to open the link in their wallet app instead
+      if (mobileNoWallet) {
+        if (payUrl) setHandoff(true);
+        return;
+      }
+      return setCannotConnect(!connectWallet(selected));
+    }
     store.getState().setPayer(payer);
     // The wallet confirms the invoice first when it must (an EVM payment it sends itself), then the price is locked
     await lockPrice();
@@ -426,6 +436,18 @@ export function MethodScreen() {
           </label>
         )}
         {selected && !way && <ScreenError>{labels.method.methodUnavailable}</ScreenError>}
+        {way === 'wallet' && mobileNoWallet && (
+          <div className="novapay:flex novapay:flex-col novapay:items-start novapay:gap-2 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-secondary)] novapay:px-3 novapay:py-2.5 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+            <p className="novapay:m-0">
+              {payUrl ? labels.method.noBrowserWallet : labels.method.noBrowserWalletNoLink}
+            </p>
+            {payUrl && (
+              <CopyButton text={payUrl} label={labels.qr.copyPaymentLink} copiedLabel={labels.pay.copied}>
+                {labels.qr.copyPaymentLink}
+              </CopyButton>
+            )}
+          </div>
+        )}
         {cannotConnect && (
           <ScreenError>{qrAvailable ? labels.pay.connectUnavailable : labels.method.methodUnavailable}</ScreenError>
         )}

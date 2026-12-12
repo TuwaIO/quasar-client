@@ -64,6 +64,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     paymentFailed: '付款失败。仅花费了网络费用，发票仍处于未付状态。',
     restSameMethod: '余款须使用与第一笔相同的代币和相同的网络支付。',
     priceUnavailable: '暂时无法获取此方式的价格。请选择其他方式，或一分钟后重试。',
+    noBrowserWallet: '此浏览器中没有可用的钱包。请复制付款链接，并在您钱包应用的内置浏览器中打开。',
+    noBrowserWalletNoLink: '此浏览器中没有可用的钱包。请在您钱包应用的内置浏览器中打开此页面。',
   },
   buyer: {
     title: '您的信息',
@@ -259,6 +261,11 @@ export const zhCNLabels: NovaPaymentsLabels = {
     handoffCode: '在手机上打开此付款页面的二维码',
     handoffNote: '此页面会跟踪付款，收据到达后会在这里显示。',
     copyLink: '复制链接',
+    handoffMobileTitle: '在钱包应用中打开',
+    handoffMobileHint: '此浏览器中没有钱包。请复制付款链接，并在您钱包应用的内置浏览器中打开。',
+    copyPaymentLink: '复制付款链接',
+    handoffShowQr: '从其他设备付款？显示二维码',
+    handoffHideQr: '隐藏二维码',
     back: '返回付款方式',
   },
   confirm: {

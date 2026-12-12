@@ -1,4 +1,5 @@
 import { cn, QuasarLoader } from '@tuwaio/nova-core';
+import { useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
 import { useOutOfGas } from '../hooks/useOutOfGas';
@@ -6,6 +7,7 @@ import { formatLabel } from '../i18n';
 import { eip681Of } from '../utils/eip681';
 import { baseUnitsToDecimal, formatCountdown, formatTokenAmount, shortAddress } from '../utils/format';
 import { networkName } from '../utils/methods';
+import { isMobileBrowser } from '../utils/mobileWallet';
 import { addressOfWallet, failedPaymentTx, restRateText } from '../utils/outcome';
 import { instructionsChainId } from '../utils/pay';
 import { payeeStatus } from '../utils/payee';
@@ -19,6 +21,7 @@ import {
   ChainLink,
   CopyButton,
   FailedTransaction,
+  FooterAction,
   PrimaryButton,
   ScreenContent,
   ScreenError,
@@ -26,21 +29,42 @@ import {
   SecondaryButton,
 } from './ScreenParts';
 
-/** The phone hand-off of an EVM method: the QR code of the payment page, where the phone's wallet pays. */
-function HandoffQr({ payUrl }: { payUrl: string }) {
+/**
+ * The phone hand-off of an EVM method: on desktop, the QR code of the payment page; on a mobile browser, copy-link
+ * guidance for opening the page in a wallet app's built-in browser with an optional QR toggle for a second device.
+ *
+ * @internal
+ */
+export function HandoffQr({ payUrl }: { payUrl: string }) {
   const { labels, backToMethods, display } = useCheckoutContext();
+  const mobile = isMobileBrowser();
+  const [showQr, setShowQr] = useState(false);
   return (
     <>
-      <ScreenContent title={labels.qr.handoffTitle} subtitle={labels.qr.handoffHint}>
+      <ScreenContent
+        title={mobile ? labels.qr.handoffMobileTitle : labels.qr.handoffTitle}
+        subtitle={mobile ? labels.qr.handoffMobileHint : labels.qr.handoffHint}
+      >
         <div className="novapay:flex novapay:flex-col novapay:items-center novapay:gap-3 novapay:py-2">
-          <QrCode
-            value={payUrl}
-            label={labels.qr.handoffCode}
-            className={cn('novapay:h-48 novapay:w-48', display === 'page' && 'novapay-page-qr-handoff')}
-          />
-          <CopyButton text={payUrl} label={labels.qr.copyLink} copiedLabel={labels.pay.copied}>
-            {labels.qr.copyLink}
+          {(!mobile || showQr) && (
+            <QrCode
+              value={payUrl}
+              label={labels.qr.handoffCode}
+              className={cn('novapay:h-48 novapay:w-48', display === 'page' && 'novapay-page-qr-handoff')}
+            />
+          )}
+          <CopyButton
+            text={payUrl}
+            label={mobile ? labels.qr.copyPaymentLink : labels.qr.copyLink}
+            copiedLabel={labels.pay.copied}
+          >
+            {mobile ? labels.qr.copyPaymentLink : labels.qr.copyLink}
           </CopyButton>
+          {mobile && (
+            <FooterAction onClick={() => setShowQr((open) => !open)}>
+              {showQr ? labels.qr.handoffHideQr : labels.qr.handoffShowQr}
+            </FooterAction>
+          )}
           <p className="novapay:m-0 novapay:max-w-xs novapay:text-center novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
             {labels.qr.handoffNote}
           </p>

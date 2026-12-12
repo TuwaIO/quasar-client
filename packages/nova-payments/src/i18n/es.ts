@@ -66,6 +66,10 @@ export const esLabels: NovaPaymentsLabels = {
     restSameMethod: 'El resto se paga en el mismo token y en la misma red que la primera parte.',
     priceUnavailable:
       'Ahora no se puede obtener el precio de este método. Elige otro método o vuelve a intentarlo en un minuto.',
+    noBrowserWallet:
+      'No hay ninguna billetera disponible en este navegador. Copia el enlace de pago y ábrelo en el navegador dentro de la app de tu billetera.',
+    noBrowserWalletNoLink:
+      'No hay ninguna billetera disponible en este navegador. Abre esta página en el navegador dentro de la app de tu billetera.',
   },
   buyer: {
     title: 'Tus datos',
@@ -283,6 +287,12 @@ export const esLabels: NovaPaymentsLabels = {
     handoffCode: 'Código QR que abre este pago en tu móvil',
     handoffNote: 'Esta página sigue el pago y muestra el recibo cuando llega.',
     copyLink: 'Copiar el enlace',
+    handoffMobileTitle: 'Ábrelo en la app de tu billetera',
+    handoffMobileHint:
+      'Este navegador no tiene billetera. Copia el enlace de pago y ábrelo en el navegador dentro de la app de tu billetera.',
+    copyPaymentLink: 'Copiar enlace de pago',
+    handoffShowQr: '¿Pagas desde otro dispositivo? Mostrar código QR',
+    handoffHideQr: 'Ocultar código QR',
     back: 'Volver a los métodos',
   },
   confirm: {

@@ -67,6 +67,10 @@ export const itLabels: NovaPaymentsLabels = {
     restSameMethod: 'Il resto si paga con lo stesso token e sulla stessa rete della prima parte.',
     priceUnavailable:
       'Al momento non è possibile leggere il prezzo di questo metodo. Scegli un altro metodo o riprova tra un minuto.',
+    noBrowserWallet:
+      "Nessun wallet è disponibile in questo browser. Copia il link di pagamento e aprilo nel browser all'interno dell'app del tuo wallet.",
+    noBrowserWalletNoLink:
+      "Nessun wallet è disponibile in questo browser. Apri questa pagina nel browser all'interno dell'app del tuo wallet.",
   },
   buyer: {
     title: 'I tuoi dati',
@@ -286,6 +290,12 @@ export const itLabels: NovaPaymentsLabels = {
     handoffCode: 'Codice QR che apre questo pagamento sul telefono',
     handoffNote: 'Questa pagina segue il pagamento e mostra la ricevuta quando arriva.',
     copyLink: 'Copia il link',
+    handoffMobileTitle: "Aprilo nell'app del wallet",
+    handoffMobileHint:
+      "Questo browser non ha un wallet. Copia il link di pagamento e aprilo nel browser all'interno dell'app del tuo wallet.",
+    copyPaymentLink: 'Copia il link di pagamento',
+    handoffShowQr: 'Paghi da un altro dispositivo? Mostra codice QR',
+    handoffHideQr: 'Nascondi codice QR',
     back: 'Torna ai metodi',
   },
   confirm: {
