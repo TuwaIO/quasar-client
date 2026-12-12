@@ -505,6 +505,8 @@ export const itLabels: NovaPaymentsLabels = {
     connectTitle: 'Collega un wallet',
     connectText:
       'Il rimborso parte su {network}, la rete del pagamento. Qualsiasi wallet con {symbol} su quella rete può inviarlo.',
+    connectHandOverText:
+      'Un trasferimento per questo rimborso è già stato inviato da questo browser, ma Quasar non ha ancora registrato la sua transazione. Collega un wallet per inviare questa transazione a Quasar: non viene inviato un secondo trasferimento.',
     connect: 'Collega wallet',
     connectUnavailable: 'Questa pagina non può collegare un wallet. Invia il rimborso dal tuo wallet, poi registralo.',
     confirmTitle: 'Conferma il rimborso',
@@ -547,6 +549,8 @@ export const itLabels: NovaPaymentsLabels = {
     failedDropped: 'La sua transazione non è stata trovata sulla rete: potrebbe comunque essere arrivata.',
     failedTooEarly: 'La sua transazione è precedente al pagamento: non è questo rimborso.',
     failedNoTransfer: 'La sua transazione non ha inviato nulla che Quasar possa vedere al wallet di destinazione.',
+    failedMayHaveLandedWarning:
+      "Questo rimborso potrebbe aver raggiunto l'acquirente. Se il primo rimborso ha raggiunto l'acquirente, uno nuovo lo rimborsa due volte. Controlla il tuo wallet prima di confermare.",
     failedWithdrawn: "L'hai ritirato prima dell'invio.",
     failedCancelling:
       "L'hai annullato nel tuo wallet. Potrai inviarlo di nuovo quando l'annullamento sarà definitivo, di solito in pochi minuti.",
@@ -587,6 +591,9 @@ export const itLabels: NovaPaymentsLabels = {
     record: 'Registra rimborso',
     recordHint:
       "L'hai inviato in un altro modo? Registra il rimborso con la sua transazione: Quasar la verifica on-chain.",
+    recordFailed: 'Registra la transazione che lo ha pagato',
+    recordFailedHint:
+      "Il rimborso ha già raggiunto l'acquirente o la transazione è stata sostituita nel wallet? Registra la transazione nella scheda della fattura.",
     close: 'Chiudi',
     txTitle: 'Rimborso di {invoice}',
     txDescription: '{amount} a chi ha pagato',

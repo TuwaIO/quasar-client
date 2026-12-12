@@ -361,6 +361,57 @@ describe('useRefund', () => {
     after.getState().reset();
   });
 
+  it('hands over a saved refund transaction in a second tab even when no wallet is connected', async () => {
+    const items = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    };
+    const refund = { id: 'rf_1', invoiceId: 'inv_1', status: 'requested' } as never;
+    const instructions = {
+      chainId: 'eip155:8453',
+      assetId: 'eip155:8453/erc20:0x3',
+      to: PAYER,
+      amount: '10000000',
+      decimals: 6,
+      symbol: 'USDC',
+    };
+    const { adapter } = setup();
+    const before = createRefundStore({
+      request: vi.fn(async () => ({ refund, instructions })),
+      submit: vi.fn().mockRejectedValue(new Error('offline')),
+      get: vi.fn(async () => refund),
+      handOverStorage: storage,
+    });
+    wallet = merchantWallet();
+    const first = { store: before, invoiceId: 'inv_1', labels: defaultLabels, locale: 'en' };
+    await (render(useRefund, first) as ReturnType<typeof useRefund>).start({ mode: 'exact_received' });
+    await (render(useRefund, first) as ReturnType<typeof useRefund>).send();
+    expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+    unmount();
+
+    // Second tab with no connected wallet: submits the saved transfer directly instead of asking to connect and pay again
+    const submit = vi.fn(async () => ({ ...(refund as object), status: 'submitted' }) as never);
+    const after = createRefundStore({
+      request: vi.fn(),
+      submit,
+      get: vi.fn(async () => refund),
+      handOverStorage: storage,
+      pollMs: 60_000,
+    });
+    after.getState().resume(refund, instructions);
+    wallet = null;
+    const second = { store: after, invoiceId: 'inv_1', labels: defaultLabels, locale: 'en' };
+    const resumed = render(useRefund, second) as ReturnType<typeof useRefund>;
+    expect(resumed.txKey).toBe('0xrefund');
+    expect(resumed.step).toBe('confirm');
+    await resumed.send();
+    expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledWith('rf_1', { txHash: '0xrefund', from: MERCHANT });
+    after.getState().reset();
+  });
+
   it('asks the wallet nothing when it is the wallet that paid: the transfer would only cost the fee', async () => {
     const { adapter, flow, store } = setup({ to: MERCHANT.toUpperCase().replace('0X', '0x') });
     wallet = merchantWallet();

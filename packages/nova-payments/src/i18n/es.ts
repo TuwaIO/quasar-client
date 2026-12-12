@@ -501,6 +501,8 @@ export const esLabels: NovaPaymentsLabels = {
     connectTitle: 'Conecta una billetera',
     connectText:
       'El reembolso sale en {network}, la red del pago. Cualquier billetera con {symbol} en esa red puede enviarlo.',
+    connectHandOverText:
+      'Ya se envió una transferencia para este reembolso desde este navegador, pero Quasar aún no ha registrado su transacción. Conecta una billetera para enviar esta transacción a Quasar: no se envía una segunda transferencia.',
     connect: 'Conectar billetera',
     connectUnavailable:
       'Esta página no puede conectar una billetera. Envía el reembolso desde tu billetera y luego regístralo.',
@@ -542,6 +544,8 @@ export const esLabels: NovaPaymentsLabels = {
     failedDropped: 'Su transacción no se encontró en la red: aún puede haber llegado.',
     failedTooEarly: 'Su transacción es anterior al pago: no es este reembolso.',
     failedNoTransfer: 'Su transacción no envió nada que Quasar pueda ver a la billetera de destino.',
+    failedMayHaveLandedWarning:
+      'Este reembolso puede haber llegado al comprador. Si el primer reembolso llegó al comprador, uno nuevo lo reembolsará dos veces. Comprueba tu billetera antes de confirmar.',
     failedWithdrawn: 'Lo retiraste antes de enviarlo.',
     failedCancelling:
       'Lo cancelaste en tu billetera. Podrás enviarlo de nuevo cuando la cancelación sea definitiva, normalmente en unos minutos.',
@@ -582,6 +586,9 @@ export const esLabels: NovaPaymentsLabels = {
     record: 'Registrar reembolso',
     recordHint:
       '¿Lo enviaste de otra forma? Registra el reembolso con su transacción: Quasar la verifica en la cadena.',
+    recordFailed: 'Registrar la transacción que lo pagó',
+    recordFailedHint:
+      '¿El reembolso ya llegó al comprador o la transacción se reemplazó en tu billetera? Registra la transacción en la ficha de la factura.',
     close: 'Cerrar',
     txTitle: 'Reembolso de {invoice}',
     txDescription: '{amount} para quien pagó',

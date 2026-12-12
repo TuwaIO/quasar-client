@@ -1,6 +1,6 @@
 import { CloseIcon, cn, Dialog, DialogContent, DialogTitle } from '@tuwaio/nova-core';
 import type { RefundPreview } from '@tuwaio/quasar-sdk';
-import type { RefundState, RefundStore } from '@tuwaio/quasar-sdk/checkout';
+import { keptRefundHandOver, type RefundState, type RefundStore } from '@tuwaio/quasar-sdk/checkout';
 import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
 import { useConnectionLocale } from '../hooks/useConnectionLocale';
@@ -11,7 +11,8 @@ import { formatFeeAmount, formatTokenAmount, shortAddress } from '../utils/forma
 import type { PaymentFamily } from '../utils/methods';
 import { refundRateMoved } from '../utils/outcome';
 import { CapsLabel } from './CapsLabel';
-import { iconButton, mono, primaryAction } from './classes';
+import { iconButton, mono, pendingNote, primaryAction } from './classes';
+import { ExclamationTriangleIcon } from './icons';
 import { RadioCards } from './RadioCards';
 import {
   ChainLink,
@@ -69,8 +70,12 @@ export interface RefundDialogProps {
   locale?: string;
   /** Rows the app adds: to the confirm step (what the refund takes back) and to the refunded step. */
   details?: { confirm?: ReactNode; done?: ReactNode };
-  /** "Record refund": the app's form for a refund sent another way; offered when the wallet does not send it. */
-  onRecord?: () => void;
+  /**
+   * "Record refund": the app's form for a refund sent another way; offered when the wallet does not send it. When
+   * invoked from a failed refund step, receives that failed refund's ID so the app can route directly to recording the
+   * transaction that paid it.
+   */
+  onRecord?: (refundId?: string) => void;
   /**
    * Connects a wallet of the payment's chain family, for apps without Nova Connect; overrides the `onConnectWallet` of
    * `NovaPaymentsProvider`. Inside `NovaConnectProvider` (the app's, or Nova's own connection) the window opens its
@@ -224,8 +229,14 @@ export function RefundSteps({
   const sentHash = flow.refund?.txHash ?? flow.txKey;
   const recordAction = onRecord && (
     <>
-      <SecondaryButton onClick={onRecord}>{text.record}</SecondaryButton>
+      <SecondaryButton onClick={() => onRecord()}>{text.record}</SecondaryButton>
       <FooterNote>{text.recordHint}</FooterNote>
+    </>
+  );
+  const failedRecordAction = onRecord && (
+    <>
+      <SecondaryButton onClick={() => onRecord(flow.refund?.id)}>{text.recordFailed}</SecondaryButton>
+      <FooterNote>{text.recordFailedHint}</FooterNote>
     </>
   );
 
@@ -263,10 +274,21 @@ export function RefundSteps({
           </ScreenFooter>
         </>
       );
-    case 'connect':
+    case 'connect': {
+      const savedHandOver = flow.txKey ?? (flow.refund?.id ? keptRefundHandOver(flow.refund.id)?.txHash : null);
       return (
         <>
-          <ScreenContent title={text.connectTitle} subtitle={formatLabel(text.connectText, values)}>
+          <ScreenContent
+            title={savedHandOver ? text.sentTitle : text.connectTitle}
+            subtitle={savedHandOver ? text.connectHandOverText : formatLabel(text.connectText, values)}
+          >
+            {savedHandOver && (
+              <DetailsCard>
+                <DetailRow name={text.transaction}>
+                  <ChainLink hash={savedHandOver} explorerUrl={flow.transactionUrl(savedHandOver)} labels={labels} />
+                </DetailRow>
+              </DetailsCard>
+            )}
             {flow.problem === 'noRecipient' && <ScreenError>{text.noRecipient}</ScreenError>}
             {!flow.canConnect && <ScreenError>{text.connectUnavailable}</ScreenError>}
           </ScreenContent>
@@ -280,6 +302,7 @@ export function RefundSteps({
           </ScreenFooter>
         </>
       );
+    }
     case 'confirm':
       return (
         <ConfirmStep
@@ -341,7 +364,7 @@ export function RefundSteps({
           labels={labels}
           locale={locale}
           values={values}
-          recordAction={recordAction}
+          recordAction={failedRecordAction}
           close={close}
         />
       );
@@ -435,6 +458,9 @@ export const refusalText = (error: { code: string; text?: string }, text: NovaPa
 // Its own transaction cannot settle it: Quasar refuses another refund until a person checks it
 const byHand = (refund: Refund | null | undefined) =>
   refund?.failureReason === 'over_limit' || refund?.failureReason === 'tx_of_another_refund';
+
+// Failure reasons where the earlier transaction may still have reached the buyer: warn before offering a retry
+const MAY_HAVE_LANDED: ReadonlySet<string> = new Set(['no_matching_transfer', 'transaction_failed', 'dropped']);
 
 // The same refund asked for again, after its transaction failed on-chain
 const requestOf = (refund: Refund): RefundRequest => {
@@ -563,10 +589,22 @@ export function FailedStep({
     );
   }
   if (ask.moved) return movedScreen(ask.moved, ask, flow, labels, locale, false);
+  const warnBeforeRetry = !byHand(flow.refund) && MAY_HAVE_LANDED.has(endReason(flow.refund) ?? '');
   return (
     <>
       <ScreenContent title={failureTitle(flow.refund, text)}>
         <ScreenError>{failureText(flow.refund, text, values)}</ScreenError>
+        {warnBeforeRetry && (
+          <p
+            className={cn(
+              pendingNote,
+              'novapay:m-0 novapay:flex novapay:gap-2 novapay:px-3 novapay:py-2 novapay:text-xs',
+            )}
+          >
+            <ExclamationTriangleIcon aria-hidden className="novapay:h-4 novapay:w-4 novapay:shrink-0" />
+            <span>{text.failedMayHaveLandedWarning}</span>
+          </p>
+        )}
         {flow.error && <ScreenError>{refusalText(flow.error, text)}</ScreenError>}
       </ScreenContent>
       <ScreenFooter>

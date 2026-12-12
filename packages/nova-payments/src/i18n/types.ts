@@ -1065,6 +1065,8 @@ export type NovaPaymentsLabels = {
     connectTitle: string;
     /** Text of the wallet step; `{network}`, `{symbol}` (default: `The refund goes out on {network}, the network of the payment. Any wallet that holds {symbol} there can send it.`) */
     connectText: string;
+    /** Text of the wallet step when this browser already sent a transfer for this refund that Quasar has not recorded yet (default: `A transfer for this refund was already sent from this browser, but Quasar has not recorded its transaction yet. Connect a wallet to send this transaction to Quasar: no second transfer is sent.`) */
+    connectHandOverText: string;
     /** Button of the wallet step (default: `Connect wallet`) */
     connect: string;
     /** The page cannot connect a wallet (default: `This page can't connect a wallet. Send the refund from your wallet, then record it.`) */
@@ -1142,6 +1144,8 @@ export type NovaPaymentsLabels = {
     failedTooEarly: string;
     /** Why it failed: `no_matching_transfer` (it sent nothing to the recipient). */
     failedNoTransfer: string;
+    /** Warning shown before retrying a failed refund whose earlier transaction may still have reached the buyer (default: `This refund may have reached the buyer. If the first refund did reach the buyer, a new one refunds them twice. Check your wallet before you confirm.`) */
+    failedMayHaveLandedWarning: string;
     /** Under the heading of a refund taken back before it was sent: the status `withdrawn`, or the failure reason `withdrawn` of an engine without that status. */
     failedWithdrawn: string;
     /** Why it failed: `cancelled` (cancelled in the wallet, in a block not final yet: a reorganization may bring it back). */
@@ -1212,6 +1216,10 @@ export type NovaPaymentsLabels = {
     record: string;
     /** Note of that button (default: `Sent it another way? Record the refund with its transaction: Quasar checks it on-chain.`) */
     recordHint: string;
+    /** Button on the failed step to record the transaction that paid this failed refund (default: `Record the transaction that paid it`) */
+    recordFailed: string;
+    /** Note under that button on the failed step (default: `Already reached the buyer or replaced in your wallet? Record the transaction on the invoice card.`) */
+    recordFailedHint: string;
     /** Button that closes the window (default: `Close`) */
     close: string;
     /** Title of the transaction in Pulsar; `{invoice}` (default: `Refund of {invoice}`) */

@@ -489,6 +489,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     connectTitle: 'Connect a wallet',
     connectText:
       'The refund goes out on {network}, the network of the payment. Any wallet that holds {symbol} there can send it.',
+    connectHandOverText:
+      'A transfer for this refund was already sent from this browser, but Quasar has not recorded its transaction yet. Connect a wallet to send this transaction to Quasar: no second transfer is sent.',
     connect: 'Connect wallet',
     connectUnavailable: "This page can't connect a wallet. Send the refund from your wallet, then record it.",
     confirmTitle: 'Confirm the refund',
@@ -529,6 +531,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     failedDropped: 'Its transaction was not found on the network: it may still have arrived.',
     failedTooEarly: 'Its transaction is older than the payment, so it is not this refund.',
     failedNoTransfer: 'Its transaction sent nothing Quasar could see to the wallet the refund goes to.',
+    failedMayHaveLandedWarning:
+      'This refund may have reached the buyer. If the first refund did reach the buyer, a new one refunds them twice. Check your wallet before you confirm.',
     failedWithdrawn: 'You took it back before it was sent.',
     failedCancelling:
       'You cancelled it in your wallet. It can be sent again once the cancellation is final, usually in a few minutes.',
@@ -565,6 +569,9 @@ export const defaultLabels: NovaPaymentsLabels = {
     handOver: 'Send to Quasar again',
     record: 'Record refund',
     recordHint: 'Sent it another way? Record the refund with its transaction: Quasar checks it on-chain.',
+    recordFailed: 'Record the transaction that paid it',
+    recordFailedHint:
+      'Already reached the buyer or replaced in your wallet? Record the transaction on the invoice card.',
     close: 'Close',
     txTitle: 'Refund of {invoice}',
     txDescription: '{amount} to the payer',

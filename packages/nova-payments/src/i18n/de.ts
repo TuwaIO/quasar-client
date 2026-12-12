@@ -513,6 +513,8 @@ export const deLabels: NovaPaymentsLabels = {
     connectTitle: 'Wallet verbinden',
     connectText:
       'Die Erstattung läuft über {network}, das Netzwerk der Zahlung. Jedes Wallet, das dort {symbol} hält, kann sie senden.',
+    connectHandOverText:
+      'Für diese Erstattung wurde bereits ein Transfer aus diesem Browser gesendet, aber Quasar hat die Transaktion noch nicht erfasst. Verbinden Sie ein Wallet, um diese Transaktion an Quasar zu senden: Es wird kein zweiter Transfer gesendet.',
     connect: 'Wallet verbinden',
     connectUnavailable:
       'Diese Seite kann kein Wallet verbinden. Senden Sie die Erstattung aus Ihrem Wallet und erfassen Sie sie anschließend.',
@@ -557,6 +559,8 @@ export const deLabels: NovaPaymentsLabels = {
     failedDropped: 'Die Transaktion wurde im Netzwerk nicht gefunden: Sie kann trotzdem angekommen sein.',
     failedTooEarly: 'Die Transaktion ist älter als die Zahlung und gehört nicht zu dieser Rückerstattung.',
     failedNoTransfer: 'Die Transaktion hat nichts an das Ziel-Wallet gesendet, was Quasar sehen könnte.',
+    failedMayHaveLandedWarning:
+      'Diese Erstattung hat den Käufer möglicherweise erreicht. Wenn die erste Erstattung den Käufer erreicht hat, erstattet eine neue doppelt. Prüfen Sie Ihr Wallet, bevor Sie bestätigen.',
     failedWithdrawn: 'Sie haben sie vor dem Senden zurückgezogen.',
     failedCancelling:
       'Sie haben sie in Ihrer Wallet abgebrochen. Sie kann erneut gesendet werden, sobald der Abbruch endgültig ist, meist nach wenigen Minuten.',
@@ -602,6 +606,9 @@ export const deLabels: NovaPaymentsLabels = {
     record: 'Erstattung erfassen',
     recordHint:
       'Auf anderem Weg gesendet? Erfassen Sie die Erstattung mit ihrer Transaktion: Quasar prüft sie on-chain.',
+    recordFailed: 'Transaktion erfassen, die sie bezahlt hat',
+    recordFailedHint:
+      'Hat die Erstattung den Käufer bereits erreicht oder wurde sie im Wallet ersetzt? Erfassen Sie die Transaktion auf der Rechnungskarte.',
     close: 'Schließen',
     txTitle: 'Erstattung für {invoice}',
     txDescription: '{amount} an den Zahler',

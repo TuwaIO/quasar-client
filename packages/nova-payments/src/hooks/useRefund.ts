@@ -296,14 +296,14 @@ export function useRefund({
 
   const sendOnce = async () => {
     setProblem(null);
-    if (!transfer) return setProblem('noRecipient');
-    if (!wallet || !adapter) return setProblem('unsupported');
     // Quasar did not record the transaction the wallet sent: hand it over again under the wallet that sent it, never send a
-    // second one
+    // second one, even when no wallet is connected in this tab
     if (state.sentTransaction) {
       await store.getState().submit(state.sentTransaction);
       return;
     }
+    if (!transfer) return setProblem('noRecipient');
+    if (!wallet || !adapter) return setProblem('unsupported');
     const needed = BigInt(transfer.amount) + (transfer.token === 'native' && fee ? fee.amount : 0n);
     if (typeof balance === 'bigint' && balance < needed) return setProblem('notEnough');
     if (family && transfer.to && isSameAddress(family, wallet.address, transfer.to)) return setProblem('fromBuyer');
@@ -364,7 +364,7 @@ export function useRefund({
     }
   };
 
-  const awaiting: RefundStep = status !== 'idle' ? status : wallet ? 'confirm' : 'connect';
+  const awaiting: RefundStep = status !== 'idle' ? status : wallet || state.sentTransaction ? 'confirm' : 'connect';
   const step: RefundStep =
     state.phase === 'idle'
       ? // A refund the page asked for by itself that was refused: the buyer's page says why, instead of waiting for ever

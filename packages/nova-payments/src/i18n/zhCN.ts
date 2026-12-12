@@ -453,6 +453,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     requesting: '正在请 Quasar 准备退款…',
     connectTitle: '连接钱包',
     connectText: '退款在付款所在的网络 {network} 上发出。任何在该网络持有 {symbol} 的钱包都可以发送。',
+    connectHandOverText:
+      '此浏览器已发出该笔退款的转账，但 Quasar 尚未记录其交易。请连接钱包以将该交易发送至 Quasar：不会发送第二笔转账。',
     connect: '连接钱包',
     connectUnavailable: '此页面无法连接钱包。请从您的钱包发送退款，然后登记。',
     confirmTitle: '确认退款',
@@ -491,6 +493,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     failedDropped: '网络上找不到其交易：可能仍已到账。',
     failedTooEarly: '其交易早于付款：不是这笔退款。',
     failedNoTransfer: '其交易未向接收钱包发送 Quasar 能看到的任何款项。',
+    failedMayHaveLandedWarning:
+      '这笔退款可能已到达买方。如果第一笔退款确实已到达买方，新的退款会向其重复退款。确认前请先检查您的钱包。',
     failedWithdrawn: '您在发送前已撤回。',
     failedCancelling: '您已在钱包中取消此退款。取消最终确认后即可再次发送，通常需要几分钟。',
     failedCancelled: '您已在钱包中取消此退款，因此未发送任何款项。您可以再次发送。',
@@ -524,6 +528,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     handOver: '再次发送至 Quasar',
     record: '登记退款',
     recordHint: '通过其他方式发送？请登记退款及其交易：Quasar 会在链上核实。',
+    recordFailed: '记录支付了它的交易',
+    recordFailedHint: '款项已到达买方或在钱包中被替换？请在发票卡片上记录该交易。',
     close: '关闭',
     txTitle: '{invoice} 退款',
     txDescription: '向付款人退还 {amount}',

@@ -725,5 +725,69 @@ describe('RefundButton', () => {
       // That way there is no choice of the exact mode to go back to
       expect(textOf(tree)).not.toContain(defaultLabels.refund.modeExact);
     });
+
+    it('warns of a saved hand-over on the connect step before a wallet connects', () => {
+      const flow = flowOf({ step: 'connect', wallet: null, txKey: '0x41be00000000009a07' });
+      const tree = render(RefundSteps, { flow, labels: defaultLabels, locale: 'en', close: vi.fn() });
+      expect(button(tree, ScreenContent).props.title).toBe(defaultLabels.refund.sentTitle);
+      expect(button(tree, ScreenContent).props.subtitle).toBe(defaultLabels.refund.connectHandOverText);
+      expect(fixture.ofType(tree, ChainLink).map((link) => (link.props as Props).hash)).toContain(
+        '0x41be00000000009a07',
+      );
+    });
+
+    it.each(['no_matching_transfer', 'transaction_failed', 'dropped'] as const)(
+      'shows the double-refund warning before retry when failure reason is %s',
+      (failureReason) => {
+        const flow = flowOf({
+          step: 'failed',
+          phase: 'failed',
+          refund: { id: 'rf_9', mode: 'fiat_value', amount: '10.00', failureReason, creditNoteNumber: null } as never,
+        });
+        const tree = failed(flow);
+        expect(textOf(tree)).toContain(defaultLabels.refund.failedMayHaveLandedWarning);
+      },
+    );
+
+    it.each(['cancelled_final', 'withdrawn'] as const)(
+      'omits the double-refund warning when failure reason is %s',
+      (failureReason) => {
+        const flow = flowOf({
+          step: 'failed',
+          phase: 'failed',
+          refund: { id: 'rf_10', mode: 'fiat_value', amount: '10.00', failureReason, creditNoteNumber: null } as never,
+        });
+        const tree = failed(flow);
+        expect(textOf(tree)).not.toContain(defaultLabels.refund.failedMayHaveLandedWarning);
+      },
+    );
+
+    it('routes the failed step record action with the failed refund ID and failed-refund wording', () => {
+      const onRecord = vi.fn();
+      const flow = flowOf({
+        step: 'failed',
+        phase: 'failed',
+        refund: {
+          id: 'rf_failed_42',
+          mode: 'fiat_value',
+          amount: '15.89',
+          failureReason: 'no_matching_transfer',
+          creditNoteNumber: null,
+        } as never,
+      });
+      const steps = render(RefundSteps, {
+        flow,
+        labels: defaultLabels,
+        locale: 'en',
+        close: vi.fn(),
+        onRecord,
+      });
+      const failedProps = (fixture.ofType(steps, FailedStep)[0] as ReactElement<Props>).props;
+      expect(textOf(failedProps.recordAction)).toContain(defaultLabels.refund.recordFailed);
+      expect(textOf(failedProps.recordAction)).toContain(defaultLabels.refund.recordFailedHint);
+      const recordBtn = fixture.ofType(failedProps.recordAction, SecondaryButton)[0] as ReactElement<Props>;
+      (recordBtn.props.onClick as () => void)();
+      expect(onRecord).toHaveBeenCalledWith('rf_failed_42');
+    });
   });
 });
