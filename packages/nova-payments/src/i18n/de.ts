@@ -344,6 +344,8 @@ export const deLabels: NovaPaymentsLabels = {
   },
   failed: {
     title: 'Zahlung fehlgeschlagen',
+    cancelledChip: 'Abgebrochen',
+    cancelledTitle: 'Zahlung im Wallet abgebrochen',
     summary: 'im Netzwerk {network} · die Rechnung ist weiterhin offen',
   },
   paid: {
@@ -356,6 +358,12 @@ export const deLabels: NovaPaymentsLabels = {
     back: 'Zurück zu {merchant}',
     returning: 'Zurück zu {merchant} in {seconds} s',
     stay: 'Hier bleiben',
+    extraTransferToggle: 'Versehentlich eine weitere Überweisung gesendet?',
+    extraTransferHint:
+      'Geben Sie den Transaktions-Hash ein, damit Quasar die Transaktion für {merchant} erfassen kann.',
+    extraTransferSend: 'Diese Transaktion erfassen',
+    extraTransferRecorded:
+      'Diese Transaktion wurde für {merchant} erfasst. {merchant} entscheidet, was damit geschieht. Bei Fragen wenden Sie sich mit dem Transaktions-Hash an {merchant}.',
   },
   outcome: {
     underpaidTitle: 'Ein Teil der Zahlung ist eingegangen',

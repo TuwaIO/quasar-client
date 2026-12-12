@@ -332,6 +332,8 @@ export const esLabels: NovaPaymentsLabels = {
   },
   failed: {
     title: 'El pago falló',
+    cancelledChip: 'Cancelado',
+    cancelledTitle: 'Pago cancelado en tu billetera',
     summary: 'en {network} · la factura sigue abierta',
   },
   paid: {
@@ -344,6 +346,11 @@ export const esLabels: NovaPaymentsLabels = {
     back: 'Volver a {merchant}',
     returning: 'Volviendo a {merchant} en {seconds} s',
     stay: 'Quedarme aquí',
+    extraTransferToggle: '¿Enviaste otra transferencia por error?',
+    extraTransferHint: 'Introduce el hash de esa transacción para que Quasar la registre para {merchant}.',
+    extraTransferSend: 'Registrar esta transacción',
+    extraTransferRecorded:
+      'Esta transacción se ha registrado para {merchant}. {merchant} decide qué hacer con ella. Si tienes preguntas, contacta con {merchant} e indica el hash de la transacción.',
   },
   outcome: {
     underpaidTitle: 'Ha llegado parte del pago',

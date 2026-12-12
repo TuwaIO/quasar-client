@@ -104,6 +104,17 @@ describe('the failed step', () => {
     });
   });
 
+  it('shows the wallet-cancelled chip and title when the wallet cancelled the payment', () => {
+    const { tree } = failed({ code: 'payment_failed', message: 'Cancelled', reason: 'cancelled' });
+    expect(fixture.ofType(tree, StatusHead)[0].props).toMatchObject({
+      mark: 'failed',
+      tone: 'error',
+      chip: ctx.labels.failed.cancelledChip,
+      title: ctx.labels.failed.cancelledTitle,
+    });
+    expect(fixture.text(tree)).toContain(ctx.labels.pay.failedCancelled);
+  });
+
   it('says why in the words of the reason: a fee was spent only when the network reverted it', () => {
     const said = (error: object) => {
       const { tree } = failed(error);

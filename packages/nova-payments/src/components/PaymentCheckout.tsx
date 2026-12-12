@@ -495,11 +495,11 @@ export function PaymentCheckout({
     labelsReady: labelsShown || !checkout,
   };
   const step = checkoutScreen(state, choices);
-  // A payment the page showed on its way that failed for good: the failed step says what became of it, where the buyer
-  // was watching, until they go on to pay again. The store itself is back at the step that pays by then
+  // A payment the page showed on its way that failed for good (including after an unconfirmed wait when a wallet
+  // cancellation mines on chain): the failed step says what became of it until the buyer goes on to pay again
   const [watched, setWatched] = useState<CheckoutStore | null>(null);
   const [failure, setFailure] = useState<CheckoutError | null>(null);
-  if (step === 'confirm') {
+  if (step === 'confirm' || step === 'unconfirmed') {
     if (watched !== store) setWatched(store);
   } else if (watched === store) {
     setWatched(null);

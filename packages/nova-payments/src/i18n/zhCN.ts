@@ -304,6 +304,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
   },
   failed: {
     title: '支付失败',
+    cancelledChip: '已取消',
+    cancelledTitle: '付款已在钱包中取消',
     summary: '{network} · 发票仍可支付',
   },
   paid: {
@@ -316,6 +318,11 @@ export const zhCNLabels: NovaPaymentsLabels = {
     back: '返回 {merchant}',
     returning: '{seconds} 秒后返回 {merchant}',
     stay: '留在此页',
+    extraTransferToggle: '误发了另一笔转账？',
+    extraTransferHint: '请输入该笔交易的哈希，以便 Quasar 为 {merchant} 记录它。',
+    extraTransferSend: '记录此交易',
+    extraTransferRecorded:
+      '此交易已为 {merchant} 记录。如何处理由 {merchant} 决定。如有疑问，请提供交易哈希联系 {merchant}。',
   },
   outcome: {
     underpaidTitle: '已收到部分付款',

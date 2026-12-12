@@ -50,6 +50,7 @@ export function FailedScreen() {
       : locked && chainId && txKey
         ? adapterFor(locked.instructions.family)?.explorerUrl?.({ chainId, txKey })
         : undefined;
+  const cancelled = (state.error as { reason?: string }).reason === 'cancelled';
   return (
     <TxLabels>
       <section
@@ -61,8 +62,8 @@ export function FailedScreen() {
         <StatusHead
           mark="failed"
           tone="error"
-          chip={labels.status.failed}
-          title={labels.failed.title}
+          chip={cancelled ? labels.failed.cancelledChip : labels.status.failed}
+          title={cancelled ? labels.failed.cancelledTitle : labels.failed.title}
           amount={facts.amount}
           note={facts.network ? formatLabel(labels.failed.summary, { network: facts.network }) : null}
         />

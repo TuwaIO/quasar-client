@@ -331,6 +331,8 @@ export const ukLabels: NovaPaymentsLabels = {
   },
   failed: {
     title: 'Платіж не пройшов',
+    cancelledChip: 'Скасовано',
+    cancelledTitle: 'Платіж скасовано в гаманці',
     summary: 'у мережі {network} · рахунок досі відкритий',
   },
   paid: {
@@ -343,6 +345,11 @@ export const ukLabels: NovaPaymentsLabels = {
     back: 'Повернутися до {merchant}',
     returning: 'Перехід до {merchant} через {seconds} с',
     stay: 'Залишитися тут',
+    extraTransferToggle: 'Надіслали ще один переказ помилково?',
+    extraTransferHint: 'Введіть хеш цієї транзакції, щоб Quasar записав її для продавця {merchant}.',
+    extraTransferSend: 'Записати цю транзакцію',
+    extraTransferRecorded:
+      'Цю транзакцію записано для продавця {merchant}. Рішення щодо неї ухвалює {merchant}. Якщо маєте запитання, зверніться до {merchant} і вкажіть хеш транзакції.',
   },
   outcome: {
     underpaidTitle: 'Надійшла частина платежу',

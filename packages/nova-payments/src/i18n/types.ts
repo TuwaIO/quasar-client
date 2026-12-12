@@ -667,6 +667,10 @@ export type NovaPaymentsLabels = {
   failed: {
     /** Heading (default: `Payment failed`) */
     title: string;
+    /** Chip when the buyer cancelled the payment transaction in the wallet (default: `Cancelled`) */
+    cancelledChip: string;
+    /** Heading when the buyer cancelled the payment transaction in the wallet (default: `Payment cancelled in your wallet`) */
+    cancelledTitle: string;
     /** Under the amount: `{network}` (default: `on {network} · the invoice is still open`) */
     summary: string;
   };
@@ -690,6 +694,14 @@ export type NovaPaymentsLabels = {
     returning: string;
     /** Stops the auto-return (default: `Stay here`) */
     stay: string;
+    /** Toggle to record another transfer sent to an already-paid invoice (default: `Sent another transfer by mistake?`) */
+    extraTransferToggle: string;
+    /** Instruction above the transaction hash field: `{merchant}` */
+    extraTransferHint: string;
+    /** Submit button for the extra transaction hash (default: `Record this transaction`) */
+    extraTransferSend: string;
+    /** Confirmation shown after Quasar accepts the extra transaction hash: `{merchant}` */
+    extraTransferRecorded: string;
   };
   /** The outcomes other than paid. */
   outcome: {

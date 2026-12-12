@@ -327,6 +327,8 @@ export const defaultLabels: NovaPaymentsLabels = {
   },
   failed: {
     title: 'Payment failed',
+    cancelledChip: 'Cancelled',
+    cancelledTitle: 'Payment cancelled in your wallet',
     summary: 'on {network} · the invoice is still open',
   },
   paid: {
@@ -339,6 +341,11 @@ export const defaultLabels: NovaPaymentsLabels = {
     back: 'Back to {merchant}',
     returning: 'Returning to {merchant} in {seconds} s',
     stay: 'Stay here',
+    extraTransferToggle: 'Sent another transfer by mistake?',
+    extraTransferHint: 'Enter its transaction hash so Quasar can record it for {merchant}.',
+    extraTransferSend: 'Record this transaction',
+    extraTransferRecorded:
+      'This transaction has been recorded for {merchant}. {merchant} decides what happens to it. Contact {merchant} with the transaction hash if you have questions.',
   },
   outcome: {
     underpaidTitle: 'Part of the payment arrived',

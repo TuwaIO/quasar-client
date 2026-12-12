@@ -1,3 +1,4 @@
+import { type Transaction, TransactionStatus } from '@tuwaio/pulsar-core';
 import type { CheckoutState } from '@tuwaio/quasar-sdk/checkout';
 import { useCallback, useEffect, useRef } from 'react';
 
@@ -9,10 +10,11 @@ import { handOverPayment, type PaymentsPulsar, type SentPayment } from '../utils
 import type { PaymentFamily } from '../utils/methods';
 
 /**
- * The part of the checkout store {@link usePaymentHandOver} reads: the invoice's state, its payment's hash, the price
- * and the checkout.
+ * The part of the checkout store {@link usePaymentHandOver} reads: the invoice's state, its payment's hash, the price,
+ * the checkout and, when Pulsar reports a mined replacement, the store's submit action.
  */
-export type PaymentHandOverState = Pick<CheckoutState, 'invoiceStatus' | 'txHash' | 'quote' | 'checkout'>;
+export type PaymentHandOverState = Pick<CheckoutState, 'invoiceStatus' | 'txHash' | 'quote' | 'checkout'> &
+  Partial<Pick<CheckoutState, 'submit' | 'methodId'>>;
 
 /** What {@link usePaymentHandOver} needs. */
 export interface UsePaymentHandOverParams {
@@ -43,16 +45,34 @@ const TAKES_PAYMENT: ReadonlySet<CheckoutState['invoiceStatus']> = new Set<Check
   'underpaid',
 ]);
 
-/** The payments of a checkout store handed over, and whether the wallet sent one from the page; one per store. */
-const handedByStore = new WeakMap<object, { keys: Set<string>; sentHere: boolean }>();
+/** Replacement reasons Pulsar sets once a speed-up, replacement or wallet cancellation transaction is mined on chain. */
+const SUBMITTABLE_REPLACEMENT_REASONS = new Set(['repriced', 'replaced', 'cancelled']);
+
+/** Internal watcher connector labels that must never be forwarded to checkout `submit`. */
+const WATCHER_CONNECTOR_TYPES = new Set(['watcher', 'invoice_address', 'solana_pay']);
+
+/** The payments of a checkout store handed over, submitted replacements, and whether the wallet sent one from the page. */
+const handedByStore = new WeakMap<object, { keys: Set<string>; replacements: Set<string>; sentHere: boolean }>();
 const handedOf = (store: object) => {
   let handed = handedByStore.get(store);
-  if (!handed) handedByStore.set(store, (handed = { keys: new Set<string>(), sentHere: false }));
+  if (!handed) {
+    handedByStore.set(store, (handed = { keys: new Set<string>(), replacements: new Set<string>(), sentHere: false }));
+  }
   return handed;
 };
 
 /** The address of a CAIP-10 account, or the address itself. */
 const addressOf = (account: string) => account.split(':').at(-1) ?? account;
+
+/** Whether a checkout invoice already knows a transaction key (credited, rejected, or on-time). */
+function invoiceKnowsTx(checkout: NonNullable<CheckoutState['checkout']>, normalizedTxKey: string): boolean {
+  const { payments, rejectedPayments, rejectedTxKeys, onTimeTxKeys } = checkout.invoice;
+  if (payments?.some((item) => item.txKey.toLowerCase() === normalizedTxKey)) return true;
+  if (rejectedPayments?.some((item) => item.txKey.toLowerCase() === normalizedTxKey)) return true;
+  if (rejectedTxKeys?.some((item) => item.toLowerCase() === normalizedTxKey)) return true;
+  if (onTimeTxKeys?.some((item) => item.toLowerCase() === normalizedTxKey)) return true;
+  return false;
+}
 
 /**
  * Hands the invoice's payments to the app's Pulsar store, where Nova Transactions shows their toasts. A payment the
@@ -62,9 +82,11 @@ const addressOf = (account: string) => account.split(':').at(-1) ?? account;
  * it, never for an invoice paid before the page opened it, and not when this page sent a payment of its own (a new hash
  * is a speed-up, which Pulsar's tracker of that payment follows). Each payment goes over once. How a payment ended, as
  * Quasar knows it, ends its transaction in the store (`updateTxParams` of `pulsar`): Pulsar reads it through the
- * page's own nodes, which may not answer.
+ * page's own nodes, which may not answer. When Pulsar reports a mined replacement transaction (speed-up or wallet
+ * cancellation) for this invoice, its hash is handed over to Quasar with `replaces` linkage, deduplicated per store.
  *
- * Side effects: on hand-over, a pending transaction in the Pulsar store and its tracker; on its end, what became of it.
+ * Side effects: on hand-over, a pending transaction in the Pulsar store and its tracker; on its end, what became of it;
+ * on a mined replacement, a `submit` call on the checkout store.
  *
  * @param params - See {@link UsePaymentHandOverParams}.
  * @returns The function to call with the payment the wallet sent.
@@ -118,6 +140,66 @@ export function usePaymentHandOver({
       if (state.checkout !== previous.checkout) endSettled();
     });
   }, [store, endSettled]);
+
+  // Mined replacements (speed-ups and wallet cancellations) detected by Pulsar are handed over to Quasar automatically
+  useEffect(() => {
+    if (!pulsar?.subscribeTxFinished && !pulsar?.transactionsPool) return;
+    const submitReplacement = (tx: Transaction) => {
+      const state = store.getState();
+      const { checkout, submit } = state;
+      if (!checkout || !submit) return;
+      if (tx.pending || tx.status !== TransactionStatus.Replaced) return;
+      const candidate = tx as Transaction & { replacedTxHash?: unknown; replacedReason?: unknown };
+      if (
+        typeof candidate.replacedReason !== 'string' ||
+        !SUBMITTABLE_REPLACEMENT_REASONS.has(candidate.replacedReason)
+      ) {
+        return;
+      }
+      const replacedTxHash = typeof candidate.replacedTxHash === 'string' ? candidate.replacedTxHash.trim() : '';
+      if (!replacedTxHash || replacedTxHash.toLowerCase() === tx.txKey.toLowerCase()) return;
+      const payload = tx.payload as { quasarInvoice?: unknown } | undefined;
+      if (payload?.quasarInvoice !== checkout.invoice.id) return;
+
+      const normalized = replacedTxHash.toLowerCase();
+      const handed = handedOf(store);
+      if (handed.replacements.has(normalized)) return;
+      if (invoiceKnowsTx(checkout, normalized)) {
+        handed.replacements.add(normalized);
+        return;
+      }
+      handed.replacements.add(normalized);
+
+      const from = typeof tx.from === 'string' && tx.from ? tx.from : undefined;
+      const rawConnector = typeof tx.connectorType === 'string' && tx.connectorType ? tx.connectorType : undefined;
+      const connectorType =
+        rawConnector && !WATCHER_CONNECTOR_TYPES.has(rawConnector.toLowerCase()) ? rawConnector : undefined;
+      const methodId = state.quote?.methodId ?? state.methodId ?? undefined;
+      void submit({
+        txKey: replacedTxHash,
+        ...(from ? { from } : {}),
+        ...(connectorType ? { connectorType } : {}),
+        ...(methodId ? { methodId } : {}),
+        replaces: tx.txKey,
+      });
+    };
+
+    const scanPool = () => {
+      const pool = pulsar.transactionsPool;
+      if (!pool) return;
+      for (const tx of Object.values(pool)) submitReplacement(tx);
+    };
+
+    scanPool();
+    const unsubStore = store.subscribe((state, previous) => {
+      if (state.checkout && !previous.checkout) scanPool();
+    });
+    const unsubPulsar = pulsar.subscribeTxFinished?.(submitReplacement);
+    return () => {
+      unsubStore();
+      unsubPulsar?.();
+    };
+  }, [store, pulsar]);
 
   useEffect(
     () =>

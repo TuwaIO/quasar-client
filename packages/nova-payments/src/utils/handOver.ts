@@ -23,7 +23,8 @@ export interface SentPayment {
 
 /**
  * The part of the app's Pulsar store (`createPulsarStore` of `@tuwaio/pulsar-core`) the checkout uses: pass
- * `injectExternalPendingTxs` and `updateTxParams` of the store, as `pulsar` of `NovaPaymentsProvider`.
+ * `injectExternalPendingTxs`, `updateTxParams`, `subscribeTxFinished` and `transactionsPool` of the store, as `pulsar`
+ * of `NovaPaymentsProvider`.
  */
 export interface PaymentsPulsar {
   /**
@@ -42,6 +43,19 @@ export interface PaymentsPulsar {
    * @param fields - What became of it.
    */
   updateTxParams?(txKey: string, fields: UpdatableTransactionFields): unknown;
+  /**
+   * Subscribes to transactions that finished in Pulsar. When the wallet speeds up or cancels a payment and the
+   * replacement transaction is mined on chain, the checkout hands the replacement hash over to Quasar automatically.
+   *
+   * @param listener - Called with each finished transaction.
+   * @returns Unsubscribe function.
+   */
+  subscribeTxFinished?(listener: (tx: Transaction) => void): () => void;
+  /**
+   * Transactions currently tracked in the Pulsar pool, keyed by `txKey`. Checked when the checkout mounts so a mined
+   * replacement found before the hook subscribed is still handed over.
+   */
+  transactionsPool?: Record<string, Transaction>;
 }
 
 /** Pulsar's limits for the texts of a transaction. */
