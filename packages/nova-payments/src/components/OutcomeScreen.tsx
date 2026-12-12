@@ -607,6 +607,7 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
             <ChainLink
               hash={payer}
               chainId={(quote ?? checkout.quote) ? instructionsChainId((quote ?? checkout.quote)!.instructions) : null}
+              address
             />
           )}
         </>

@@ -19,7 +19,7 @@ const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
 const { FailedScreen } = await import('./FailedScreen');
 const { ContactLink } = await import('./OutcomeScreen');
-const { DetailRow, PrimaryButton } = await import('./ScreenParts');
+const { ChainLink, DetailRow, PrimaryButton } = await import('./ScreenParts');
 const { StatusHead } = await import('./StatusHead');
 const { StatusSteps } = await import('./StatusSteps');
 
@@ -92,7 +92,8 @@ describe('the failed step', () => {
     expect(rows.map((row) => row.props.name)).toEqual(['Network', 'Transaction', 'From']);
     const links = fixture.ofType(tree, HashLink).map((link) => link.props as Props);
     expect(links[0]).toMatchObject({ hash: SENT, explorerUrl: `https://scan.example/tx/${SENT}` });
-    expect(links[1]).toMatchObject({ hash: PAYER });
+    const addresses = fixture.ofType(tree, ChainLink).map((link) => link.props as Props);
+    expect(addresses[0]).toMatchObject({ hash: PAYER, address: true });
   });
 
   it('names the transaction Quasar says failed, when the wallet sent it under another hash', () => {

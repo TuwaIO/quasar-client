@@ -127,7 +127,7 @@ describe('the step that confirms the paying wallet', () => {
   it('tells a buyer of Phantom where to turn the network on, under a switch the wallet did not make', () => {
     const values = { wallet: 'Phantom', network: 'Base', merchant: 'Cosmos' };
     const hint = defaultLabels.pay.evmHintPhantom;
-    expect(hint).toContain('Settings › Active networks');
+    expect(hint).toContain('Wallet Settings › Active Networks');
     const errors = (tree: unknown) =>
       fixture.ofType(tree, ScreenError).map((element) => {
         const props = (element as ReactElement<Props>).props;
@@ -146,7 +146,7 @@ describe('the step that confirms the paying wallet', () => {
     const { text, tree } = step();
     const content = fixture.ofType(tree, ScreenContent)[0] as ReactElement<Props>;
     expect(content.props.title).toBe('Confirm your wallet');
-    expect(content.props.subtitle).toBe('Confirm this wallet — it is free and moves no money.');
+    expect(content.props.subtitle).toBe('Confirm this wallet: it is free and moves no money.');
     expect(text).toContain('INV-1');
     expect(text).toContain('Cosmos');
     expect(text).toContain('89.54 USD');

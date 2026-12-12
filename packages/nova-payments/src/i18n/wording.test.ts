@@ -189,10 +189,10 @@ describe('the words of a language of the checkout', () => {
     expect(wrong).toEqual([]);
   });
 
-  // A wallet's own name (Trust Wallet) and the placeholder of the buyer's wallet are no words of the language
+  // A wallet's own name (Trust Wallet), Phantom's English menu label (Wallet Settings) and the placeholder of the buyer's wallet are no words of the language
   it('in Spanish calls a wallet a billetera', async () => {
     const wrong = textsOf(await loadLabels('es')).filter(([, text]) =>
-      /\bwallets?\b/i.test(text.replace(/\{wallet\}|Trust Wallet/g, '')),
+      /\bwallets?\b/i.test(text.replace(/\{wallet\}|Trust Wallet|Wallet Settings/g, '')),
     );
     expect(wrong).toEqual([]);
   });
@@ -318,5 +318,32 @@ describe('what the checkout says the seller does with the money', () => {
       SELLER_PROMISES[locale].some((pattern) => pattern.test(text)),
     );
     expect(wrong.map(([path]) => path)).toEqual([]);
+  });
+});
+
+// Plain wording in English: no em-dash afterthoughts, no exclamation marks, no "successfully", and no marketing filler
+describe('plain English wording in the checkout', () => {
+  const FILLER =
+    /\b(seamless(ly)?|comprehensive|powerful|effortless(ly)?|robust|cutting-edge|next-gen|streamline[ds]?)\b/i;
+
+  it('uses no em-dashes, exclamation marks, "successfully" or filler words in English labels', async () => {
+    const wrong = textsOf(await loadLabels('en')).filter(([, text]) =>
+      [/ — /, /!/, /\bsuccessfully\b/i, FILLER].some((pattern) => pattern.test(text)),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('states that a payment under review is recorded and waiting for the merchant in every language', async () => {
+    const expected: Record<string, string> = {
+      en: 'Payment recorded, waiting for {merchant}',
+      uk: 'Платіж записано, чекає на {merchant}',
+      'zh-CN': '付款已记录，等待 {merchant} 决定',
+      es: 'Pago registrado, esperando a {merchant}',
+      it: 'Pagamento registrato, in attesa di {merchant}',
+      de: 'Zahlung erfasst, wartet auf {merchant}',
+    };
+    for (const [locale, title] of Object.entries(expected)) {
+      expect((await loadLabels(locale)).outcome.reviewTitle, locale).toBe(title);
+    }
   });
 });

@@ -271,13 +271,13 @@ export type NovaPaymentsLabels = {
     solanaNetwork: string;
     /** Its text: `{network}` (default: `Solana wallets choose their network themselves: switch yours to {network} before you pay.`) */
     solanaNetworkText: string;
-    /** The steps in Phantom: `{network}` (default: `In Phantom: Settings › Developer Settings › Testnet Mode, then {network}.`) */
+    /** The steps in Phantom: `{network}` (default: `In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on {network}.`) */
     solanaHintPhantom: string;
     /** The steps in Solflare: `{cluster}`, the cluster as Solflare names it (default: `In Solflare: Settings › General › Network › {cluster}.`) */
     solanaHintSolflare: string;
     /** In other Solana wallets: `{wallet}` (default: `Choose the network in the settings of {wallet}.`) */
     solanaHintOther: string;
-    /** Under a switch Phantom did not make, on a network it has: where it turns the network on (default: `In Phantom, turn the network on in Settings › Active networks. For a test network, also turn on Settings › Developer Settings › Testnet Mode.`) */
+    /** Under a switch Phantom did not make, on a network it has: where it turns the network on (default: `In Phantom, turn the network on in Wallet Settings › Active Networks. For a test network, also turn on Wallet Settings › Developer Settings › Testnet Mode and enable the test network there.`) */
     evmHintPhantom: string;
     /** Heading of a short balance (default: `Not enough`) */
     notEnough: string;
@@ -444,7 +444,7 @@ export type NovaPaymentsLabels = {
   payerProof: {
     /** Heading (default: `Confirm your wallet`) */
     title: string;
-    /** The one sentence under it (default: `Confirm this wallet — it is free and moves no money.`) */
+    /** The one sentence under it (default: `Confirm this wallet: it is free and moves no money.`) */
     text: string;
     /** Above the summary of the message (default: `What you sign`) */
     summary: string;
@@ -715,7 +715,7 @@ export type NovaPaymentsLabels = {
     payRestFirstWallet: string;
     /** Button that pays the rest (default: `Pay the rest`) */
     payRest: string;
-    /** Heading of a payment under review: `{merchant}` (default: `Payment received, {merchant} is checking it`) */
+    /** Heading of a payment under review: `{merchant}` (default: `Payment recorded, waiting for {merchant}`) */
     reviewTitle: string;
     /**
      * Reason `screening`, also while the reason is unknown or not read yet: `{merchant}` (default: `The payment is

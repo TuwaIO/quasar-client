@@ -172,4 +172,32 @@ describe('who sells, and what Quasar is', () => {
     expect(fixture.ofType(tree, SellerDetailsContent)).toHaveLength(1);
     expect(fixture.ofType(tree, SellerRole)).toHaveLength(0);
   });
+
+  it('preserves line breaks in a multi-line seller address', () => {
+    show({
+      seller: { legalName: 'Cosmos GmbH', address: 'Musterstraße 1\n2. OG, Tür 3\n10115 Berlin', country: 'DE' },
+    });
+    const details = SellerDetailsContent({ checkout: ctx.checkout!, labels: defaultLabels });
+    const addressSpan = fixture
+      .elements(details)
+      .find(
+        (element) =>
+          element.type === 'span' &&
+          typeof element.props.children === 'string' &&
+          element.props.children.includes('Musterstraße 1'),
+      );
+    expect(addressSpan).toBeTruthy();
+    expect(String(addressSpan?.props.className ?? '')).toContain('novapay:whitespace-pre-line');
+    expect(addressSpan?.props.children).toBe('Musterstraße 1\n2. OG, Tür 3\n10115 Berlin, DE');
+  });
+
+  it('uses a full-width colon with no trailing space after the help label in Simplified Chinese', async () => {
+    show({ supportEmail: 'help@cosmos.example' }, { locale: 'en', labels: defaultLabels });
+    expect(fixture.text(SummaryFooter())).toContain('Help: help@cosmos.example');
+
+    const zhLabels = await loadLabels('zh-CN');
+    show({ supportEmail: 'help@cosmos.example' }, { locale: 'zh-CN', labels: zhLabels });
+    expect(fixture.text(SummaryFooter())).toContain('帮助：help@cosmos.example');
+    expect(fixture.text(SummaryFooter())).not.toContain('帮助:');
+  });
 });

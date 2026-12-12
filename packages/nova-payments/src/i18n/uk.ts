@@ -144,11 +144,11 @@ export const ukLabels: NovaPaymentsLabels = {
     switchHint: 'Гаманець попросить підтвердити перемикання.',
     solanaNetwork: 'Оплата в мережі {network}',
     solanaNetworkText: 'Мережу Solana-гаманця обирають у самому гаманці: перемкніть його на {network} перед оплатою.',
-    solanaHintPhantom: 'У Phantom: Налаштування › Налаштування розробника › Режим тестової мережі, потім {network}.',
+    solanaHintPhantom: 'У Phantom: «Wallet Settings › Developer Settings › Testnet Mode», потім увімкніть {network}.',
     solanaHintSolflare: 'У Solflare: Налаштування › Загальні › Мережа › {cluster}.',
     solanaHintOther: 'Оберіть мережу в налаштуваннях {wallet}.',
     evmHintPhantom:
-      'У Phantom увімкніть мережу в «Settings › Active networks». Для тестової мережі також увімкніть «Settings › Developer Settings › Testnet Mode».',
+      'У Phantom увімкніть мережу в «Wallet Settings › Active Networks». Для тестової мережі також увімкніть «Wallet Settings › Developer Settings › Testnet Mode» і позначте там потрібну тестову мережу.',
     notEnough: 'Недостатньо коштів',
     walletHas: 'У гаманці {amount} у мережі {network}',
     shortBy: 'Бракує {short} до {need}.',
@@ -222,7 +222,7 @@ export const ukLabels: NovaPaymentsLabels = {
   },
   payerProof: {
     title: 'Підтвердьте гаманець',
-    text: 'Підтвердьте цей гаманець — це безкоштовно й не переказує кошти.',
+    text: 'Підтвердьте цей гаманець: це безкоштовно й не переказує кошти.',
     summary: 'Що ви підписуєте',
     invoice: 'Рахунок',
     merchant: 'Продавець',
@@ -348,7 +348,7 @@ export const ukLabels: NovaPaymentsLabels = {
     payRestFirstWallet:
       'Решту можна оплатити лише з гаманця, який платив першим: {wallet}. Підключіть цей гаманець, щоб оплатити решту.',
     payRest: 'Оплатити решту',
-    reviewTitle: 'Платіж отримано, {merchant} його перевіряє',
+    reviewTitle: 'Платіж записано, чекає на {merchant}',
     reviewScreening: 'Платіж записано, і він чекає рішення продавця {merchant}.',
     reviewLate: 'Платіж надійшов після закриття рахунку. Його записано, і він чекає рішення продавця {merchant}.',
     reviewOverpaid: 'Ви надіслали більше за суму рахунку. Платіж записано, і він чекає рішення продавця {merchant}.',

@@ -102,7 +102,9 @@ describe('the pay step of a Solana payment', () => {
 
     expect(text).toContain('Pay on Solana Devnet');
     expect(text).toContain('switch yours to Solana Devnet before you pay');
-    expect(text).toContain('In Phantom: Settings › Developer Settings › Testnet Mode, then Solana Devnet.');
+    expect(text).toContain(
+      'In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on Solana Devnet.',
+    );
     // The app's Solana connection follows the payment's cluster
     expect(sync).toHaveBeenLastCalledWith(DEVNET, ctx.wallet);
   });

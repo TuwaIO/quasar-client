@@ -7,8 +7,8 @@ import { PHANTOM_EVM_CHAINS, phantomNetworkHint } from './phantomNetwork';
 
 const BASE_SEPOLIA = 'eip155:84532';
 const HINT =
-  'In Phantom, turn the network on in Settings › Active networks. For a test network, also turn on Settings › ' +
-  'Developer Settings › Testnet Mode.';
+  'In Phantom, turn the network on in Wallet Settings › Active Networks. For a test network, also turn on Wallet Settings › ' +
+  'Developer Settings › Testnet Mode and enable the test network there.';
 
 const wallet = (walletId: string, family: 'eip155' | 'solana' = 'eip155'): CheckoutWallet => ({
   address: '0x1111111111111111111111111111111111111111',
@@ -69,8 +69,9 @@ describe('where Phantom keeps an EVM network it did not switch to', () => {
     for (const { code } of CHECKOUT_LOCALES) {
       const labels = await loadLabels(code);
       // The menus keep Phantom's English names: its help gives no other
-      expect(labels.pay.evmHintPhantom, code).toMatch(/Settings › Active networks/);
-      expect(labels.pay.evmHintPhantom, code).toMatch(/Settings › Developer Settings › Testnet Mode/);
+      expect(labels.pay.evmHintPhantom, code).toMatch(/Wallet Settings › Active Networks/);
+      expect(labels.pay.evmHintPhantom, code).toMatch(/Wallet Settings › Developer Settings › Testnet Mode/);
+      expect(labels.pay.solanaHintPhantom, code).toMatch(/Wallet Settings › Developer Settings › Testnet Mode/);
     }
   });
 });

@@ -150,11 +150,11 @@ export const deLabels: NovaPaymentsLabels = {
     solanaNetwork: 'Über {network} zahlen',
     solanaNetworkText:
       'Solana-Wallets wählen ihr Netzwerk selbst: Stellen Sie Ihr Wallet vor der Zahlung auf {network} um.',
-    solanaHintPhantom: 'In Phantom: Einstellungen › Entwicklereinstellungen › Testnet-Modus, dann {network}.',
+    solanaHintPhantom: 'In Phantom: „Wallet Settings › Developer Settings › Testnet Mode“, dann {network} einschalten.',
     solanaHintSolflare: 'In Solflare: Einstellungen › Allgemein › Netzwerk › {cluster}.',
     solanaHintOther: 'Wählen Sie das Netzwerk in den Einstellungen von {wallet}.',
     evmHintPhantom:
-      'Schalten Sie in Phantom das Netzwerk unter „Settings › Active networks“ ein. Für ein Testnetz schalten Sie zusätzlich „Settings › Developer Settings › Testnet Mode“ ein.',
+      'Schalten Sie in Phantom das Netzwerk unter „Wallet Settings › Active Networks“ ein. Für ein Testnetzwerk schalten Sie zusätzlich „Wallet Settings › Developer Settings › Testnet Mode“ ein und aktivieren Sie dort das Testnetzwerk.',
     notEnough: 'Nicht genug',
     walletHas: 'Ihr Wallet enthält {amount} im Netzwerk {network}',
     shortBy: 'Es fehlen {short} von {need}.',
@@ -363,7 +363,7 @@ export const deLabels: NovaPaymentsLabels = {
     payRestFirstWallet:
       'Nur das Wallet, das zuerst bezahlt hat ({wallet}), kann den Rest bezahlen. Verbinden Sie dieses Wallet, um zu zahlen.',
     payRest: 'Rest bezahlen',
-    reviewTitle: 'Zahlung eingegangen, {merchant} prüft sie',
+    reviewTitle: 'Zahlung erfasst, wartet auf {merchant}',
     reviewScreening: 'Die Zahlung ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     reviewLate:
       'Die Zahlung ging nach Schließung der Rechnung ein. Sie ist erfasst und wartet darauf, dass {merchant} entscheidet, was damit geschieht.',

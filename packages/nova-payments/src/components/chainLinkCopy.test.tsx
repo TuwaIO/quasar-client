@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CheckoutContextValue } from './checkoutContext';
@@ -56,5 +59,19 @@ describe('the copy button of an address and of a transaction', () => {
       expect(labels.pay.copyAddress, code).not.toBe(labels.confirm.copyHash);
       if (code !== 'en') expect(labels.pay.copyAddress, code).not.toBe(defaultLabels.pay.copyAddress);
     }
+  });
+
+  // Every screen that shows a wallet or recipient address names its copy button after an address, never a transaction hash
+  it('passes address to ChainLink at every wallet and recipient address location', () => {
+    const read = (file: string) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+    expect(read('./ConfirmWalletScreen.tsx')).toMatch(/<ChainLink\s+hash=\{wallet\.address\}[^>]*\baddress\b/);
+    expect(read('./PayScreen.tsx')).toMatch(/<ChainLink\s+hash=\{quote\.instructions\.to\}[^>]*\baddress\b/);
+    expect(read('./QrScreen.tsx')).toMatch(/<ChainLink\s+hash=\{instructions\.to\}[^>]*\baddress\b/);
+    expect(read('./PaidScreen.tsx')).toMatch(/<ChainLink\s+hash=\{facts\.fromAddress\}[^>]*\baddress\b/);
+    expect(read('./ConfirmScreen.tsx')).toMatch(/<ChainLink\s+hash=\{facts\.fromAddress\}[^>]*\baddress\b/);
+    expect(read('./FailedScreen.tsx')).toMatch(/<ChainLink\s+hash=\{facts\.fromAddress\}[^>]*\baddress\b/);
+    expect(read('./PaidScreen.tsx')).not.toMatch(/<HashLink\s+hash=\{facts\.fromAddress\}/);
+    expect(read('./ConfirmScreen.tsx')).not.toMatch(/<HashLink\s+hash=\{facts\.fromAddress\}/);
+    expect(read('./FailedScreen.tsx')).not.toMatch(/<HashLink\s+hash=\{facts\.fromAddress\}/);
   });
 });

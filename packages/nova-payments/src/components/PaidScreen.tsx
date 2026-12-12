@@ -11,7 +11,15 @@ import { CapsLabel } from './CapsLabel';
 import { primaryAction, smallAction } from './classes';
 import { checkoutClassName } from './customization';
 import { ArrowDownTrayIcon, DocumentTextIcon } from './icons';
-import { DetailRow, DetailsCard, FooterAction, FooterNote, PrimaryButton, ScreenFooter } from './ScreenParts';
+import {
+  ChainLink,
+  DetailRow,
+  DetailsCard,
+  FooterAction,
+  FooterNote,
+  PrimaryButton,
+  ScreenFooter,
+} from './ScreenParts';
 import { ACTION_ARRIVES, useStatusAction } from './statusAction';
 import { StatusHead } from './StatusHead';
 import { StatusReveal } from './StatusReveal';
@@ -127,7 +135,7 @@ export function PaidScreen() {
                 )}
             {facts.fromAddress && (
               <DetailRow name={labels.confirm.from}>
-                <HashLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} variant="compact" {...child?.hashLink} />
+                <ChainLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} address />
               </DetailRow>
             )}
           </DetailsCard>

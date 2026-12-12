@@ -146,11 +146,11 @@ export const esLabels: NovaPaymentsLabels = {
     solanaNetwork: 'Paga en {network}',
     solanaNetworkText:
       'Las billeteras de Solana eligen su red por sí mismas: cambia la tuya a {network} antes de pagar.',
-    solanaHintPhantom: 'En Phantom: Ajustes › Ajustes de desarrollador › Modo testnet, luego {network}.',
+    solanaHintPhantom: 'En Phantom: «Wallet Settings › Developer Settings › Testnet Mode» y luego activa {network}.',
     solanaHintSolflare: 'En Solflare: Ajustes › General › Red › {cluster}.',
     solanaHintOther: 'Elige la red en los ajustes de {wallet}.',
     evmHintPhantom:
-      'En Phantom, activa la red en «Settings › Active networks». Para una red de prueba, activa también «Settings › Developer Settings › Testnet Mode».',
+      'En Phantom, activa la red en «Wallet Settings › Active Networks». Para una red de prueba, activa también «Wallet Settings › Developer Settings › Testnet Mode» y habilita allí la red de prueba.',
     notEnough: 'Saldo insuficiente',
     walletHas: 'Tu billetera tiene {amount} en {network}',
     shortBy: 'Faltan {short} para llegar a {need}.',
@@ -351,7 +351,7 @@ export const esLabels: NovaPaymentsLabels = {
     payRestFirstWallet:
       'Solo la billetera que pagó primero, {wallet}, puede pagar el resto. Conecta esa billetera para pagarlo.',
     payRest: 'Pagar el resto',
-    reviewTitle: 'Pago recibido, {merchant} lo está revisando',
+    reviewTitle: 'Pago registrado, esperando a {merchant}',
     reviewScreening: 'El pago está registrado y espera a que {merchant} decida qué hacer con él.',
     reviewLate:
       'El pago llegó después de que se cerrara la factura. Está registrado y espera a que {merchant} decida qué hacer con él.',

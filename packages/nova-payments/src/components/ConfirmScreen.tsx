@@ -10,7 +10,7 @@ import {
   sentBeforeDeadline,
   unconfirmedFollowUp,
 } from '../utils/checkout';
-import { DetailRow, DetailsCard, ScreenFooter, SecondaryButton } from './ScreenParts';
+import { ChainLink, DetailRow, DetailsCard, ScreenFooter, SecondaryButton } from './ScreenParts';
 import { useStatusAction } from './statusAction';
 import { StatusHead } from './StatusHead';
 import { StatusSteps } from './StatusSteps';
@@ -89,7 +89,7 @@ export function ConfirmScreen() {
           )}
           {facts.fromAddress && (
             <DetailRow name={labels.confirm.from}>
-              <HashLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} variant="compact" {...child?.hashLink} />
+              <ChainLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} address />
             </DetailRow>
           )}
         </DetailsCard>

@@ -166,7 +166,7 @@ export function ConfirmWalletScreen() {
             {amount && <DetailRow name={labels.payerProof.amount}>{amount}</DetailRow>}
             {wallet && (
               <DetailRow name={labels.payerProof.wallet}>
-                <ChainLink hash={wallet.address} chainId={wallet.chainId} />
+                <ChainLink hash={wallet.address} chainId={wallet.chainId} address />
               </DetailRow>
             )}
           </DetailsCard>

@@ -572,7 +572,7 @@ export function PayScreen() {
               </span>
             </DetailRow>
             <DetailRow name={labels.pay.to}>
-              <ChainLink hash={quote.instructions.to} chainId={chainId} />
+              <ChainLink hash={quote.instructions.to} chainId={chainId} address />
               <span className="novapay:font-sans novapay:text-[var(--tuwa-text-secondary)]">{merchant}</span>
             </DetailRow>
           </DetailsCard>

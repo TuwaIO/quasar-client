@@ -143,11 +143,11 @@ export const defaultLabels: NovaPaymentsLabels = {
     switchHint: 'Your wallet asks you to approve the switch.',
     solanaNetwork: 'Pay on {network}',
     solanaNetworkText: 'Solana wallets choose their network themselves: switch yours to {network} before you pay.',
-    solanaHintPhantom: 'In Phantom: Settings › Developer Settings › Testnet Mode, then {network}.',
+    solanaHintPhantom: 'In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on {network}.',
     solanaHintSolflare: 'In Solflare: Settings › General › Network › {cluster}.',
     solanaHintOther: 'Choose the network in the settings of {wallet}.',
     evmHintPhantom:
-      'In Phantom, turn the network on in Settings › Active networks. For a test network, also turn on Settings › Developer Settings › Testnet Mode.',
+      'In Phantom, turn the network on in Wallet Settings › Active Networks. For a test network, also turn on Wallet Settings › Developer Settings › Testnet Mode and enable the test network there.',
     notEnough: 'Not enough',
     walletHas: 'Your wallet has {amount} on {network}',
     shortBy: '{short} short of {need}.',
@@ -219,7 +219,7 @@ export const defaultLabels: NovaPaymentsLabels = {
   },
   payerProof: {
     title: 'Confirm your wallet',
-    text: 'Confirm this wallet — it is free and moves no money.',
+    text: 'Confirm this wallet: it is free and moves no money.',
     summary: 'What you sign',
     invoice: 'Invoice',
     merchant: 'Seller',
@@ -343,7 +343,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     underpaidBlocked: 'This wallet did not pass the wallet check, so it cannot pay the rest. Contact {merchant}.',
     payRestFirstWallet: 'Only the wallet that paid first, {wallet}, can pay the rest. Connect that wallet to pay it.',
     payRest: 'Pay the rest',
-    reviewTitle: 'Payment received, {merchant} is checking it',
+    reviewTitle: 'Payment recorded, waiting for {merchant}',
     reviewScreening: 'The payment is recorded and waits for {merchant} to decide what happens to it.',
     reviewLate:
       'The payment arrived after the invoice closed. It is recorded and waits for {merchant} to decide what happens to it.',

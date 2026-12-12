@@ -8,7 +8,7 @@ import { formatLabel } from '../i18n';
 import { failedPaymentTx, paymentFailedText } from '../utils/outcome';
 import { instructionsChainId } from '../utils/pay';
 import { ContactLink } from './OutcomeScreen';
-import { DetailRow, DetailsCard, PrimaryButton, ScreenFooter } from './ScreenParts';
+import { ChainLink, DetailRow, DetailsCard, PrimaryButton, ScreenFooter } from './ScreenParts';
 import { ACTION_ARRIVES, useStatusAction } from './statusAction';
 import { StatusHead } from './StatusHead';
 import { StatusReveal } from './StatusReveal';
@@ -77,7 +77,7 @@ export function FailedScreen() {
             )}
             {facts.fromAddress && (
               <DetailRow name={labels.confirm.from}>
-                <HashLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} variant="compact" {...child?.hashLink} />
+                <ChainLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} address />
               </DetailRow>
             )}
           </DetailsCard>

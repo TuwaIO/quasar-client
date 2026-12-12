@@ -143,7 +143,9 @@ export function SellerDetailsContent({ checkout, labels }: { checkout: CheckoutV
         </span>
       )}
       {(seller?.address || seller?.country) && (
-        <span>{[seller.address, seller.country].filter(Boolean).join(', ')}</span>
+        <span className="novapay:whitespace-pre-line">
+          {[seller.address, seller.country].filter(Boolean).join(', ')}
+        </span>
       )}
       {seller?.registrationNumber && (
         <span>
@@ -305,13 +307,13 @@ export function OrderTotal() {
  * "Powered by Quasar", who sells and the seller's support email, at the same place on every step (WCAG 3.2.6). @internal
  */
 export function SummaryFooter() {
-  const { checkout, labels } = useCheckoutContext();
+  const { checkout, labels, locale } = useCheckoutContext();
   return (
     <div className="novapay:flex novapay:flex-col novapay:gap-1 novapay:text-[11px] novapay:text-[var(--tuwa-text-secondary)]">
       <span>{labels.summary.poweredBy}</span>
       {checkout?.merchant.supportEmail && (
         <span>
-          {labels.summary.help}:{' '}
+          {locale.startsWith('zh') ? `${labels.summary.help}：` : `${labels.summary.help}: `}
           <a
             href={`mailto:${checkout.merchant.supportEmail}`}
             className={cn('novapay:text-[var(--tuwa-text-accent)] novapay:underline', focusRing)}

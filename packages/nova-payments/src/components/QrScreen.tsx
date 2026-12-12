@@ -171,7 +171,7 @@ export function QrScreen() {
                 {network} ·
               </span>
               <span data-qr-part className="novapay:whitespace-nowrap">
-                <ChainLink hash={instructions.to} chainId={instructionsChainId(instructions)} />
+                <ChainLink hash={instructions.to} chainId={instructionsChainId(instructions)} address />
               </span>
             </div>
             {!expired && (
