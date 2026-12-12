@@ -69,6 +69,13 @@ names the addresses that transaction shows, each with its roles and what its scr
 event names no coin: a native coin a smart wallet sent inside its own call is told by `transaction` alone.
 Quasar versions before December 9, 2026 leave it out.
 
+#### checkoutPaused?
+
+> `optional` **checkoutPaused?**: `true`
+
+On `invoice.expired` of an invoice that expired while its payment page could not start new payments (the node had
+paused them): the buyer may have been unable to pay. Issue a new invoice if they still want to.
+
 #### invoice?
 
 > `optional` **invoice?**: [`Invoice`](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs)

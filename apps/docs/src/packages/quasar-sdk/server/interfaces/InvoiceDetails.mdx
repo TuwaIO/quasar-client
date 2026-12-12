@@ -208,6 +208,17 @@ The CAIP-10 account you expected to pay.
 
 ***
 
+### expiredWhileCheckoutPaused?
+
+> `optional` **expiredWhileCheckoutPaused?**: `true`
+
+Defined in: [modules/payments/types.ts:686](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L686)
+
+Set when the invoice expired while its payment page could not start new payments (the node had paused them), as
+`checkoutPaused` of `invoice.expired` tells.
+
+***
+
 ### id
 
 > **id**: `string`
