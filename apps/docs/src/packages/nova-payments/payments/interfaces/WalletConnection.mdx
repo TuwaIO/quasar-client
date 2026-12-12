@@ -24,7 +24,7 @@ Whether the page can connect a wallet: Nova Connect is set up, or the app handle
 
 > **connect**: (`family`) => `boolean`
 
-Defined in: [nova-payments/src/hooks/useWalletConnection.ts:20](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useWalletConnection.ts#L20)
+Defined in: [nova-payments/src/hooks/useWalletConnection.ts:22](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useWalletConnection.ts#L22)
 
 Asks the buyer to connect a wallet of a chain family.
 
@@ -51,3 +51,13 @@ Whether the request went anywhere.
 Defined in: [nova-payments/src/hooks/useWalletConnection.ts:13](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useWalletConnection.ts#L13)
 
 Whether the connect modal of Nova Connect is open.
+
+***
+
+### customHandler?
+
+> `optional` **customHandler?**: `boolean`
+
+Defined in: [nova-payments/src/hooks/useWalletConnection.ts:15](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useWalletConnection.ts#L15)
+
+Whether connection is delegated to an app-provided `onConnectWallet` callback rather than Nova Connect.

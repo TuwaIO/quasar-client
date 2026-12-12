@@ -14,7 +14,7 @@ import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
 import { useCheckoutEvents } from '../hooks/useCheckoutEvents';
 import { useCheckoutState, useCheckoutStore } from '../hooks/useCheckoutStore';
-import { useConnectedWallet } from '../hooks/useConnectedWallet';
+import { useConnectedWallet, useSatelliteConnectors } from '../hooks/useConnectedWallet';
 import { useConnectionLocale } from '../hooks/useConnectionLocale';
 import { useHandOverTime } from '../hooks/useHandOverTime';
 import { useNovaPayments } from '../hooks/useNovaPayments';
@@ -37,6 +37,7 @@ import {
 } from '../utils/checkout';
 import type { SentPayment } from '../utils/handOver';
 import { methodFamily, payerFor, type PaymentFamily } from '../utils/methods';
+import { hasFamilyConnector } from '../utils/mobileWallet';
 import { isSameWallet, needsLeaveConfirm, needsTheClock } from '../utils/outcome';
 import { handOffPayUrl, payeeStatus, verifyInvoiceAddressWith, verifyPayeeWith } from '../utils/payee';
 import { lockPrice } from '../utils/payerProof';
@@ -440,6 +441,7 @@ export function PaymentCheckout({
   // Countdowns compare Quasar's timestamps with this clock, which the machine may have set wrong
   const now = tick - (state.clockSkewMs ?? 0);
   const wallet = useConnectedWallet();
+  const connectors = useSatelliteConnectors();
   const connection = useWalletConnection(onConnectWallet);
   const adapters = settings.adapters;
   const [payWith, setPayWith] = useState<'wallet' | 'qr'>('wallet');
@@ -658,6 +660,7 @@ export function PaymentCheckout({
       return asked;
     },
     connectFamily: (family) => connection.connect(family),
+    hasWalletConnector: (family) => Boolean(connection.customHandler) || hasFamilyConnector(family, connectors),
     openedPaid: firstRead?.store === store && firstRead.paid,
     adapterFor,
     handoff,

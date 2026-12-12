@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasInjectedWallet, isMobileBrowser, isMobileWithoutInjectedWallet } from './mobileWallet';
+import { hasFamilyConnector, hasInjectedWallet, isMobileBrowser, isMobileWithoutInjectedWallet } from './mobileWallet';
 
 describe('mobile browser and injected wallet detection', () => {
   it('detects mobile browsers safely across iOS, Android, iPadOS, desktop and SSR', () => {
@@ -52,5 +52,16 @@ describe('mobile browser and injected wallet detection', () => {
     expect(isMobileWithoutInjectedWallet('eip155', true, mobile, {})).toBe(false);
     expect(isMobileWithoutInjectedWallet('eip155', false, mobile, { ethereum: {} })).toBe(false);
     expect(isMobileWithoutInjectedWallet('eip155', false, desktop, {})).toBe(false);
+  });
+
+  it('recognizes non-generic Satellite connectors per chain family while ignoring the generic injected placeholder', () => {
+    expect(hasFamilyConnector('eip155', undefined)).toBe(false);
+    expect(hasFamilyConnector('eip155', { evm: [] })).toBe(false);
+    expect(hasFamilyConnector('eip155', { evm: [{ id: 'injected', name: 'Injected' }] })).toBe(false);
+    expect(hasFamilyConnector('eip155', { evm: [{ id: 'io.metamask', name: 'MetaMask' }] })).toBe(true);
+    expect(hasFamilyConnector('eip155', { evm: [{ id: 'coinbaseWalletSDK', name: 'Coinbase Wallet' }] })).toBe(true);
+    expect(hasFamilyConnector('eip155', { evm: [{ id: 'safe', name: 'Safe' }] })).toBe(true);
+    expect(hasFamilyConnector('solana', { evm: [{ id: 'safe', name: 'Safe' }], solana: [] })).toBe(false);
+    expect(hasFamilyConnector('solana', { solana: [{ name: 'Phantom' }] })).toBe(true);
   });
 });

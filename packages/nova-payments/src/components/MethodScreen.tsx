@@ -141,7 +141,8 @@ export function MethodScreen() {
   const walletAvailable = family ? Boolean(adapterFor(family)) : false;
   const ways = [...(walletAvailable ? ['wallet' as const] : []), ...(qrAvailable ? ['qr' as const] : [])];
   const way = ways.includes(payWith) ? payWith : (ways[0] ?? null);
-  const mobileNoWallet = isMobileWithoutInjectedWallet(family, Boolean(wallet));
+  const hasConnector = Boolean(family && context.hasWalletConnector?.(family));
+  const mobileNoWallet = !hasConnector && isMobileWithoutInjectedWallet(family, Boolean(wallet));
   const [cannotConnect, setCannotConnect] = useState(false);
   const consentTextId = useId();
   const consentHintId = useId();

@@ -14,7 +14,7 @@ What the parts of a checkout share: its store and state, the screen, the languag
 
 > **adapterFor**: (`family`) => [`PaymentsAdapter`](?path=/docs/packages-nova-payments-payments-interfaces-paymentsadapter--docs) \| `undefined`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:84](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L84)
+Defined in: [nova-payments/src/components/checkoutContext.ts:93](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L93)
 
 The adapter that pays a chain family from the connected wallet.
 
@@ -38,7 +38,7 @@ The adapter of `NovaPaymentsProvider`, if any.
 
 > **autoReturnSeconds**: `number`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:134](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L134)
+Defined in: [nova-payments/src/components/checkoutContext.ts:143](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L143)
 
 Seconds before the paid outcome sends the buyer back to the seller; `0` for no automatic return.
 
@@ -48,7 +48,7 @@ Seconds before the paid outcome sends the buyer back to the seller; `0` for no a
 
 > **backToMethods**: () => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L94)
+Defined in: [nova-payments/src/components/checkoutContext.ts:103](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L103)
 
 Goes back to the method step: forgets the locked price and the phone hand-off.
 
@@ -86,7 +86,7 @@ Closes the checkout; `undefined` when it cannot be closed (inline without `onClo
 
 > **confirmWallet**: `boolean`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:104](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L104)
+Defined in: [nova-payments/src/components/checkoutContext.ts:113](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L113)
 
 Whether the buyer continued with a wallet that must confirm the invoice before the price: the step that confirms
 it shows while the checkout store waits for the signature (`ConfirmWalletScreen`).
@@ -145,7 +145,7 @@ Whether the page can connect a wallet (Nova Connect or the app's handler).
 
 > **customization**: [`PaymentCheckoutCustomization`](?path=/docs/packages-nova-payments-payments-interfaces-paymentcheckoutcustomization--docs)
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:141](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L141)
+Defined in: [nova-payments/src/components/checkoutContext.ts:150](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L150)
 
 Class name functions and replacement components of the parts (`customization` of `PaymentCheckout`).
 
@@ -155,7 +155,7 @@ Class name functions and replacement components of the parts (`customization` of
 
 > **display**: [`PaymentCheckoutDisplay`](?path=/docs/packages-nova-payments-payments-type-aliases-paymentcheckoutdisplay--docs)
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:139](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L139)
+Defined in: [nova-payments/src/components/checkoutContext.ts:148](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L148)
 
 How the checkout shows (`display` of `PaymentCheckout`): a modal belongs to the page under it, so its paid outcome
 closes it instead of sending the buyer back to the seller's page.
@@ -177,9 +177,35 @@ while no payment of it is confirming, or when it was already confirming as the c
 
 > **handoff**: `boolean`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:86](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L86)
+Defined in: [nova-payments/src/components/checkoutContext.ts:95](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L95)
 
 The buyer continues on a phone: the QR code of the payment page shows before any price.
+
+***
+
+### hasWalletConnector?
+
+> `optional` **hasWalletConnector?**: (`family`) => `boolean`
+
+Defined in: [nova-payments/src/components/checkoutContext.ts:84](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L84)
+
+Whether a non-generic wallet connector or custom connection handler is available for `family` (for example an
+EIP-6963 wallet, Coinbase Smart Wallet, Safe, or an app's `onConnectWallet` handler). Used on mobile browsers
+without an injected global so integrators with their own connectors still reach their connect UI.
+
+#### Parameters
+
+##### family
+
+[`PaymentFamily`](?path=/docs/packages-nova-payments-payments-type-aliases-paymentfamily--docs)
+
+The chain family.
+
+#### Returns
+
+`boolean`
+
+Whether a connector or custom handler can offer a wallet for `family`.
 
 ***
 
@@ -207,7 +233,7 @@ The language of the checkout (a BCP 47 tag).
 
 > **lockPrice**: () => `Promise`\<`void`\>
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:117](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L117)
+Defined in: [nova-payments/src/components/checkoutContext.ts:126](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L126)
 
 Locks the price for the wallet set on the checkout store, or shows the step that confirms the wallet first while
 the store says it must (before the price).
@@ -234,7 +260,7 @@ Defined in: [nova-payments/src/components/checkoutContext.ts:35](https://github.
 
 > `optional` **onContact?**: () => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:132](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L132)
+Defined in: [nova-payments/src/components/checkoutContext.ts:141](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L141)
 
 Replaces the link of "Contact \<seller\>", when the app handles it.
 
@@ -248,7 +274,7 @@ Replaces the link of "Contact \<seller\>", when the app handles it.
 
 > **onPaymentSent**: (`payment`) => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:124](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L124)
+Defined in: [nova-payments/src/components/checkoutContext.ts:133](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L133)
 
 Takes the payment the wallet sent: the checkout follows it, and hands it over to the app's Pulsar store at once,
 where Nova Transactions shows its toast.
@@ -271,7 +297,7 @@ The transaction and what it pays.
 
 > **openedPaid**: `boolean`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:77](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L77)
+Defined in: [nova-payments/src/components/checkoutContext.ts:86](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L86)
 
 Whether the page opened on an invoice already paid: the buyer reads its receipt, nothing was just paid.
 
@@ -281,7 +307,7 @@ Whether the page opened on an invoice already paid: the buyer reads its receipt,
 
 > **openInvoice**: (`token`) => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:130](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L130)
+Defined in: [nova-payments/src/components/checkoutContext.ts:139](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L139)
 
 Opens another invoice in this checkout: the one that replaced a corrected invoice.
 
@@ -303,7 +329,7 @@ Its checkout token.
 
 > **payAfterFailure**: () => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:99](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L99)
+Defined in: [nova-payments/src/components/checkoutContext.ts:108](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L108)
 
 Leaves the failed step for the step that pays again (the locked price while it holds, else the methods), and drops
 the failure it showed: the buyer has read it.
@@ -369,7 +395,7 @@ The screen shown.
 
 > **setConfirmWallet**: (`show`) => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:110](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L110)
+Defined in: [nova-payments/src/components/checkoutContext.ts:119](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L119)
 
 Shows or leaves the step that confirms the wallet ("Back to methods").
 
@@ -391,7 +417,7 @@ Whether it shows.
 
 > **setHandoff**: (`handoff`) => `void`
 
-Defined in: [nova-payments/src/components/checkoutContext.ts:92](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L92)
+Defined in: [nova-payments/src/components/checkoutContext.ts:101](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/checkoutContext.ts#L101)
 
 Shows or hides the QR code of the payment page.
 

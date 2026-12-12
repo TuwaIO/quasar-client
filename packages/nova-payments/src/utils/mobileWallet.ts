@@ -3,6 +3,8 @@
  * external requests.
  */
 
+import { formatConnectorName, OrbitAdapter } from '@tuwaio/orbit-core';
+
 import type { PaymentFamily } from './methods';
 
 /** Minimal browser navigator snapshot for {@link isMobileBrowser}. */
@@ -86,4 +88,32 @@ export function isMobileWithoutInjectedWallet(
 ): boolean {
   if (connected || !isMobileBrowser(env)) return false;
   return arguments.length >= 4 ? !hasInjectedWallet(family, win) : !hasInjectedWallet(family);
+}
+
+/**
+ * Whether `connectors` (from `getConnectors()` of the Satellite store) lists at least one non-generic wallet connector
+ * for `family` (for example an EIP-6963 wallet, Coinbase Smart Wallet, Safe, or a Wallet Standard Solana wallet),
+ * excluding only the generic `'injected'` placeholder that stays empty when no browser provider is injected.
+ *
+ * @param family - The chain family of the selected method.
+ * @param connectors - Connectors keyed by adapter (`evm`, `solana`), as returned by Satellite's `getConnectors()`.
+ * @returns `true` when at least one non-generic connector is available for `family`.
+ * @internal
+ */
+export function hasFamilyConnector(
+  family: PaymentFamily | null,
+  connectors: Partial<Record<string, unknown[]>> | undefined,
+): boolean {
+  if (!family || !connectors) return false;
+  const key = family === 'solana' ? OrbitAdapter.SOLANA : OrbitAdapter.EVM;
+  const list = connectors[key];
+  if (!Array.isArray(list)) return false;
+  return list.some((item) => {
+    if (typeof item !== 'object' || item === null) return false;
+    const record = item as { id?: unknown; name?: unknown };
+    const name = typeof record.name === 'string' ? formatConnectorName(record.name) : '';
+    const id = typeof record.id === 'string' ? record.id.trim().toLowerCase() : '';
+    if (name === 'injected' || id === 'injected') return false;
+    return Boolean(name || id);
+  });
 }

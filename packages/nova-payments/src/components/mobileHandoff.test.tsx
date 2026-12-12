@@ -140,4 +140,33 @@ describe('mobile browser without an injected wallet', () => {
     expect(connectWallet).not.toHaveBeenCalled();
     expect(setHandoff).not.toHaveBeenCalled();
   });
+
+  it('keeps the connect action on mobile when a non-injected connector or custom handler is available', async () => {
+    mobileState.mobile = true;
+    mobileState.injected = false;
+    const base = fixture.method('usdc-base', 'USDC', 'eip155:8453', true);
+    const checkout = { ...fixture.checkout, methods: [base] } as typeof fixture.checkout;
+    const connectWallet = vi.fn(() => true);
+    const setHandoff = vi.fn();
+    ctx = fixture.checkoutContextValue(
+      {},
+      {
+        checkout,
+        payWith: 'wallet',
+        payUrl: PAY_URL,
+        wallet: null,
+        connectWallet,
+        setHandoff,
+        hasWalletConnector: (family) => family === 'eip155',
+        state: { ...fixture.checkoutContextValue({}).state, checkout, methodId: base.id },
+      },
+    );
+
+    const tree = render(MethodScreen, {});
+    expect(fixture.text(tree)).not.toContain(ctx.labels.method.noBrowserWallet);
+    const button = fixture.ofType(tree, PrimaryButton)[0] as ReactElement<Props>;
+    await (button.props.onClick as () => Promise<void>)();
+    expect(connectWallet).toHaveBeenCalledWith(base);
+    expect(setHandoff).not.toHaveBeenCalled();
+  });
 });

@@ -11,6 +11,8 @@ export interface WalletConnection {
   canConnect: boolean;
   /** Whether the connect modal of Nova Connect is open. */
   connecting: boolean;
+  /** Whether connection is delegated to an app-provided `onConnectWallet` callback rather than Nova Connect. */
+  customHandler?: boolean;
   /**
    * Asks the buyer to connect a wallet of a chain family.
    *
@@ -36,6 +38,7 @@ export function useWalletConnection(onConnectWallet?: (family: PaymentFamily) =>
   return {
     canConnect: Boolean(novaConnect || handler),
     connecting: novaConnect?.isConnectModalOpen ?? false,
+    customHandler: !novaConnect && Boolean(handler),
     connect: (family) => {
       if (novaConnect) {
         novaConnect.setIsConnectModalOpen(true, {

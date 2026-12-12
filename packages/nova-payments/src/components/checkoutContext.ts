@@ -73,6 +73,15 @@ export interface CheckoutContextValue {
    * @returns Whether the page can connect a wallet.
    */
   connectFamily: (family: 'eip155' | 'solana') => boolean;
+  /**
+   * Whether a non-generic wallet connector or custom connection handler is available for `family` (for example an
+   * EIP-6963 wallet, Coinbase Smart Wallet, Safe, or an app's `onConnectWallet` handler). Used on mobile browsers
+   * without an injected global so integrators with their own connectors still reach their connect UI.
+   *
+   * @param family - The chain family.
+   * @returns Whether a connector or custom handler can offer a wallet for `family`.
+   */
+  hasWalletConnector?: (family: PaymentFamily) => boolean;
   /** Whether the page opened on an invoice already paid: the buyer reads its receipt, nothing was just paid. */
   openedPaid: boolean;
   /**
