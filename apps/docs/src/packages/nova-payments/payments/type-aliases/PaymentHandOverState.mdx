@@ -4,9 +4,9 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentHandOverState
 
-> **PaymentHandOverState** = `Pick`\<[`CheckoutState`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs), `"invoiceStatus"` \| `"txHash"` \| `"quote"` \| `"checkout"`\>
+> **PaymentHandOverState** = `Pick`\<[`CheckoutState`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs), `"invoiceStatus"` \| `"txHash"` \| `"quote"` \| `"checkout"`\> & `Partial`\<`Pick`\<[`CheckoutState`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs), `"submit"` \| `"methodId"`\>\>
 
-Defined in: [nova-payments/src/hooks/usePaymentHandOver.ts:15](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/usePaymentHandOver.ts#L15)
+Defined in: [nova-payments/src/hooks/usePaymentHandOver.ts:16](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/usePaymentHandOver.ts#L16)
 
-The part of the checkout store [usePaymentHandOver](?path=/docs/packages-nova-payments-payments-functions-usepaymenthandover--docs) reads: the invoice's state, its payment's hash, the price
-and the checkout.
+The part of the checkout store [usePaymentHandOver](?path=/docs/packages-nova-payments-payments-functions-usepaymenthandover--docs) reads: the invoice's state, its payment's hash, the price,
+the checkout and, when Pulsar reports a mined replacement, the store's submit action.

@@ -69,6 +69,13 @@ names the addresses that transaction shows, each with its roles and what its scr
 event names no coin: a native coin a smart wallet sent inside its own call is told by `transaction` alone.
 Quasar versions before December 9, 2026 leave it out.
 
+#### byHand?
+
+> `optional` **byHand?**: `true`
+
+On `refund.confirmed` when the merchant confirmed the refund manually without on-chain verification by Quasar.
+Omitted when Quasar verified the refund transaction on-chain.
+
 #### checkoutPaused?
 
 > `optional` **checkoutPaused?**: `true`

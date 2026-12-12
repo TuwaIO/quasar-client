@@ -16,7 +16,7 @@ a `QuasarSDKError` that carries the Payments `code` when Quasar refuses it.
 
 > **authorizeRelay**: (`signature`) => `Promise`\<[`RelayAuthorized`](?path=/docs/packages-quasar-sdk-checkout-interfaces-relayauthorized--docs)\>
 
-Defined in: [checkout/types.ts:615](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L615)
+Defined in: [checkout/types.ts:616](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L616)
 
 Takes the signed EIP-3009 authorization for the page to send (`POST relay/authorize`): the one call the page's
 one-time account may make, on its chain.
@@ -166,7 +166,7 @@ Locks a quote for a method and, when connected, the payer, with the buyer's cons
 
 > **relay**: (`signature`) => `Promise`\<\{ `status`: `"submitted"` \| `"sending"`; `txHash?`: `string`; `userOpHash?`: `string`; \}\>
 
-Defined in: [checkout/types.ts:610](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L610)
+Defined in: [checkout/types.ts:611](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L611)
 
 Relays the signed EIP-3009 authorization (`POST relay`).
 
@@ -206,6 +206,10 @@ Hands over the transaction the wallet sent (`POST submit`).
 
 `string`
 
+###### replaces?
+
+`string`
+
 ###### txKey
 
 `string`
@@ -220,7 +224,7 @@ Hands over the transaction the wallet sent (`POST submit`).
 
 > **url**: (`route`) => `string`
 
-Defined in: [checkout/types.ts:617](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L617)
+Defined in: [checkout/types.ts:618](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L618)
 
 The URL of a route that is read without the store: `receipt`, `logo`, `paymaster`, `events`.
 

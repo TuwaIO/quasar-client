@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **usePaymentHandOver**(`params`): (`payment`) => `void`
 
-Defined in: [nova-payments/src/hooks/usePaymentHandOver.ts:72](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/usePaymentHandOver.ts#L72)
+Defined in: [nova-payments/src/hooks/usePaymentHandOver.ts:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/usePaymentHandOver.ts#L94)
 
 Hands the invoice's payments to the app's Pulsar store, where Nova Transactions shows their toasts. A payment the
 wallet sends goes over at once, the checkout open or not: a payment handed over only when the checkout closed before
@@ -15,9 +15,11 @@ over once Quasar records it, with its hash and the wallet that paid: only while 
 it, never for an invoice paid before the page opened it, and not when this page sent a payment of its own (a new hash
 is a speed-up, which Pulsar's tracker of that payment follows). Each payment goes over once. How a payment ended, as
 Quasar knows it, ends its transaction in the store (`updateTxParams` of `pulsar`): Pulsar reads it through the
-page's own nodes, which may not answer.
+page's own nodes, which may not answer. When Pulsar reports a mined replacement transaction (speed-up or wallet
+cancellation) for this invoice, its hash is handed over to Quasar with `replaces` linkage, deduplicated per store.
 
-Side effects: on hand-over, a pending transaction in the Pulsar store and its tracker; on its end, what became of it.
+Side effects: on hand-over, a pending transaction in the Pulsar store and its tracker; on its end, what became of it;
+on a mined replacement, a `submit` call on the checkout store.
 
 ## Parameters
 

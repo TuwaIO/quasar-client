@@ -17,7 +17,7 @@ checkout. Pass a partial object as `labels` of `NovaPaymentsProvider` to overrid
 
 > **buyer**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:121](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L121)
+Defined in: [nova-payments/src/i18n/types.ts:125](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L125)
 
 The buyer details step.
 
@@ -181,7 +181,7 @@ Retry buttons (default: `Try again`)
 
 > **confirm**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:575](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L575)
+Defined in: [nova-payments/src/i18n/types.ts:589](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L589)
 
 The confirm step: the transaction is on its way.
 
@@ -342,9 +342,21 @@ Heading (default: `The checkout can't be opened`)
 
 > **failed**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:653](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L653)
+Defined in: [nova-payments/src/i18n/types.ts:667](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L667)
 
 The step after a payment on its way failed for good: the buyer may pay again.
+
+#### cancelledChip
+
+> **cancelledChip**: `string`
+
+Chip when the buyer cancelled the payment transaction in the wallet (default: `Cancelled`)
+
+#### cancelledTitle
+
+> **cancelledTitle**: `string`
+
+Heading when the buyer cancelled the payment transaction in the wallet (default: `Payment cancelled in your wallet`)
 
 #### summary
 
@@ -398,7 +410,7 @@ Title of the menu (default: `Language`)
 
 > **leave**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:930](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L930)
+Defined in: [nova-payments/src/i18n/types.ts:956](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L956)
 
 The question when the buyer closes the checkout before a transaction is sent.
 
@@ -513,6 +525,18 @@ Name of the network group; `{symbol}` (default: `{symbol} network`)
 > **networks**: `string`
 
 Under a token with several networks; `{count}` (default: `{count} networks`)
+
+#### noBrowserWallet
+
+> **noBrowserWallet**: `string`
+
+Inline notice in a mobile browser with no injected wallet when a payment link can be copied (default: `No wallet is available in this browser. Copy the payment link and open it in the browser inside your wallet app.`)
+
+#### noBrowserWalletNoLink
+
+> **noBrowserWalletNoLink**: `string`
+
+Inline notice in a mobile browser with no injected wallet when no payment link is available (default: `No wallet is available in this browser. Open this page in the browser inside your wallet app.`)
 
 #### noGasFee
 
@@ -638,7 +662,7 @@ Badge of the connected wallet's network (default: `Your wallet`)
 
 > **outcome**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:681](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L681)
+Defined in: [nova-payments/src/i18n/types.ts:707](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L707)
 
 The outcomes other than paid.
 
@@ -893,7 +917,7 @@ recorded and waits for {merchant} to decide what happens to it.`)
 
 > **reviewTitle**: `string`
 
-Heading of a payment under review: `{merchant}` (default: `Payment received, {merchant} is checking it`)
+Heading of a payment under review: `{merchant}` (default: `Payment recorded, waiting for {merchant}`)
 
 #### reviewUnverifiedArrival
 
@@ -1083,7 +1107,7 @@ Button that connects another wallet (default: `Use another wallet`)
 
 > **paid**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:660](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L660)
+Defined in: [nova-payments/src/i18n/types.ts:678](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L678)
 
 The paid outcome.
 
@@ -1098,6 +1122,30 @@ Button back to the seller: `{merchant}` (default: `Back to {merchant}`)
 > **download**: `string`
 
 Download link of the receipt (default: `Download`)
+
+#### extraTransferHint
+
+> **extraTransferHint**: `string`
+
+Instruction above the transaction hash field: `{merchant}`
+
+#### extraTransferRecorded
+
+> **extraTransferRecorded**: `string`
+
+Confirmation shown after Quasar accepts the extra transaction hash: `{merchant}`
+
+#### extraTransferSend
+
+> **extraTransferSend**: `string`
+
+Submit button for the extra transaction hash (default: `Record this transaction`)
+
+#### extraTransferToggle
+
+> **extraTransferToggle**: `string`
+
+Toggle to record another transfer sent to an already-paid invoice (default: `Sent another transfer by mistake?`)
 
 #### receipt
 
@@ -1147,7 +1195,7 @@ Heading (default: `Payment received`)
 
 > **pay**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:164](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L164)
+Defined in: [nova-payments/src/i18n/types.ts:168](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L168)
 
 The pay step: the wallet, the locked price, the network fee and the main action.
 
@@ -1234,7 +1282,7 @@ After it, only when the merchant checks paying wallets (`amlScreening` of the ch
 
 > **evmHintPhantom**: `string`
 
-Under a switch Phantom did not make, on a network it has: where it turns the network on (default: `In Phantom, turn the network on in Settings › Active networks. For a test network, also turn on Settings › Developer Settings › Testnet Mode.`)
+Under a switch Phantom did not make, on a network it has: where it turns the network on (default: `In Phantom, turn the network on in Wallet Settings › Active Networks. For a test network, also turn on Wallet Settings › Developer Settings › Testnet Mode and enable the test network there.`)
 
 #### failed
 
@@ -1569,7 +1617,7 @@ In other Solana wallets: `{wallet}` (default: `Choose the network in the setting
 
 > **solanaHintPhantom**: `string`
 
-The steps in Phantom: `{network}` (default: `In Phantom: Settings › Developer Settings › Testnet Mode, then {network}.`)
+The steps in Phantom: `{network}` (default: `In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on {network}.`)
 
 #### solanaHintSolflare
 
@@ -1737,7 +1785,7 @@ Instead of `youSend` on the quote of the rest of an underpaid invoice (default: 
 
 > **payerProof**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:444](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L444)
+Defined in: [nova-payments/src/i18n/types.ts:448](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L448)
 
 The step that confirms the paying wallet: right after the wallet and the method, before the price, the wallet signs
 Quasar's message (a free signature that moves no money) for an EVM payment it sends itself; one signature per
@@ -1867,7 +1915,7 @@ Above the summary of the message (default: `What you sign`)
 
 > **text**: `string`
 
-The one sentence under it (default: `Confirm this wallet — it is free and moves no money.`)
+The one sentence under it (default: `Confirm this wallet: it is free and moves no money.`)
 
 #### title
 
@@ -1931,7 +1979,7 @@ The wallet is on another network than the method's (`payer_chain_mismatch`): `{w
 
 > **qr**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:532](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L532)
+Defined in: [nova-payments/src/i18n/types.ts:536](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L536)
 
 The QR code step: Solana Pay, or this checkout on a phone.
 
@@ -1952,6 +2000,12 @@ Link back to the method step (default: `Back to methods`)
 > **copyLink**: `string`
 
 Copies the link of the payment page (default: `Copy link`)
+
+#### copyPaymentLink
+
+> **copyPaymentLink**: `string`
+
+Copies the payment link on the mobile hand-off (default: `Copy payment link`)
 
 #### evmCode
 
@@ -1995,17 +2049,41 @@ Why not to pay from an exchange
 
 Text alternative of the hand-off code (default: `QR code that opens this checkout on your phone`)
 
+#### handoffHideQr
+
+> **handoffHideQr**: `string`
+
+Hides the QR code on a phone (default: `Hide QR code`)
+
 #### handoffHint
 
 > **handoffHint**: `string`
 
 Under it
 
+#### handoffMobileHint
+
+> **handoffMobileHint**: `string`
+
+Guidance under the mobile hand-off heading (default: `This browser has no wallet. Copy the payment link and open it in the browser inside your wallet app.`)
+
+#### handoffMobileTitle
+
+> **handoffMobileTitle**: `string`
+
+Heading of the mobile hand-off when opened in a mobile browser without an injected wallet (default: `Open in your wallet app`)
+
 #### handoffNote
 
 > **handoffNote**: `string`
 
 That this page follows the payment
+
+#### handoffShowQr
+
+> **handoffShowQr**: `string`
+
+Reveals the QR code on a phone for scanning from a second device (default: `Paying from another device? Show QR code`)
 
 #### handoffTitle
 
@@ -2061,7 +2139,7 @@ While waiting (default: `Waiting for the payment…`)
 
 > **refund**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:1009](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L1009)
+Defined in: [nova-payments/src/i18n/types.ts:1035](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L1035)
 
 A refund the merchant sends from a wallet (`RefundButton`).
 
@@ -2118,6 +2196,12 @@ Heading of the confirm step (default: `Confirm the refund`)
 > **connect**: `string`
 
 Button of the wallet step (default: `Connect wallet`)
+
+#### connectHandOverText
+
+> **connectHandOverText**: `string`
+
+Text of the wallet step when this browser already sent a transfer for this refund that Quasar has not recorded yet (default: `A transfer for this refund was already sent from this browser, but Quasar has not recorded its transaction yet. Connect a wallet to send this transaction to Quasar: no second transfer is sent.`)
 
 #### connectText
 
@@ -2202,6 +2286,12 @@ Why it failed: `dropped` (not on the network).
 > **failedFromBuyer**: `string`
 
 Why it failed: `refund_from_buyer` (the wallet it goes to, or one that paid, sent it).
+
+#### failedMayHaveLandedWarning
+
+> **failedMayHaveLandedWarning**: `string`
+
+Warning shown before retrying a failed refund whose earlier transaction may still have reached the buyer (default: `This refund may have reached the buyer. If the first refund did reach the buyer, a new one refunds them twice. Check your wallet before you confirm.`)
 
 #### failedNotFound
 
@@ -2418,6 +2508,18 @@ Label of the reason (default: `Reason (optional)`)
 > **record**: `string`
 
 Button of the other way: record a refund sent elsewhere (default: `Record refund`)
+
+#### recordFailed
+
+> **recordFailed**: `string`
+
+Button on the failed step to record the transaction that paid this failed refund (default: `Record the transaction that paid it`)
+
+#### recordFailedHint
+
+> **recordFailedHint**: `string`
+
+Note under that button on the failed step (default: `Already reached the buyer or replaced in your wallet? Record the transaction on the invoice card.`)
 
 #### recordHint
 
@@ -2647,7 +2749,7 @@ The wallet sent it on another network; `{wallet}`, `{network}` (default: `{walle
 
 > **status**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:628](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L628)
+Defined in: [nova-payments/src/i18n/types.ts:642](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L642)
 
 The chip over the heading of a status screen: one or two words that name the state of the payment.
 
@@ -2769,7 +2871,7 @@ Accessible name of the current step: `{current}`, `{total}`, `{name}` (default: 
 
 > **summary**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:945](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L945)
+Defined in: [nova-payments/src/i18n/types.ts:971](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L971)
 
 The order panel: the seller, the deadline, the lines and the total.
 
@@ -2938,7 +3040,7 @@ Under the countdown; `{date}` is the deadline (default: `until {date}`)
 
 > **walletPrompt**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:407](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L407)
+Defined in: [nova-payments/src/i18n/types.ts:411](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L411)
 
 The window while the wallet asks the buyer.
 

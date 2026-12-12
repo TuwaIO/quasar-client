@@ -1,0 +1,34 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Functions/keptRefundHandOver" />
+
+# keptRefundHandOver()
+
+> **keptRefundHandOver**(`refundId`, `storage?`): [`SentRefundTransaction`](?path=/docs/packages-quasar-sdk-checkout-interfaces-sentrefundtransaction--docs) \| `null`
+
+Defined in: [checkout/refundStore.ts:206](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L206)
+
+Returns a refund transaction already sent from this browser that Quasar has not recorded yet, if one is kept under
+`quasar-sdk:refundHandOvers` for `refundId`.
+
+Side effects: reads `localStorage` (or the supplied storage) under `quasar-sdk:refundHandOvers`.
+
+## Parameters
+
+### refundId
+
+`string`
+
+The refund ID to look up.
+
+### storage?
+
+[`CheckoutHandOverStorage`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkouthandoverstorage--docs) \| `null` = `...`
+
+Storage to read from; defaults to the browser's `localStorage`, or `null` to read nothing.
+
+## Returns
+
+[`SentRefundTransaction`](?path=/docs/packages-quasar-sdk-checkout-interfaces-sentrefundtransaction--docs) \| `null`
+
+The saved transaction (`txHash` and `from`), or `null` when none is kept for this refund.
