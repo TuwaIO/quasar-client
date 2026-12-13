@@ -247,11 +247,11 @@ export interface CheckoutRejectedPayment {
    */
   rechecked?: true;
   /**
-   * `true` when Quasar records the transfer as an unmatched transfer, which the merchant returns to the wallet that
-   * sent it: a `payer_mismatch` or `payer_unconfirmed` rejection (the invoice stays payable from the wallet that
-   * confirmed it), a `reference_missing` one (an unmatched transfer on this invoice, which stays payable), or a
-   * `tx_already_used` one whose transfer is an unmatched transfer at another invoice of the merchant (`otherInvoice`;
-   * say that it is tied to another invoice, never that it pays one).
+   * `true` when Quasar records the transfer as an unmatched transfer, which the merchant can refund to the wallet that
+   * sent it: a `payer_mismatch` or `payer_unconfirmed` rejection (it does not change the invoice; while open, it stays
+   * payable from the wallet that confirmed it), a `reference_missing` one (an unmatched transfer on this invoice; it
+   * does not change the invoice), or a `tx_already_used` one whose transfer is an unmatched transfer at another
+   * invoice of the merchant (`otherInvoice`; say that it is tied to another invoice, never that it pays one).
    */
   unmatched?: true;
   /** The invoice of the merchant the transaction is credited to or recorded on, when Quasar names it. */

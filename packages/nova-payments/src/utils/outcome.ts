@@ -119,8 +119,8 @@ export function failedPaymentTx(error: CheckoutError | null | undefined): string
 
 /**
  * Rejection reasons of a transfer Quasar ties to no invoice: it came from a wallet that did not confirm the invoice.
- * With `unmatched` Quasar recorded it as an unmatched transfer, which the seller returns, and the invoice stays
- * payable; without it the text promises no refund.
+ * With `unmatched` Quasar recorded it as an unmatched transfer, which the seller can refund, and it does not
+ * change the invoice; without it the text promises no refund.
  */
 const FROM_ANOTHER_WALLET: ReadonlySet<string> = new Set(['payer_mismatch', 'payer_unconfirmed']);
 

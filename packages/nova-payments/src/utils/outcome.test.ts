@@ -188,7 +188,7 @@ describe('methodErrorText', () => {
     }
   });
 
-  // A transfer from a wallet that did not confirm the invoice is an unmatched transfer: the invoice stays payable
+  // A transfer from a wallet that did not confirm the invoice is an unmatched transfer: it does not change the invoice
   it('says that Quasar records an unmatched transfer for the seller, and that the confirmed wallet can still pay', () => {
     const unmatched = methodErrorText(
       { code: 'payment_mismatch', message: 'raw', reason: 'payer_unconfirmed', unmatched: true } as never,

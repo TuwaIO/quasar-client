@@ -18,6 +18,9 @@
     ],
     "excludeInternal": true,
     "excludeExternals": true,
+    "disableGit": true,
+    "displayBasePath": "..",
+    "sourceLinkTemplate": "https://github.com/TuwaIO/quasar-client/blob/{gitRevision}/packages/{path}#L{line}",
     "gitRevision": "main",
     "compilerOptions": {
       "paths": {
