@@ -460,8 +460,8 @@ export const itLabels: NovaPaymentsLabels = {
     leave: 'Esci',
   },
   summary: {
-    test: 'Prova',
-    testHint: 'Fattura di prova: si paga su una rete di test.',
+    test: 'Test',
+    testHint: 'Fattura di test: si paga su una rete di test.',
     sellerDetails: 'Dati del venditore',
     registration: 'Numero di registrazione',
     taxId: 'Partita IVA',

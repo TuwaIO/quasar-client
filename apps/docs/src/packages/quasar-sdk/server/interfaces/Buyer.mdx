@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Buyer
 
-Defined in: [modules/payments/types.ts:43](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L43)
+Defined in: modules/payments/types.ts:43
 
 The buyer of an invoice (EN 16931 BT-44 to BT-55). Every field is optional; an e-invoice is issued only when the
 fields it needs are there (otherwise the invoice says what was missing in `eInvoiceSkipped`).
@@ -15,7 +15,7 @@ fields it needs are there (otherwise the invoice says what was missing in `eInvo
 
 > `optional` **addressLine1?**: `string`
 
-Defined in: [modules/payments/types.ts:53](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L53)
+Defined in: modules/payments/types.ts:53
 
 First address line.
 
@@ -25,7 +25,7 @@ First address line.
 
 > `optional` **addressLine2?**: `string`
 
-Defined in: [modules/payments/types.ts:55](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L55)
+Defined in: modules/payments/types.ts:55
 
 Second address line.
 
@@ -35,7 +35,7 @@ Second address line.
 
 > `optional` **city?**: `string`
 
-Defined in: [modules/payments/types.ts:59](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L59)
+Defined in: modules/payments/types.ts:59
 
 City.
 
@@ -45,7 +45,7 @@ City.
 
 > `optional` **country?**: `string`
 
-Defined in: [modules/payments/types.ts:63](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L63)
+Defined in: modules/payments/types.ts:63
 
 ISO 3166-1 alpha-2 country code, for example `DE`.
 
@@ -55,7 +55,7 @@ ISO 3166-1 alpha-2 country code, for example `DE`.
 
 > `optional` **email?**: `string`
 
-Defined in: [modules/payments/types.ts:51](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L51)
+Defined in: modules/payments/types.ts:51
 
 Email address; Quasar Cloud sends the invoice, receipt and credit notes to it while the organization has quota and
 stays within its daily buyer-email allowance (1,000 per 24 hours). Emails skipped for either reason are recorded as
@@ -67,7 +67,7 @@ stays within its daily buyer-email allowance (1,000 per 24 hours). Emails skippe
 
 > `optional` **externalId?**: `string`
 
-Defined in: [modules/payments/types.ts:69](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L69)
+Defined in: modules/payments/types.ts:69
 
 Your ID of the buyer; filter invoices by it with `externalId`.
 
@@ -77,7 +77,7 @@ Your ID of the buyer; filter invoices by it with `externalId`.
 
 > `optional` **name?**: `string`
 
-Defined in: [modules/payments/types.ts:45](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L45)
+Defined in: modules/payments/types.ts:45
 
 Name of the person or the company.
 
@@ -87,7 +87,7 @@ Name of the person or the company.
 
 > `optional` **postalCode?**: `string`
 
-Defined in: [modules/payments/types.ts:57](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L57)
+Defined in: modules/payments/types.ts:57
 
 Postal code.
 
@@ -97,7 +97,7 @@ Postal code.
 
 > `optional` **region?**: `string`
 
-Defined in: [modules/payments/types.ts:61](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L61)
+Defined in: modules/payments/types.ts:61
 
 Region or state.
 
@@ -107,7 +107,7 @@ Region or state.
 
 > `optional` **registrationNumber?**: `string`
 
-Defined in: [modules/payments/types.ts:65](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L65)
+Defined in: modules/payments/types.ts:65
 
 Company registration number.
 
@@ -117,6 +117,6 @@ Company registration number.
 
 > `optional` **taxId?**: `string`
 
-Defined in: [modules/payments/types.ts:67](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L67)
+Defined in: modules/payments/types.ts:67
 
 VAT or other tax ID; required for a reverse-charge invoice.

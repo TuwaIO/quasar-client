@@ -81,6 +81,16 @@ describe('checkout languages', () => {
     expect(es.confirm.afterDeadline).toBe('Tu pago se envió antes de que venciera el plazo y se está confirmando.');
   });
 
+  // Italian test-mode documents, emails and checkout all name test invoices "Test", never "Prova" or "di prova"
+  it('names test invoices "Test" in Italian, with no test-mode "Prova" or "di prova"', async () => {
+    const italian = await loadLabels('it');
+    expect(italian.summary.test).toBe('Test');
+    expect(italian.summary.testHint).toBe('Fattura di test: si paga su una rete di test.');
+    for (const [key, text] of texts(italian)) {
+      expect(text, key).not.toMatch(/\bprova\b/i);
+    }
+  });
+
   // Quasar records the transaction a buyer names: it neither takes nor accepts the money, the seller does
   it.each([
     ['en', /\bcould not record\b/],

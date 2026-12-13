@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Quasar
 
-Defined in: [quasar.ts:22](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/quasar.ts#L22)
+Defined in: quasar.ts:22
 
 Client of the Quasar API (Quasar Cloud at `https://api.tuwa.io`, or a self-hosted Quasar server). Create it on the
 server: it sends the secret key of your Quasar app with every request.
@@ -24,7 +24,7 @@ const history = await quasar.pulsar.getHistory({ walletAddress: '0x...', limit: 
 
 > **new Quasar**(`config`): `Quasar`
 
-Defined in: [quasar.ts:43](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/quasar.ts#L43)
+Defined in: quasar.ts:43
 
 Creates the client. Sends no request.
 
@@ -51,7 +51,7 @@ If `config.secretKey` is empty, or `config.payoutAddresses` holds something that
 
 > `readonly` **payments**: [`PaymentsModule`](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs)
 
-Defined in: [quasar.ts:34](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/quasar.ts#L34)
+Defined in: quasar.ts:34
 
 Invoices, refunds and documents of a Payments app.
 
@@ -61,6 +61,6 @@ Invoices, refunds and documents of a Payments app.
 
 > `readonly` **pulsar**: [`PulsarModule`](?path=/docs/packages-quasar-sdk-server-classes-pulsarmodule--docs)
 
-Defined in: [quasar.ts:31](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/quasar.ts#L31)
+Defined in: quasar.ts:31
 
 Syncs Pulsar transactions to Quasar and reads their history.

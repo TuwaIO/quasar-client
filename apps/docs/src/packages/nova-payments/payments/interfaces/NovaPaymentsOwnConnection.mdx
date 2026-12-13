@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # NovaPaymentsOwnConnection
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:45](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L45)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:45
 
 The wallet connection Nova brings when the app has no `SatelliteConnectProvider` above [NovaPaymentsProvider](?path=/docs/packages-nova-payments-payments-functions-novapaymentsprovider--docs):
 a Satellite store, its watchers and a Nova Connect modal, all its own. Create it once, at module level: new adapter
@@ -21,7 +21,7 @@ store and the Nova Connect modal) loads on demand, the first time a provider use
 
 > **adapter**: `SatelliteAdapter`\<`Connector`, `Connection`\> \| `SatelliteAdapter`\<`Connector`, `Connection`\>[]
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:50](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L50)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:50
 
 The Satellite adapters of Nova's store: `satelliteEVMAdapter(wagmiConfig, chains)` of `@tuwaio/satellite-evm`,
 `satelliteSolanaAdapter({ rpcUrls })` of `@tuwaio/satellite-solana`.
@@ -32,7 +32,7 @@ The Satellite adapters of Nova's store: `satelliteEVMAdapter(wagmiConfig, chains
 
 > **adapters**: [`PaymentsAdapter`](?path=/docs/packages-nova-payments-payments-interfaces-paymentsadapter--docs)[]
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:60](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L60)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:60
 
 The payment adapters, on the same wagmi config as `adapter`: `paymentsEVMAdapter(wagmiConfig)`,
 `paymentsSolanaAdapter({ rpcUrls })`.
@@ -43,7 +43,7 @@ The payment adapters, on the same wagmi config as `adapter`: `paymentsEVMAdapter
 
 > `optional` **autoConnect?**: `boolean`
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:74](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L74)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:74
 
 Whether to reconnect the last wallet after a page load (default `false`). With `true`, Satellite's start-up runs
 once per page load (`initializeAutoConnect` of the store): with `@tuwaio/satellite-core` 0.11.1 or later it
@@ -57,7 +57,7 @@ earlier versions first disconnect every wallet of its adapters, which can drop t
 
 > **novaConnect**: `Omit`\<`NovaConnectProviderPropsWithCustomization`, `"children"` \| `"siwx"`\>
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:66](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L66)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:66
 
 The props of Nova's own connect modal (`NovaConnectProvider` of `@tuwaio/nova-connect`): `appChains` and/or
 `solanaRPCUrls` (the modals are rendered only with them), `labels`, `legal`, `withBalance`… Never `siwx`: Nova's
@@ -69,7 +69,7 @@ own connection pays and refunds, it does not sign anyone in.
 
 > `optional` **rememberWallet?**: `boolean`
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:82](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L82)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:82
 
 Whether to keep the connected wallet in `localStorage` after the tab closes (default `false`: in `sessionStorage`
 until the tab closes). See `rememberWallet` of `createSatelliteConnectStore` from `@tuwaio/satellite-core`. The
@@ -83,7 +83,7 @@ forgets the wallet it remembered.
 
 > **watchers**: `ReactNode`
 
-Defined in: [nova-payments/src/providers/NovaPaymentsProvider.tsx:55](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/providers/NovaPaymentsProvider.tsx#L55)
+Defined in: nova-payments/src/providers/NovaPaymentsProvider.tsx:55
 
 The watchers of that store, which follow the wallets: `<EVMConnectorsWatcher wagmiConfig={wagmiConfig} />` of
 `@tuwaio/nova-connect/evm`, `<SolanaConnectorsWatcher />` of `@tuwaio/nova-connect/solana` (without `siwx`).
