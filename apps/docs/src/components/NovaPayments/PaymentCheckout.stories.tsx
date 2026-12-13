@@ -804,7 +804,7 @@ export const ConfirmWallet: Story = {
   args: { wallet: METAMASK_ON_BASE_SEPOLIA, view: proofCheckout() },
   play: async ({ canvasElement }) => {
     const canvas = await continueToConfirmWallet(canvasElement);
-    await expect(canvas.getByText('Confirm this wallet — it is free and moves no money.')).toBeVisible();
+    await expect(canvas.getByText('Confirm this wallet: it is free and moves no money.')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Confirm in MetaMask' })).toBeEnabled();
   },
 };
