@@ -68,7 +68,7 @@ const en: StorybookLabels = {
   footer: {
     linksAriaLabel: 'TUWA on the web',
     description:
-      'The modular, headless-first Web3 infrastructure. Build self-custodial applications on open-source, portable building blocks.',
+      'Open-source TypeScript packages and backend software for self-custodial apps and direct-to-wallet crypto payments on EVM and Solana.',
     license: 'Licensed under Apache 2.0. Open source and free to use.',
     policiesAriaLabel: 'Policies',
     allPolicies: 'All policies',
@@ -92,17 +92,17 @@ const uk: StorybookLabels = {
   footer: {
     linksAriaLabel: 'TUWA в мережі',
     description:
-      'Модульна, headless-first Web3-інфраструктура. Будуйте self-custodial застосунки на базі відкритих компонентів.',
+      'Open-source TypeScript пакети та бекенд для self-custodial застосунків і прямих криптоплатежів на гаманець у мережах EVM і Solana.',
     license: 'Ліцензовано під Apache 2.0. Відкритий код та безкоштовне використання.',
     policiesAriaLabel: 'Політики',
     allPolicies: 'Усі політики',
     copyright: 'Усі права захищено.',
     policyTitles: {
-      terms: 'Умови використання',
+      terms: 'Умови надання послуг',
       privacy: 'Політика конфіденційності',
-      cookie: 'Політика файлів cookie',
+      cookie: 'Політика щодо файлів cookie',
       security: 'Політика безпеки',
-      dpa: 'Доповнення щодо обробки даних',
+      dpa: 'Додаток про обробку даних',
     },
   },
 };
@@ -114,7 +114,7 @@ const zhCN: StorybookLabels = {
   englishOnly: '本页仅提供英文版：软件包 README、API 参考与组件说明均由源代码生成，不提供翻译。',
   footer: {
     linksAriaLabel: 'TUWA 官方链接',
-    description: '模块化、无头优先的 Web3 基础设施。借助开源且高度可移植的底层构建块，打造真正的自托管应用。',
+    description: '面向 EVM 与 Solana 上非托管应用及直达钱包加密支付的开源 TypeScript 包和后端软件。',
     license: '基于 Apache 2.0 协议开源。完全免费使用。',
     policiesAriaLabel: '法律与安全政策',
     allPolicies: '全部政策',
@@ -124,7 +124,7 @@ const zhCN: StorybookLabels = {
       privacy: '隐私政策',
       cookie: 'Cookie 政策',
       security: '安全政策',
-      dpa: '数据处理附录 (DPA)',
+      dpa: '数据处理协议（DPA）',
     },
   },
 };
