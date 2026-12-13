@@ -255,8 +255,10 @@ export class PaymentsModule {
    *
    * @param invoiceId - The invoice.
    * @param params - `reason`, required, recorded in the ledger; `reviewVersion`, required: the `reviewVersion` of the
-   *   invoice you checked ({@link PaymentsModule.getInvoice}), since accepting takes all that is on review;
-   *   `acceptShortfall: true` for a payment that is less than the invoice asks, whose shortfall you accept.
+   *   invoice you checked ({@link PaymentsModule.getInvoice}), since accepting decides on the transfers currently on
+   *   review; `acceptShortfall: true` for a payment that is less than the invoice asks, whose shortfall you accept;
+   *   `excludeArrivals`: up to 50 arrival IDs (`id` of held entries in `unverifiedArrivals`) whose transaction shows a
+   *   standing sanctions finding, to leave out while accepting the rest (at least one transfer must remain).
    * @returns The invoice.
    * @throws {QuasarSDKError} `invalid_request` (400) without `reviewVersion`; `invoice_not_found` (404);
    *   `review_changed` (what is on review changed since you read the invoice, so nothing was accepted: read it again
@@ -272,13 +274,17 @@ export class PaymentsModule {
    *   made now finds or, with AML off, as the screening made when the coin was held found, until screening is on again:
    *   `details.address`, `details.roles`, `details.reasons`), `arrival_screening_incomplete` (its transaction holds
    *   user operations of more smart accounts than Quasar screens, so it is not accepted in a mode that screens, and
-   *   trying again changes nothing: `details.accounts`, `details.limit`) or `arrival_screening_unavailable` (in the
-   *   mode that blocks, AML could not screen an address of its transaction; try again later) (409); a timeout or a
-   *   network error.
+   *   trying again changes nothing: `details.accounts`, `details.limit`), `arrival_screening_unavailable` (in the
+   *   mode that blocks, AML could not screen an address of its transaction; try again later), `no_coin_to_accept`
+   *   (every transfer on review has a standing sanctions finding or was left out, so nothing remains to accept; mark
+   *   the coin as not a payment in the dashboard instead: `details.excluded`, `details.total`) or
+   *   `coin_cannot_be_excluded` (a transfer named to leave out is not currently held for review or has no standing
+   *   sanctions finding: `details.arrivalId`, `details.reason` `'not_in_hold' | 'not_sanctioned'`) (409); a timeout or
+   *   a network error.
    */
   async acceptPayment(
     invoiceId: string,
-    params: { reason: string; reviewVersion: string; acceptShortfall?: boolean },
+    params: { reason: string; reviewVersion: string; acceptShortfall?: boolean; excludeArrivals?: string[] },
   ): Promise<Invoice> {
     return this.pinned(
       await this.client.request<Invoice>(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/accept`, {
@@ -408,6 +414,27 @@ export class PaymentsModule {
    */
   async withdrawRefund(refundId: string): Promise<Refund> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/refunds/${segment(refundId)}/withdraw`, {
+      method: 'POST',
+      body: {},
+    });
+  }
+
+  /**
+   * Closes a refund that arrived short without sending the rest (`POST /v1/payments/refunds/:id/close-short`): the
+   * refund stays `failed` with `failureReason` `amount_short_closed`, records `deliveredCryptoAmount` and
+   * `deliveredAmount`, and issues a credit note for what reached the buyer when one is due (none for an `excess`
+   * refund, an unmatched transfer or an invoice a correction replaced). This cannot be undone: the refund cannot be
+   * topped up or reopened later, and the credit note cannot be deleted. Anything left on the invoice can still be
+   * returned in a new refund.
+   *
+   * @param refundId - The refund.
+   * @returns The closed refund (`status` `failed`, `failureReason` `amount_short_closed`).
+   * @throws {QuasarSDKError} `refund_not_found` (404), `refund_short_already_closed` (this short refund is already
+   *   closed) or `refund_not_short` (the refund is not a failed short refund with a recorded delivered amount, or a
+   *   top-up for it is under way or confirmed) (409), a timeout or a network error.
+   */
+  async closeShortRefund(refundId: string): Promise<Refund> {
+    return this.client.request(`${PAYMENTS_ENDPOINT}/refunds/${segment(refundId)}/close-short`, {
       method: 'POST',
       body: {},
     });

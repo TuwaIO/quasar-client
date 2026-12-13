@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundPreview
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1135](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1135)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1175](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1175)
 
 What a refund would send, as [PaymentsModule.previewRefund](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#previewrefund) returns it. A requested refund keeps its token
 amount until it is sent, so look before asking: the same amount in the invoice currency sends a different number of tokens once a
@@ -16,7 +16,7 @@ volatile asset has moved.
 
 > **amount**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1137](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1137)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1177](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1177)
 
 The amount in the invoice currency.
 
@@ -26,7 +26,7 @@ The amount in the invoice currency.
 
 > **atPaymentRate**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1149](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1149)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1189](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1189)
 
 What this amount was worth in tokens at the rate of the payment, in base units; `null` for `exact_received`.
 
@@ -36,7 +36,7 @@ What this amount was worth in tokens at the rate of the payment, in base units; 
 
 > **cryptoAmount**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1141](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1141)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1181](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1181)
 
 What the refund would send now, in base units.
 
@@ -46,7 +46,7 @@ What the refund would send now, in base units.
 
 > **currency**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1139](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1139)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1179](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1179)
 
 The invoice currency.
 
@@ -56,7 +56,7 @@ The invoice currency.
 
 > **decimals**: `number`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1145](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1145)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1185](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1185)
 
 Decimals of the token.
 
@@ -66,7 +66,7 @@ Decimals of the token.
 
 > **exactPossible**: `boolean`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1151](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1151)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1191](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1191)
 
 Whether `exact_received` would be taken now: it returns the whole invoice, so nothing may be refunded yet.
 
@@ -76,7 +76,7 @@ Whether `exact_received` would be taken now: it returns the whole invoice, so no
 
 > `optional` **networkFee?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1157](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1157)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1197](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1197)
 
 What would be set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds
 ([RefundParams.sendAtMost](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#sendatmost)), the most that fee can cost, in base units; `null` when it would send what it is
@@ -88,7 +88,7 @@ priced at, absent from an engine that does not send it yet.
 
 > **received**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1147](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1147)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1187](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1187)
 
 What the payment brought, in base units.
 
@@ -98,6 +98,6 @@ What the payment brought, in base units.
 
 > **symbol**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1143](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1143)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1183](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1183)
 
 Symbol of the token.

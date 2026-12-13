@@ -361,8 +361,10 @@ export interface Invoice {
    * wallet, by its transaction) and accept it; in an AML mode that screens, Quasar screens the addresses its
    * transaction shows instead of a sender (`unverifiedArrivals` of {@link InvoiceDetails}), and no refund goes back
    * through Quasar without a sender. More such coin that comes at the same address, in the same asset, while the
-   * invoice waits for you is added to what is on review, each with its own `invoice.needs_review`, and accepting takes
-   * all of it. If it is not the buyer's payment, mark it as not a payment for the invoice in the dashboard (in the
+   * invoice waits for you is added to what is on review, each with its own `invoice.needs_review`. Accepting decides
+   * on all of the coin on review together, except that when several transfers are on review you may leave out those
+   * whose transaction shows an address on a sanctions list (`excludeArrivals` of {@link PaymentsModule.acceptPayment})
+   * and accept the rest. If it is not the buyer's payment, mark it as not a payment for the invoice in the dashboard (in the
    * admin panel of a self-hosted node; the API has no route for it): Quasar credits nothing and moves nothing, the coin
    * stays where it arrived, and the ledger records the decision (`invoice.arrival_dismissed`, which sends no webhook).
    * The invoice is open again, with no webhook of its own; when its due date has passed it expires at once with
@@ -595,6 +597,12 @@ export interface InvoiceOtherAsset {
  * its asset ({@link InvoiceUnverifiedArrival.otherAsset}).
  */
 export interface InvoiceUnverifiedArrival {
+  /**
+   * Ledger event ID of the arrival: pass it in `excludeArrivals` of {@link PaymentsModule.acceptPayment} to leave out
+   * a coin on review whose transaction shows an address on a sanctions list. Absent from an engine that does not send
+   * it yet.
+   */
+  id?: string;
   /** CAIP-2 chain of the coin. */
   chainId: string;
   /** The address it reached. */
@@ -615,10 +623,21 @@ export interface InvoiceUnverifiedArrival {
   /** Set when the transaction held user operations of more smart accounts than Quasar screens. */
   screeningIncomplete?: ArrivalScreeningIncomplete;
   /**
-   * Set on every coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment takes all
-   * of it. Absent on every coin once the invoice waits on none, and from an engine that does not send it yet.
+   * Set on every coin the invoice waits on now (`reviewReason` `unverified_arrival`): accepting the payment decides on
+   * all of it, and when several transfers are on review you may leave out those with a standing sanctions finding with
+   * `excludeArrivals`. Absent on every coin once the invoice waits on none, and from an engine that does not send it
+   * yet.
    */
   held?: true;
+  /**
+   * Set on a coin left out when the rest of the coin on review was accepted ({@link PaymentsModule.acceptPayment} with
+   * `excludeArrivals`): it is not credited to the invoice, stays out of the receipt and is not sent back through
+   * Quasar, and stays listed on the invoice at every later status. Absent on coins that were not left out, and from an
+   * engine that does not send it yet.
+   */
+  excluded?: true;
+  /** When the coin was left out on acceptance (ISO 8601). Set with `excluded`. */
+  excludedAt?: string;
   /**
    * Set on dust: coin under 1% of what the quote asked for, in the coin it asked for. Nothing holds it and it does not
    * change the invoice; the buyer's page is not told of it. The addresses its transaction shows are screened by the
@@ -741,9 +760,10 @@ export interface InvoiceTransfersPastCap {
  * An invoice with its newest refunds and how many refunds and credit notes it has, as
  * {@link PaymentsModule.getInvoice} returns it. It also names what happened to the money, oldest first. The full lists
  * are {@link PaymentsModule.listInvoiceRefunds} and {@link PaymentsModule.listInvoiceDocuments}. A credit note comes
- * with every correction and every confirmed refund of the invoice's payment, one for a refund that arrived short and
- * its top-up together, and none with a refund of the overpaid excess alone, of a transfer tied to no invoice or on an
- * invoice a correction replaced (the credit note of the correction credited all of it).
+ * with every correction, every confirmed refund of the invoice's payment, one for a refund that arrived short and its
+ * top-up together, and one for a short refund closed without sending the rest (`amount_short_closed`), and none with a
+ * refund of the overpaid excess alone, of a transfer tied to no invoice or on an invoice a correction replaced (the
+ * credit note of the correction credited all of it).
  */
 export interface InvoiceDetails extends Invoice {
   /** Its five newest refunds and every refund still under way (`requested`, `submitted`), newest first. */
@@ -751,9 +771,10 @@ export interface InvoiceDetails extends Invoice {
   /** How many refunds it has. */
   refundsTotal: number;
   /**
-   * How many credit notes it has: one per correction and per confirmed refund of its payment, one for a refund that
-   * arrived short and its top-up together, and none for a refund of the overpaid excess alone, of a transfer tied to
-   * no invoice or on an invoice a correction replaced.
+   * How many credit notes it has: one per correction, per confirmed refund of its payment, one for a refund that
+   * arrived short and its top-up together, and one for a short refund closed without sending the rest
+   * (`amount_short_closed`), and none for a refund of the overpaid excess alone, of a transfer tied to no invoice or on
+   * an invoice a correction replaced.
    */
   creditNotesTotal: number;
   /** Every transfer credited to it, oldest first, also through a correction: an invoice paid in parts has several. */
@@ -780,7 +801,8 @@ export interface InvoiceDetails extends Invoice {
   /**
    * Coin that reached the address it is paid to inside a contract call and nothing could credit, and coin of another
    * asset or network than the quote asked for (`otherAsset`): the five latest, the latest first, and after them the
-   * coin the invoice waits on (`held`) when it is older. The replacement of a corrected paid invoice carries its
+   * coin the invoice waits on (`held`) when it is older, plus any coin left out on acceptance (`excluded`), which
+   * stays listed at every later status including `paid`. The replacement of a corrected paid invoice carries its
    * payment over, so it lists the arrivals of the invoice it replaces too, through every correction. Absent from an
    * engine that does not send it yet.
    */
@@ -996,11 +1018,29 @@ export interface Refund {
   from: string | null;
   /** Why. */
   reason: string | null;
-  /** Why it failed. */
+  /**
+   * Why it failed. `amount_short_closed` marks a short refund closed without sending the rest
+   * ({@link PaymentsModule.closeShortRefund}): `status` stays `failed`, `deliveredCryptoAmount` and `deliveredAmount`
+   * record what reached the buyer, and `creditNoteNumber` names the credit note when one was issued.
+   */
   failureReason: string | null;
+  /**
+   * For a refund that arrived short (`failureReason` `amount_short` or `amount_short_closed`), the token amount that
+   * actually reached the buyer, in base units. Absent on other refunds and from an engine that does not send it yet.
+   */
+  deliveredCryptoAmount?: string;
+  /**
+   * For a refund that arrived short (`failureReason` `amount_short` or `amount_short_closed`), the value of what
+   * reached the buyer in the invoice currency. Omitted for `excess` and unmatched-transfer refunds, which issue no
+   * credit note, and from an engine that does not send it yet.
+   */
+  deliveredAmount?: string;
   /** The transaction that took the place of a cancelled one, when Quasar knows it. */
   replacedBy?: string | null;
-  /** Its credit note, once confirmed; none for an unmatched transfer or a payment that stayed on a corrected invoice. */
+  /**
+   * Its credit note, once confirmed or once a short refund is closed without sending the rest (`amount_short_closed`);
+   * none for an `excess` refund, an unmatched transfer or a payment that stayed on a corrected invoice.
+   */
   creditNoteNumber: string | null;
   /** The unmatched transfer it returns to its sender ({@link UnmatchedTransfer}), or `null` for a refund of the invoice. */
   unmatchedTransfer: string | null;

@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentWebhookEvent
 
-Defined in: [quasar-sdk/src/webhooks.ts:144](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L144)
+Defined in: [quasar-sdk/src/webhooks.ts:166](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L166)
 
 The body of a payment webhook (`payments.v1`). `id`, `type` and `createdAt` are those of the ledger event, so
 deduplicate by `id`; `data.invoice` is the invoice when the delivery was sent, so a retry carries its current state.
@@ -16,7 +16,7 @@ Deliveries keep no order of their own: order the events of an invoice by `seq`.
 
 > **apiVersion**: `"payments.v1"`
 
-Defined in: [quasar-sdk/src/webhooks.ts:150](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L150)
+Defined in: [quasar-sdk/src/webhooks.ts:172](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L172)
 
 Always `payments.v1`.
 
@@ -26,7 +26,7 @@ Always `payments.v1`.
 
 > **createdAt**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:154](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L154)
+Defined in: [quasar-sdk/src/webhooks.ts:176](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L176)
 
 When it happened (ISO 8601).
 
@@ -36,7 +36,7 @@ When it happened (ISO 8601).
 
 > **data**: `object`
 
-Defined in: [quasar-sdk/src/webhooks.ts:165](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L165)
+Defined in: [quasar-sdk/src/webhooks.ts:187](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L187)
 
 What the event is about.
 
@@ -83,6 +83,14 @@ Omitted when Quasar verified the refund transaction on-chain.
 On `invoice.expired` of an invoice that expired while its payment page could not start new payments (the node had
 paused them): the buyer may have been unable to pay. Issue a new invoice if they still want to.
 
+#### excludedArrivals?
+
+> `optional` **excludedArrivals?**: [`PaymentWebhookExcludedArrival`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentwebhookexcludedarrival--docs)[]
+
+On `invoice.payment_accepted` when one or more coins on review with a standing sanctions finding were left out on
+acceptance (`excludeArrivals`): each left-out coin, marked `notCredited: true`. Left-out coins are never counted
+in `payments` or `invoice.settlement.amountPaid`.
+
 #### invoice?
 
 > `optional` **invoice?**: [`Invoice`](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs)
@@ -111,14 +119,20 @@ that is open again is told by no webhook.
 > `optional` **payments?**: [`InvoicePayment`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicepayment--docs)[]
 
 Every transfer credited to the invoice so far, on `invoice.paid`, `invoice.underpaid`, `invoice.needs_review`
-and `invoice.payment_accepted`: an invoice paid in parts has several.
+and `invoice.payment_accepted`: an invoice paid in parts has several. On `invoice.payment_accepted` and
+`invoice.paid`, only accepted coins appear here (coins left out with `excludeArrivals` appear only in
+`excludedArrivals`).
 
 #### refund?
 
 > `optional` **refund?**: [`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)
 
 The refund of a refund event. One of mode `excess` sends back the overpaid excess alone: no
-`invoice.refunded`, `invoice.partially_refunded` or credit note follows it.
+`invoice.refunded`, `invoice.partially_refunded` or credit note follows it. Closing a short refund without
+sending the rest (`failureReason` `amount_short_closed`) never emits `refund.confirmed`; when it issues a credit
+note and updates the invoice status, `invoice.partially_refunded` or `invoice.refunded` carries this refund with
+`status` `failed`, `failureReason` `amount_short_closed`, `creditNoteNumber`, `deliveredCryptoAmount` and
+`deliveredAmount`.
 
 #### review?
 
@@ -163,7 +177,7 @@ transfer names it in `refund.unmatchedTransfer`.
 
 > **environment**: [`PaymentsEnvironment`](?path=/docs/packages-quasar-sdk-server-type-aliases-paymentsenvironment--docs)
 
-Defined in: [quasar-sdk/src/webhooks.ts:163](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L163)
+Defined in: [quasar-sdk/src/webhooks.ts:185](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L185)
 
 Live or test.
 
@@ -173,7 +187,7 @@ Live or test.
 
 > **id**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:146](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L146)
+Defined in: [quasar-sdk/src/webhooks.ts:168](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L168)
 
 Event ID: the same for every delivery and retry of the event.
 
@@ -183,7 +197,7 @@ Event ID: the same for every delivery and retry of the event.
 
 > **object**: `"event"`
 
-Defined in: [quasar-sdk/src/webhooks.ts:148](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L148)
+Defined in: [quasar-sdk/src/webhooks.ts:170](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L170)
 
 Always `event`.
 
@@ -193,7 +207,7 @@ Always `event`.
 
 > **sentAt**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:161](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L161)
+Defined in: [quasar-sdk/src/webhooks.ts:183](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L183)
 
 When this delivery was sent; signed with the body, it lets [verifyWebhook](?path=/docs/packages-quasar-sdk-server-functions-verifywebhook--docs) refuse old replays.
 
@@ -203,7 +217,7 @@ When this delivery was sent; signed with the body, it lets [verifyWebhook](?path
 
 > `optional` **seq?**: `number`
 
-Defined in: [quasar-sdk/src/webhooks.ts:159](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L159)
+Defined in: [quasar-sdk/src/webhooks.ts:181](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L181)
 
 Its number in the ledger of its invoice: order the events of an invoice by it. Left out by Quasar versions before
 November 2026.
@@ -214,6 +228,6 @@ November 2026.
 
 > **type**: [`PaymentWebhookEventType`](?path=/docs/packages-quasar-sdk-server-type-aliases-paymentwebhookeventtype--docs)
 
-Defined in: [quasar-sdk/src/webhooks.ts:152](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L152)
+Defined in: [quasar-sdk/src/webhooks.ts:174](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L174)
 
 What happened.

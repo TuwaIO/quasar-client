@@ -137,6 +137,28 @@ export interface PaymentWebhookUnmatchedTransferVoided {
 }
 
 /**
+ * A coin on review whose transaction showed an address on a sanctions list and that was left out when the merchant
+ * accepted the rest (`data.excludedArrivals` of `invoice.payment_accepted`). It is not credited to the invoice, never
+ * counted in `data.payments` or `invoice.settlement.amountPaid`, and not sent back through Quasar.
+ */
+export interface PaymentWebhookExcludedArrival {
+  /** Ledger event ID of the arrival. */
+  id: string;
+  /** CAIP-2 chain of the coin. */
+  chainId: string;
+  /** The address it reached. */
+  address: string;
+  /** What reached it, in base units of the coin; `null` when Quasar could not read it. */
+  amount: string | null;
+  /** The block it arrived in. */
+  blockNumber: string;
+  /** Its transaction, when one names the address. */
+  txHash: string | null;
+  /** Always `true`: marks that this coin was not credited to the invoice. */
+  notCredited: true;
+}
+
+/**
  * The body of a payment webhook (`payments.v1`). `id`, `type` and `createdAt` are those of the ledger event, so
  * deduplicate by `id`; `data.invoice` is the invoice when the delivery was sent, so a retry carries its current state.
  * Deliveries keep no order of their own: order the events of an invoice by `seq`.
@@ -169,12 +191,24 @@ export interface PaymentWebhookEvent {
     settlement?: InvoiceSettlement;
     /**
      * Every transfer credited to the invoice so far, on `invoice.paid`, `invoice.underpaid`, `invoice.needs_review`
-     * and `invoice.payment_accepted`: an invoice paid in parts has several.
+     * and `invoice.payment_accepted`: an invoice paid in parts has several. On `invoice.payment_accepted` and
+     * `invoice.paid`, only accepted coins appear here (coins left out with `excludeArrivals` appear only in
+     * `excludedArrivals`).
      */
     payments?: InvoicePayment[];
     /**
+     * On `invoice.payment_accepted` when one or more coins on review with a standing sanctions finding were left out on
+     * acceptance (`excludeArrivals`): each left-out coin, marked `notCredited: true`. Left-out coins are never counted
+     * in `payments` or `invoice.settlement.amountPaid`.
+     */
+    excludedArrivals?: PaymentWebhookExcludedArrival[];
+    /**
      * The refund of a refund event. One of mode `excess` sends back the overpaid excess alone: no
-     * `invoice.refunded`, `invoice.partially_refunded` or credit note follows it.
+     * `invoice.refunded`, `invoice.partially_refunded` or credit note follows it. Closing a short refund without
+     * sending the rest (`failureReason` `amount_short_closed`) never emits `refund.confirmed`; when it issues a credit
+     * note and updates the invoice status, `invoice.partially_refunded` or `invoice.refunded` carries this refund with
+     * `status` `failed`, `failureReason` `amount_short_closed`, `creditNoteNumber`, `deliveredCryptoAmount` and
+     * `deliveredAmount`.
      */
     refund?: Refund;
     /**

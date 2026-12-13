@@ -10,6 +10,7 @@ import {
   isWebhookTestEvent,
   type PaymentWebhookEvent,
   type PaymentWebhookEventType,
+  type PaymentWebhookExcludedArrival,
   type PaymentWebhookUnmatchedTransfer,
   QuasarWebhookError,
   verifyWebhook,
@@ -464,6 +465,60 @@ describe('verifyWebhook', () => {
     expect(event.data.byHand).toBe(true);
     expectTypeOf<PaymentWebhookEvent['data']['byHand']>().toEqualTypeOf<true | undefined>();
     expect('recordedBy' in event.data).toBe(false);
+  });
+
+  it('reads excludedArrivals on invoice.payment_accepted without counting them as credited payments', async () => {
+    const excludedArrivals: PaymentWebhookExcludedArrival[] = [
+      {
+        id: 'evt_bad_1',
+        chainId: 'eip155:8453',
+        address: '0x4444444444444444444444444444444444444444',
+        amount: '500000',
+        blockNumber: '200',
+        txHash: '0xbad',
+        notCredited: true,
+      },
+    ];
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.payment_accepted',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'paid' },
+        excludedArrivals,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.excludedArrivals).toEqual(excludedArrivals);
+    expectTypeOf<PaymentWebhookEvent['data']['excludedArrivals']>().toEqualTypeOf<
+      PaymentWebhookExcludedArrival[] | undefined
+    >();
+  });
+
+  it('reads a closed short refund on invoice.partially_refunded', async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.partially_refunded',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'partially_refunded' },
+        refund: {
+          id: 'ref_1',
+          object: 'refund',
+          status: 'failed',
+          failureReason: 'amount_short_closed',
+          creditNoteNumber: 'CN-2026-12',
+          deliveredCryptoAmount: '30000000',
+          deliveredAmount: '30.00',
+        },
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.refund?.status).toBe('failed');
+    expect(event.data.refund?.failureReason).toBe('amount_short_closed');
+    expect(event.data.refund?.deliveredCryptoAmount).toBe('30000000');
+    expect(event.data.refund?.deliveredAmount).toBe('30.00');
+    expect(event.data.refund?.creditNoteNumber).toBe('CN-2026-12');
   });
 });
 

@@ -209,6 +209,7 @@ describe('quasar.payments', () => {
   // and what its screening found, and whether the transaction held more smart accounts than Quasar screens
   it('reads the coin an invoice holds for review with the addresses of its transaction', async () => {
     const arrival = {
+      id: 'evt_arr_1',
       chainId: 'eip155:84532',
       address: '0x4444444444444444444444444444444444444444',
       amount: '1000000000000000',
@@ -228,7 +229,6 @@ describe('quasar.payments', () => {
         },
       ],
       screeningIncomplete: { accounts: 13, limit: 10 },
-      // The coin the invoice waits on: accepting the payment credits it alone
       held: true as const,
     };
     fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'needs_review', unverifiedArrivals: [arrival] }));
@@ -236,6 +236,7 @@ describe('quasar.payments', () => {
     const invoice = await quasar.payments.getInvoice('inv_1');
     expect(invoice.unverifiedArrivals).toEqual([arrival]);
     expectTypeOf<NonNullable<InvoiceDetails['unverifiedArrivals']>[number]>().toEqualTypeOf<{
+      id?: string;
       chainId: string;
       address: string;
       amount: string | null;
@@ -249,6 +250,8 @@ describe('quasar.payments', () => {
       }[];
       screeningIncomplete?: { accounts: number; limit: number };
       held?: true;
+      excluded?: true;
+      excludedAt?: string;
       dust?: true;
       otherAsset?: {
         assetId: string;
@@ -259,8 +262,59 @@ describe('quasar.payments', () => {
     }>();
   });
 
+  // Accepting a mixed review can leave out held transfers whose transaction shows an address on a sanctions list
+  it('accepts a payment while leaving out selected held arrivals', async () => {
+    fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'paid' }));
+    await quasar.payments.acceptPayment('inv_1', {
+      reason: 'Leave out sanctioned arrival and accept buyer payment',
+      reviewVersion: 'rv_seen',
+      excludeArrivals: ['evt_sanctioned_1'],
+    });
+    expect(new URL(sent().url).pathname).toBe('/v1/payments/invoices/inv_1/accept');
+    expect(await sent().body()).toEqual({
+      reason: 'Leave out sanctioned arrival and accept buyer payment',
+      reviewVersion: 'rv_seen',
+      excludeArrivals: ['evt_sanctioned_1'],
+    });
+  });
+
+  // Closing a short refund without sending the rest keeps status failed with failureReason amount_short_closed
+  it('closes a short refund without sending the rest', async () => {
+    const closed = {
+      id: 'ref_1',
+      object: 'refund' as const,
+      invoiceId: 'inv_1',
+      status: 'failed' as const,
+      amount: '50.00',
+      currency: 'EUR',
+      mode: 'fiat_value' as const,
+      cryptoAmount: '50000000',
+      assetId: 'eip155:8453/erc20:0xusdc',
+      chainId: 'eip155:8453',
+      to: '0x1111111111111111111111111111111111111111',
+      txHash: '0xdead',
+      from: '0x2222222222222222222222222222222222222222',
+      reason: 'Partial refund',
+      failureReason: 'amount_short_closed',
+      deliveredCryptoAmount: '30000000',
+      deliveredAmount: '30.00',
+      creditNoteNumber: 'CN-2026-12',
+      unmatchedTransfer: null,
+      createdAt: '2026-12-10T00:00:00.000Z',
+      confirmedAt: null,
+    };
+    fetchMock.mockResolvedValueOnce(json(closed));
+    const refund = await quasar.payments.closeShortRefund('ref/1');
+    expect(refund).toEqual(closed);
+    expect(sent().method).toBe('POST');
+    expect(new URL(sent().url).pathname).toBe('/v1/payments/refunds/ref%2F1/close-short');
+    expect(await sent().body()).toEqual({});
+    expectTypeOf(refund.deliveredCryptoAmount).toEqualTypeOf<string | undefined>();
+    expectTypeOf(refund.deliveredAmount).toEqualTypeOf<string | undefined>();
+  });
+
   // A payment that is less than the invoice asks is accepted with its shortfall, said in so many words, and with the
-  // review it was checked on: accepting takes all that is on review
+  // review it was checked on: accepting decides on the transfers currently on review
   it('accepts a payment with its shortfall and the review read', async () => {
     fetchMock.mockResolvedValueOnce(json(INVOICE));
     await quasar.payments.acceptPayment('inv_1', {

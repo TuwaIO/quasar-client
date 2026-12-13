@@ -1,0 +1,81 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/PaymentWebhookExcludedArrival" />
+
+# PaymentWebhookExcludedArrival
+
+Defined in: [quasar-sdk/src/webhooks.ts:144](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L144)
+
+A coin on review whose transaction showed an address on a sanctions list and that was left out when the merchant
+accepted the rest (`data.excludedArrivals` of `invoice.payment_accepted`). It is not credited to the invoice, never
+counted in `data.payments` or `invoice.settlement.amountPaid`, and not sent back through Quasar.
+
+## Properties
+
+### address
+
+> **address**: `string`
+
+Defined in: [quasar-sdk/src/webhooks.ts:150](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L150)
+
+The address it reached.
+
+***
+
+### amount
+
+> **amount**: `string` \| `null`
+
+Defined in: [quasar-sdk/src/webhooks.ts:152](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L152)
+
+What reached it, in base units of the coin; `null` when Quasar could not read it.
+
+***
+
+### blockNumber
+
+> **blockNumber**: `string`
+
+Defined in: [quasar-sdk/src/webhooks.ts:154](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L154)
+
+The block it arrived in.
+
+***
+
+### chainId
+
+> **chainId**: `string`
+
+Defined in: [quasar-sdk/src/webhooks.ts:148](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L148)
+
+CAIP-2 chain of the coin.
+
+***
+
+### id
+
+> **id**: `string`
+
+Defined in: [quasar-sdk/src/webhooks.ts:146](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L146)
+
+Ledger event ID of the arrival.
+
+***
+
+### notCredited
+
+> **notCredited**: `true`
+
+Defined in: [quasar-sdk/src/webhooks.ts:158](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L158)
+
+Always `true`: marks that this coin was not credited to the invoice.
+
+***
+
+### txHash
+
+> **txHash**: `string` \| `null`
+
+Defined in: [quasar-sdk/src/webhooks.ts:156](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L156)
+
+Its transaction, when one names the address.
