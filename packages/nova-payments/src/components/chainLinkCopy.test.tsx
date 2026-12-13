@@ -18,7 +18,12 @@ vi.mock('../hooks/useCheckoutContext', () => ({
 const Provider = vi.fn();
 vi.mock('@tuwaio/nova-transactions/providers', () => ({
   NovaTransactionsLabelsProvider: Provider,
-  useLabels: () => ({ stepper: {}, statuses: {}, actions: {}, txError: {} }),
+  useLabels: () => ({
+    stepper: {},
+    statuses: {},
+    actions: { copy: 'Copy address', copyHash: 'Copy hash' },
+    txError: {},
+  }),
 }));
 
 const { render, unmount } = await import('../testing/hookHarness');
@@ -27,37 +32,51 @@ const { ChainLink } = await import('./ScreenParts');
 const { TxLabels } = await import('./TxLabels');
 const { CHECKOUT_LOCALES, defaultLabels, loadLabels } = await import('../i18n');
 
-/** What the copy button of the link is called. */
-function copyName(props: Parameters<typeof ChainLink>[0]) {
+/** What the copy labels of the link are set to (both `actions.copy` and `actions.copyHash`). */
+function copyActions(props: Parameters<typeof ChainLink>[0]) {
   ctx = fixture.checkoutContextValue({});
   const link = fixture.ofType(render(ChainLink, props), TxLabels)[0];
   unmount();
   const provider = fixture.ofType(render(TxLabels, link.props as never), Provider)[0];
-  return (provider.props.labels as { actions: { copy: string } }).actions.copy;
+  return (provider.props.labels as { actions: { copy: string; copyHash?: string } }).actions;
 }
 
 afterEach(() => unmount());
 
-// The copy button of the seller's address said "Copy the transaction hash" to a screen reader
+// The copy button of an address must never inherit a transaction-hash copy label from the outer Nova Transactions provider
 describe('the copy button of an address and of a transaction', () => {
-  it('is named after what it copies', () => {
-    expect(copyName({ hash: '0xb8d9', chainId: 'eip155:8453' })).toBe(defaultLabels.pay.copyAddress);
+  it('sets both actions.copy and actions.copyHash after what it copies', () => {
+    expect(copyActions({ hash: '0xb8d9', chainId: 'eip155:8453' })).toMatchObject({
+      copy: defaultLabels.pay.copyAddress,
+      copyHash: defaultLabels.pay.copyAddress,
+    });
     // The wallet that paid, its network unknown
-    expect(copyName({ hash: '0xb8d9', chainId: null })).toBe(defaultLabels.pay.copyAddress);
+    expect(copyActions({ hash: '0xb8d9', chainId: null })).toMatchObject({
+      copy: defaultLabels.pay.copyAddress,
+      copyHash: defaultLabels.pay.copyAddress,
+    });
     // The refund window has the link of the address, not its network
-    expect(copyName({ hash: '0xb8d9', explorerUrl: 'https://x', labels: defaultLabels, address: true })).toBe(
-      defaultLabels.pay.copyAddress,
-    );
-    expect(copyName({ hash: '0x55', explorerUrl: 'https://x', labels: defaultLabels })).toBe(
-      defaultLabels.confirm.copyHash,
-    );
+    expect(
+      copyActions({ hash: '0xb8d9', explorerUrl: 'https://x', labels: defaultLabels, address: true }),
+    ).toMatchObject({
+      copy: defaultLabels.pay.copyAddress,
+      copyHash: defaultLabels.pay.copyAddress,
+    });
+    expect(copyActions({ hash: '0x55', explorerUrl: 'https://x', labels: defaultLabels })).toMatchObject({
+      copy: defaultLabels.confirm.copyHash,
+      copyHash: defaultLabels.confirm.copyHash,
+    });
   });
 
-  it('has a name of its own in every language', async () => {
+  it('has a name of its own in every language and overrides actions.copyHash for addresses', async () => {
     for (const { code } of CHECKOUT_LOCALES) {
       const labels = await loadLabels(code);
       expect(labels.pay.copyAddress, code).not.toBe(labels.confirm.copyHash);
       if (code !== 'en') expect(labels.pay.copyAddress, code).not.toBe(defaultLabels.pay.copyAddress);
+      expect(copyActions({ hash: '0xb8d9', chainId: 'eip155:8453', labels, address: true }), code).toMatchObject({
+        copy: labels.pay.copyAddress,
+        copyHash: labels.pay.copyAddress,
+      });
     }
   });
 
@@ -70,6 +89,9 @@ describe('the copy button of an address and of a transaction', () => {
     expect(read('./PaidScreen.tsx')).toMatch(/<ChainLink\s+hash=\{facts\.fromAddress\}[^>]*\baddress\b/);
     expect(read('./ConfirmScreen.tsx')).toMatch(/<ChainLink\s+hash=\{facts\.fromAddress\}[^>]*\baddress\b/);
     expect(read('./FailedScreen.tsx')).toMatch(/<ChainLink\s+hash=\{facts\.fromAddress\}[^>]*\baddress\b/);
+    expect(read('./OutcomeScreen.tsx')).toMatch(/<ChainLink[\s\S]*?hash=\{payer\}[\s\S]*?\baddress\b/);
+    expect(read('./RefundButton.tsx')).toMatch(/<ChainLink\s+hash=\{transfer\.to\}[^>]*\baddress\b/);
+    expect(read('./RefundButton.tsx')).toMatch(/<ChainLink[\s\S]*?hash=\{flow\.wallet\.address\}[\s\S]*?\baddress\b/);
     expect(read('./PaidScreen.tsx')).not.toMatch(/<HashLink\s+hash=\{facts\.fromAddress\}/);
     expect(read('./ConfirmScreen.tsx')).not.toMatch(/<HashLink\s+hash=\{facts\.fromAddress\}/);
     expect(read('./FailedScreen.tsx')).not.toMatch(/<HashLink\s+hash=\{facts\.fromAddress\}/);

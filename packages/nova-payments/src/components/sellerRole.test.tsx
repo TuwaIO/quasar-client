@@ -17,7 +17,7 @@ vi.mock('../hooks/useCheckoutContext', () => ({
 const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
 const { CHECKOUT_LOCALES, defaultLabels, loadLabels } = await import('../i18n');
-const { CheckoutSummary, CompactSummary, Disclosure, SellerDetailsContent, SellerRole, SummaryFooter } =
+const { CheckoutSummary, CompactSummary, Disclosure, MerchantBadge, SellerDetailsContent, SellerRole, SummaryFooter } =
   await import('./CheckoutSummary');
 const { CheckoutFrame } = await import('./PaymentCheckout');
 
@@ -199,5 +199,19 @@ describe('who sells, and what Quasar is', () => {
     show({ supportEmail: 'help@cosmos.example' }, { locale: 'zh-CN', labels: zhLabels });
     expect(fixture.text(SummaryFooter())).toContain('帮助：help@cosmos.example');
     expect(fixture.text(SummaryFooter())).not.toContain('帮助:');
+  });
+
+  it('uses a full-width colon with no trailing space in the test-mode badge hint in Simplified Chinese', async () => {
+    const testInvoice = { ...fixture.checkout, invoice: { ...fixture.checkout.invoice, environment: 'test' as const } };
+    show({}, { checkout: testInvoice, locale: 'en', labels: defaultLabels });
+    const enBadge = fixture.text(render(MerchantBadge, {}));
+    expect(enBadge).toContain(`Test: ${defaultLabels.summary.testHint}`);
+    unmount();
+
+    const zhLabels = await loadLabels('zh-CN');
+    show({}, { checkout: testInvoice, locale: 'zh-CN', labels: zhLabels });
+    const zhBadge = fixture.text(render(MerchantBadge, {}));
+    expect(zhBadge).toContain(`${zhLabels.summary.test}：${zhLabels.summary.testHint}`);
+    expect(zhBadge).not.toContain(`${zhLabels.summary.test}: `);
   });
 });

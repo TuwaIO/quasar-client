@@ -85,11 +85,15 @@ describe('mobile browser without an injected wallet', () => {
     expect(fixture.ofType(tree, QrCode)).toHaveLength(1);
   });
 
-  it('routes mobile wallet continue without an injected wallet to mobile hand-off instead of an empty modal', async () => {
+  it('disables Continue when Wallet is selected on a mobile browser without an injected wallet, keeping the inline copy-link action and QR Continue working', async () => {
     mobileState.mobile = true;
     mobileState.injected = false;
     const base = fixture.method('usdc-base', 'USDC', 'eip155:8453', true);
-    const checkout = { ...fixture.checkout, methods: [base] } as typeof fixture.checkout;
+    const checkout = {
+      ...fixture.checkout,
+      methods: [base],
+      consent: { text: 'I agree', required: true },
+    } as typeof fixture.checkout;
     const connectWallet = vi.fn(() => true);
     const setHandoff = vi.fn();
     ctx = fixture.checkoutContextValue(
@@ -101,19 +105,45 @@ describe('mobile browser without an injected wallet', () => {
         wallet: null,
         connectWallet,
         setHandoff,
-        state: { ...fixture.checkoutContextValue({}).state, checkout, methodId: base.id },
+        state: { ...fixture.checkoutContextValue({}).state, checkout, methodId: base.id, consentGiven: true },
       },
     );
 
     const tree = render(MethodScreen, {});
     expect(fixture.text(tree)).toContain(ctx.labels.method.noBrowserWallet);
+    const copy = fixture.ofType(tree, CopyButton)[0] as ReactElement<Props>;
+    expect(copy.props.text).toBe(PAY_URL);
+    expect(copy.props.children).toBe(ctx.labels.qr.copyPaymentLink);
+
     const button = fixture.ofType(tree, PrimaryButton)[0] as ReactElement<Props>;
+    expect(button.props.disabled).toBe(true);
     await (button.props.onClick as () => Promise<void>)();
+    expect(connectWallet).not.toHaveBeenCalled();
+    expect(setHandoff).not.toHaveBeenCalled();
+    unmount();
+
+    // Switching to QR code keeps Continue enabled and opens the mobile hand-off screen
+    ctx = fixture.checkoutContextValue(
+      {},
+      {
+        checkout,
+        payWith: 'qr',
+        payUrl: PAY_URL,
+        wallet: null,
+        connectWallet,
+        setHandoff,
+        state: { ...fixture.checkoutContextValue({}).state, checkout, methodId: base.id, consentGiven: true },
+      },
+    );
+    const qrTree = render(MethodScreen, {});
+    const qrButton = fixture.ofType(qrTree, PrimaryButton)[0] as ReactElement<Props>;
+    expect(qrButton.props.disabled).toBe(false);
+    await (qrButton.props.onClick as () => Promise<void>)();
     expect(connectWallet).not.toHaveBeenCalled();
     expect(setHandoff).toHaveBeenCalledWith(true);
   });
 
-  it('shows inline guidance without opening an empty modal when payUrl is absent on a mobile browser', async () => {
+  it('disables Continue and shows inline guidance when payUrl is absent on a mobile browser', async () => {
     mobileState.mobile = true;
     mobileState.injected = false;
     const base = fixture.method('usdc-base', 'USDC', 'eip155:8453', true);
@@ -136,6 +166,7 @@ describe('mobile browser without an injected wallet', () => {
     const tree = render(MethodScreen, {});
     expect(fixture.text(tree)).toContain(ctx.labels.method.noBrowserWalletNoLink);
     const button = fixture.ofType(tree, PrimaryButton)[0] as ReactElement<Props>;
+    expect(button.props.disabled).toBe(true);
     await (button.props.onClick as () => Promise<void>)();
     expect(connectWallet).not.toHaveBeenCalled();
     expect(setHandoff).not.toHaveBeenCalled();
@@ -165,6 +196,7 @@ describe('mobile browser without an injected wallet', () => {
     const tree = render(MethodScreen, {});
     expect(fixture.text(tree)).not.toContain(ctx.labels.method.noBrowserWallet);
     const button = fixture.ofType(tree, PrimaryButton)[0] as ReactElement<Props>;
+    expect(button.props.disabled).toBe(false);
     await (button.props.onClick as () => Promise<void>)();
     expect(connectWallet).toHaveBeenCalledWith(base);
     expect(setHandoff).not.toHaveBeenCalled();

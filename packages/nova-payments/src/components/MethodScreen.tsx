@@ -143,6 +143,7 @@ export function MethodScreen() {
   const way = ways.includes(payWith) ? payWith : (ways[0] ?? null);
   const hasConnector = Boolean(family && context.hasWalletConnector?.(family));
   const mobileNoWallet = !hasConnector && isMobileWithoutInjectedWallet(family, Boolean(wallet));
+  const walletUnavailableInBrowser = way === 'wallet' && mobileNoWallet;
   const [cannotConnect, setCannotConnect] = useState(false);
   const consentTextId = useId();
   const consentHintId = useId();
@@ -193,11 +194,8 @@ export function MethodScreen() {
     if (payWith !== 'wallet') setPayWith('wallet');
     const payer = payerFor(wallet, selected);
     if (!payer) {
-      // A mobile browser with no injected wallet opens an empty connect modal: guide the buyer to open the link in their wallet app instead
-      if (mobileNoWallet) {
-        if (payUrl) setHandoff(true);
-        return;
-      }
+      // A mobile browser with no injected wallet opens an empty connect modal: Continue stays disabled while Wallet is chosen
+      if (mobileNoWallet) return;
       return setCannotConnect(!connectWallet(selected));
     }
     store.getState().setPayer(payer);
@@ -462,7 +460,7 @@ export function MethodScreen() {
       <ScreenFooter>
         <PrimaryButton
           busy={quoting}
-          disabled={!selected || !way || consentMissing}
+          disabled={!selected || !way || consentMissing || walletUnavailableInBrowser}
           onClick={() => {
             if (selected && way && handlers?.onQuote) {
               void handlers.onQuote({ method: selected, payWith: way, proceed: onContinue });

@@ -22,7 +22,7 @@ const hostOf = (url: string) => {
 
 /** The merchant's logo (or the first letter of its name), name and website, and the test badge. @internal */
 export function MerchantBadge({ compact = false }: { compact?: boolean }) {
-  const { checkout, state, labels, display } = useCheckoutContext();
+  const { checkout, state, labels, locale, display } = useCheckoutContext();
   // A logo that does not load falls back to the letter, as with no logo at all
   const [logoFailed, setLogoFailed] = useState(false);
   if (!checkout) return null;
@@ -82,7 +82,9 @@ export function MerchantBadge({ compact = false }: { compact?: boolean }) {
       {invoice.environment === 'test' && (
         <span title={labels.summary.testHint} className={cn(chip, chipTone.pending, 'novapay:ml-auto')}>
           {labels.summary.test}
-          <span className="novapay:sr-only">: {labels.summary.testHint}</span>
+          <span className="novapay:sr-only">
+            {locale.startsWith('zh') ? `：${labels.summary.testHint}` : `: ${labels.summary.testHint}`}
+          </span>
         </span>
       )}
     </div>
