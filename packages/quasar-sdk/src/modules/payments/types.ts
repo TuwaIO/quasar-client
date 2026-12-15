@@ -71,9 +71,9 @@ export interface Buyer {
 
 /** One line of an invoice, as you send it. */
 export interface InvoiceLineInput {
-  /** What is sold. */
+  /** What is sold, at most 200 characters. */
   name: string;
-  /** Optional details under the name. */
+  /** Optional details under the name, at most 1,000 characters. */
   description?: string;
   /** Quantity as a decimal string. Defaults to `'1'`. */
   quantity?: string;
@@ -90,7 +90,11 @@ export interface InvoiceLineInput {
 /** The lines of an invoice: give either `lineItems` or a bare `amount`. */
 export type InvoiceLinesInput =
   | {
-      /** The lines, 1 to 100. */
+      /**
+       * The lines, 1 to 100. All the text the invoice prints is at most 20,000 characters in total: the names and
+       * descriptions, `notes`, `buyerReference`, `orderReference`, `taxExemptionReason` and the buyer. More is refused
+       * with `invalid_request`, whose issue names `lineItems`.
+       */
       lineItems: InvoiceLineInput[];
       amount?: never;
       description?: never;
@@ -123,13 +127,13 @@ export interface InvoiceTermsInput {
   successUrl?: string;
   /** Where the checkout sends a buyer who gives up. */
   cancelUrl?: string;
-  /** A note printed on the invoice. */
+  /** A note printed on the invoice, at most 2,000 characters. */
   notes?: string;
   /** Whether unit prices include VAT; defaults to the app's document settings. */
   pricesIncludeTax?: boolean;
   /** A reverse-charge invoice (needs `buyer.taxId`). */
   reverseCharge?: boolean;
-  /** Why the lines are exempt (needed for category `E`). */
+  /** Why the lines are exempt (needed for category `E`), at most 500 characters. */
   taxExemptionReason?: string;
 }
 

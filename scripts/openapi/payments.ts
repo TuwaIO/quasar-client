@@ -142,8 +142,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
 
   const LineInput = z
     .object({
-      name: z.string(),
-      description: z.string().optional(),
+      name: z.string().openapi({ description: 'At most 200 characters.' }),
+      description: z.string().optional().openapi({ description: 'At most 1,000 characters.' }),
       quantity: z.string().optional().openapi({ description: 'Defaults to `1`.' }),
       unitPrice: money('Price of one unit in the invoice currency.'),
       taxCategory: TaxCategory.optional(),
@@ -153,7 +153,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('InvoiceLineInput');
 
   const terms = {
-    lineItems: z.array(LineInput).optional().openapi({ description: 'The lines, 1 to 100; or give `amount`.' }),
+    lineItems: z.array(LineInput).optional().openapi({
+      description:
+        'The lines, 1 to 100; or give `amount`. All the text the invoice prints is at most 20,000 characters in total: the names and descriptions, `notes`, `buyerReference`, `orderReference`, `taxExemptionReason` and the buyer.',
+    }),
     amount: money('A total as one line; or give `lineItems`.').optional(),
     description: z.string().optional().openapi({ description: 'Name of the `amount` line.' }),
     currency: Currency.optional(),
@@ -168,10 +171,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       .openapi({ description: 'Your data, at most 8 KiB as JSON.' }),
     successUrl: z.string().optional(),
     cancelUrl: z.string().optional(),
-    notes: z.string().optional(),
+    notes: z.string().optional().openapi({ description: 'Printed on the invoice. At most 2,000 characters.' }),
     pricesIncludeTax: z.boolean().optional(),
     reverseCharge: z.boolean().optional(),
-    taxExemptionReason: z.string().optional(),
+    taxExemptionReason: z.string().optional().openapi({ description: 'At most 500 characters.' }),
   };
 
   // -------------------------------------------------------------------------
@@ -1000,7 +1003,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: {
         201: { description: 'The invoice, its checkout token and payment page.', ...json(InvoiceWithCheckout) },
         400: refused(
-          '`invalid_request` with `issues`, `seller_details_missing`, `buyer_reference_required`, `invalid_idempotency_key`…',
+          '`invalid_request` with `issues` (one for `lineItems` when the text the invoice prints is over 20,000 characters), `seller_details_missing`, `buyer_reference_required`, `invalid_idempotency_key`…',
         ),
         503: refused(
           `\`documents_busy\`: another document of the series is being numbered; retry with the same \`Idempotency-Key\`. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. A request repeated with the same \`Idempotency-Key\` still answers with the invoice issued before. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
@@ -2061,7 +2064,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     'post',
     '/buyer',
     'Send the buyer details',
-    "Issues the invoice document that waited for them; `company: true` asks for an invoice for a company. Takes from the page only what the merchant's buyer lacks: the merchant's fields stay. Counts as a quote against the limits (10 a minute per invoice). Refuses only what the invoice cannot be issued without (`buyer_incomplete`, and `buyer_tax_id_required` of a reverse charge), never a rule of the merchant's settings.",
+    "Takes them and queues the invoice document that waited for them, which follows within a second or two (`invoice.document_issued` in the ledger); `company: true` asks for an invoice for a company. Takes from the page only what the merchant's buyer lacks: the merchant's fields stay. Counts as a quote against the limits (10 a minute per invoice). Refuses only what the invoice cannot be issued without (`buyer_incomplete`, and `buyer_tax_id_required` of a reverse charge), never a rule of the merchant's settings.",
     {
       request: {
         body: json(
@@ -2075,7 +2078,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       },
       responses: {
         200: { description: 'The checkout.', ...json(CheckoutView) },
-        400: invalid('`buyer_incomplete`, `buyer_tax_id_required`'),
+        400: invalid(
+          '`buyer_incomplete`, `buyer_tax_id_required`; with `company: true`, when the app issues e-invoices, also `einvoice_fields_missing` (`missing` names the fields) and `einvoice_invalid` (the message names them)',
+        ),
         409: refused(
           '`buyer_not_requested`, `invoice_not_payable`, `document_issued` (the document of the invoice is already queued or issued).',
         ),

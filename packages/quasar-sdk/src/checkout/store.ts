@@ -420,7 +420,8 @@ export interface CheckoutState {
    */
   abandonConfirmation: () => void;
   /**
-   * Sends the buyer details the checkout collects (`POST buyer`); the invoice document is issued with them.
+   * Sends the buyer details the checkout collects (`POST buyer`); the invoice document follows with them within a second
+   * or two.
    *
    * @param buyer - The details.
    * @param options - `company: true` for an invoice for a company (name, address line, country and tax ID needed).
