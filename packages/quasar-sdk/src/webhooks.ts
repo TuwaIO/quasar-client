@@ -239,7 +239,11 @@ export interface PaymentWebhookEvent {
      * of another asset or network than the quote asked for, which pays nothing, with that asset and what the quote
      * asked for when it was told (`quoted`). `transactionAddresses`
      * names the addresses that transaction shows, each with its roles and what its screening found. Absent when the
-     * event names no coin: a native coin a smart wallet sent inside its own call is told by `transaction` alone.
+     * event names no coin and tells of a payment by `transaction` alone: a native coin a smart wallet sent inside its
+     * own call, to check and record by hand, or a payment the network confirmed that Quasar could not check for a day
+     * (`reason` `settlement_failed` in the `data` of its step in the invoice's ledger). Do not record the second by hand
+     * yet, nor ask the buyer to pay again: Quasar tries again once a day until 30 days after it first saw the
+     * transaction, and sends the events of the payment once it can.
      * Quasar versions before December 9, 2026 leave it out.
      */
     arrival?: InvoiceUnverifiedArrival;
