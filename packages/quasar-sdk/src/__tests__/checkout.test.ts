@@ -387,6 +387,73 @@ describe('createCheckoutStore', () => {
     checkout.getState().destroy();
   });
 
+  // Quasar had taken the details and its answer was lost on the way back. The buyer pressed Continue again, and each time
+  // heard that the details could not be saved: only a reload of the page led on to the payment
+  describe('when Quasar has the buyer details already', () => {
+    const asking = view({ buyer: { collect: 'full', required: true, companyInvoice: true } });
+    const taken = view({ buyer: { collect: 'full', required: false, companyInvoice: true } });
+    const refused = (code = 'document_issued') => json({ error: { code, message: 'It takes no details' } }, 409);
+    const buyer = { name: 'Acme Labs GmbH', addressLine1: 'Main 1', country: 'DE' };
+    const opened = async () => {
+      fetchMock.mockResolvedValueOnce(json(asking));
+      const checkout = store();
+      await checkout.getState().load();
+      expect(checkout.getState().phase).toBe('buyer');
+      return checkout;
+    };
+
+    it('reads the invoice and goes on, as after an answer that arrived', async () => {
+      const checkout = await opened();
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(false);
+      expect(checkout.getState().phase).toBe('buyer');
+
+      fetchMock.mockResolvedValueOnce(refused()).mockResolvedValueOnce(json(taken));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(true);
+      expect(checkout.getState()).toMatchObject({ phase: 'selectMethod', error: null });
+      checkout.getState().destroy();
+    });
+
+    // The merchant turned the collection of the details off while the page was open
+    it('goes on when Quasar asks for them no more', async () => {
+      const checkout = await opened();
+      fetchMock.mockResolvedValueOnce(refused('buyer_not_requested')).mockResolvedValueOnce(json(taken));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(true);
+      expect(checkout.getState()).toMatchObject({ phase: 'selectMethod', error: null });
+      checkout.getState().destroy();
+    });
+
+    it('reads nothing again for details it has to ask for', async () => {
+      const checkout = await opened();
+      const before = fetchMock.mock.calls.length;
+      fetchMock.mockResolvedValueOnce(json({ error: { code: 'buyer_incomplete', message: 'A country' } }, 400));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(false);
+      expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'buyer_incomplete' } });
+      expect(fetchMock.mock.calls.length).toBe(before + 1);
+      checkout.getState().destroy();
+    });
+
+    it('stays at the step, to be asked again, while the invoice cannot be read', async () => {
+      const checkout = await opened();
+      fetchMock.mockResolvedValueOnce(refused()).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(false);
+      expect(checkout.getState().phase).toBe('buyer');
+      expect(checkout.getState().error).not.toBeNull();
+
+      fetchMock.mockResolvedValueOnce(refused()).mockResolvedValueOnce(json(taken));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(true);
+      checkout.getState().destroy();
+    });
+
+    it('says why when the invoice asks for them all the same', async () => {
+      const checkout = await opened();
+      fetchMock.mockResolvedValueOnce(refused()).mockResolvedValueOnce(json(asking));
+      expect(await checkout.getState().setBuyer(buyer)).toBe(false);
+      expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'document_issued' } });
+      checkout.getState().destroy();
+    });
+  });
+
   // The buyer switches language to read the very text that says "do not pay again"
   it('keeps what the page says about a payment when the language changes', async () => {
     fetchMock.mockResolvedValueOnce(json(view())).mockResolvedValueOnce(json({ locale: 'uk' }));
