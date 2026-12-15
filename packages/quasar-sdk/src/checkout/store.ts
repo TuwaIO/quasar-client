@@ -651,8 +651,16 @@ const samePriceLock = (left: string | null, right: string | null) =>
 /** Phases that wait for an answer, which end with it. */
 const UNDER_WAY: ReadonlySet<CheckoutPhase> = new Set(['quoting', 'submitting']);
 
-/** Refusals of the buyer's details that say the invoice takes none any more: it has them, or asks for them no longer. */
-const DETAILS_TAKEN_NO_MORE: ReadonlySet<string> = new Set(['document_issued', 'buyer_not_requested']);
+/**
+ * Refusals of the buyer's details, or of a price for want of them, that say the page asks by an old copy of the
+ * checkout: the invoice has them or asks for them no longer, or it asks for more. What to ask for is read again.
+ */
+const ASKED_BY_AN_OLD_COPY: ReadonlySet<string> = new Set([
+  'document_issued',
+  'buyer_not_requested',
+  'buyer_incomplete',
+  'buyer_required',
+]);
 
 /** Refusals that say nothing of the transaction: the link was replaced, the origin or Payments are off. It may have paid. */
 const NOT_ABOUT_THE_TRANSACTION: ReadonlySet<string> = new Set([
@@ -1430,6 +1438,17 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         return;
       }
       update({ error: refusal, phase: PHASE_OF_REFUSAL[refusal.code] ?? fallback });
+    };
+
+    /**
+     * The checkout as Quasar gives it now, kept as the page's own, after a refusal that says the page asks the buyer by
+     * an old copy of it ({@link ASKED_BY_AN_OLD_COPY}); `null` after any other, or while it cannot be read.
+     */
+    const askedNow = async (error: unknown) => {
+      if (!ASKED_BY_AN_OLD_COPY.has(errorOf(error).code)) return null;
+      const view = await api.view().catch(() => null);
+      if (view) update({ checkout: view });
+      return view;
     };
 
     const stopLate = () => {
@@ -2353,6 +2372,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           const refusal = errorOf(error);
           // Quasar follows a payment of the invoice this page did not hand over: so does the page, and it says how it ended
           if (refusal.code === 'payment_on_its_way') adopt();
+          await askedNow(error);
           // The rest has no methods to go back to, and its outcome says why, what the payment step has no text for
           if (rest && !LEAVES_REST.has(refusal.code)) update({ error: refusal, phase: 'underpaid' });
           else fail(error, phase === 'quoting' ? 'selectMethod' : phase);
@@ -2439,12 +2459,10 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         } catch (error) {
           // Quasar asks for the details no more: the answer to them was lost on its way, another page of the link sent
           // them, or the merchant turned the question off. Nothing the buyer could type would be taken: the page goes on
-          if (DETAILS_TAKEN_NO_MORE.has(errorOf(error).code)) {
-            const view = await api.view().catch(() => null);
-            if (view && !view.buyer.required) {
-              update({ checkout: view, phase: phaseOfView(view, Date.now()) });
-              return true;
-            }
+          const asked = await askedNow(error);
+          if (asked && !asked.buyer.required) {
+            update({ phase: phaseOfView(asked, Date.now()) });
+            return true;
           }
           fail(error, get().phase);
           return false;

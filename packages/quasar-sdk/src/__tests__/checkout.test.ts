@@ -423,12 +423,12 @@ describe('createCheckoutStore', () => {
       checkout.getState().destroy();
     });
 
-    it('reads nothing again for details it has to ask for', async () => {
+    it('reads nothing again for a refusal of another kind', async () => {
       const checkout = await opened();
       const before = fetchMock.mock.calls.length;
-      fetchMock.mockResolvedValueOnce(json({ error: { code: 'buyer_incomplete', message: 'A country' } }, 400));
+      fetchMock.mockResolvedValueOnce(json({ error: { code: 'checkout_paused', message: 'Paused' } }, 503));
       expect(await checkout.getState().setBuyer(buyer)).toBe(false);
-      expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'buyer_incomplete' } });
+      expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'checkout_paused' } });
       expect(fetchMock.mock.calls.length).toBe(before + 1);
       checkout.getState().destroy();
     });
@@ -450,6 +450,42 @@ describe('createCheckoutStore', () => {
       fetchMock.mockResolvedValueOnce(refused()).mockResolvedValueOnce(json(asking));
       expect(await checkout.getState().setBuyer(buyer)).toBe(false);
       expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'document_issued' } });
+      checkout.getState().destroy();
+    });
+  });
+
+  // The merchant changed what the checkout asks for while the page was open: the step asked by the copy of the page, for
+  // an email alone where Quasar wanted an address too, or for nothing at all, an empty step
+  describe('when Quasar asks for more than the page knows', () => {
+    const buyerOf = (collect: 'off' | 'email' | 'full', required: boolean) => ({
+      buyer: { collect, required, companyInvoice: collect !== 'off' },
+    });
+
+    it('asks for what Quasar asks now, after details it found too few', async () => {
+      fetchMock.mockResolvedValueOnce(json(view(buyerOf('email', true))));
+      const checkout = store();
+      await checkout.getState().load();
+      fetchMock
+        .mockResolvedValueOnce(json({ error: { code: 'buyer_incomplete', message: 'An address' } }, 400))
+        .mockResolvedValueOnce(json(view(buyerOf('full', true))));
+      expect(await checkout.getState().setBuyer({ email: 'ap@acme.example' })).toBe(false);
+      expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'buyer_incomplete' } });
+      expect(checkout.getState().checkout?.buyer.collect).toBe('full');
+      checkout.getState().destroy();
+    });
+
+    it('asks for them when a price is refused for want of them', async () => {
+      fetchMock.mockResolvedValueOnce(json(view(buyerOf('off', false))));
+      const checkout = store();
+      await checkout.getState().load();
+      checkout.getState().selectMethod('ap_1');
+      checkout.getState().setPayer(QUOTE.payer);
+      fetchMock
+        .mockResolvedValueOnce(json({ error: { code: 'buyer_required', message: 'The details come first' } }, 409))
+        .mockResolvedValueOnce(json(view(buyerOf('full', true))));
+      expect(await checkout.getState().requestQuote()).toBeNull();
+      expect(checkout.getState()).toMatchObject({ phase: 'buyer', error: { code: 'buyer_required' } });
+      expect(checkout.getState().checkout?.buyer).toMatchObject({ collect: 'full', required: true });
       checkout.getState().destroy();
     });
   });
