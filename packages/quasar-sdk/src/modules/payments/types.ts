@@ -474,8 +474,14 @@ export interface InvoiceAttempt {
   chainId: string | null;
   /** Why it did not pay the invoice, such as `reverted`, `no_matching_transfer` or `payer_mismatch`. */
   reason: string;
-  /** What it carried to you without paying anything, when it did: base units of the invoice's token. */
+  /** What it carried to you without paying anything, when it did: base units of `asset`. */
   amount: string | null;
+  /**
+   * The asset of `amount`: the one asked for by the quote the transfer matched, which the invoice may not ask for any
+   * more. `null` without an amount, and for a transfer recorded before Quasar kept its asset; a node of an earlier
+   * version leaves it out.
+   */
+  asset?: InvoiceTransfersPastCapAsset | null;
   /** The addresses that sent what it carried. */
   senders: string[];
   /**
@@ -883,7 +889,10 @@ export interface LedgerEvent {
   seq: number;
   /** What happened, for example `invoice.issued`, `quote.locked`, `invoice.paid`, or `email.skipped`. */
   type: string;
-  /** Details of the step. */
+  /**
+   * Details of the step. A `payment.submitted` step with `aside: true` is a transfer that pays nothing of the invoice,
+   * such as dust or another asset: the payment page does not tell the buyer of it.
+   */
   data: unknown;
   /** Who acted: `merchant_api`, `system`, `checkout`, `dashboard:<userId>`, `admin:<userId>`… */
   actor: string;

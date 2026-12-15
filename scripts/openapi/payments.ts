@@ -439,6 +439,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoicePayment: z.ZodType<InvoicePayment> = InvoicePayment;
 
+  // The asset of an amount that may be in another one than the invoice asks for, as Quasar names it
+  const namedAsset = z.object({
+    assetId: z.string().openapi({ description: 'CAIP-19 asset ID.' }),
+    symbol: z
+      .string()
+      .optional()
+      .openapi({ description: 'Symbol where Quasar knows it from a method, preset or native coin.' }),
+    decimals: z.number().int().optional().openapi({ description: 'Decimals, given with `symbol`.' }),
+  });
+
   const InvoiceAttempt = z
     .object({
       txHash: z.string().nullable(),
@@ -447,7 +457,11 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         description: 'Why it did not pay the invoice, such as `reverted`, `no_matching_transfer` or `payer_mismatch`.',
       }),
       amount: z.string().nullable().openapi({
-        description: "What it carried to you without paying anything, when it did: base units of the invoice's token.",
+        description: 'What it carried to you without paying anything, when it did: base units of `asset`.',
+      }),
+      asset: namedAsset.nullable().optional().openapi({
+        description:
+          'The asset of `amount`: the one asked for by the quote the transfer matched, which the invoice may not ask for any more. `null` without an amount, and for a transfer recorded before Quasar kept its asset.',
       }),
       senders: z.array(z.string()),
       unmatchedTransfer: z.string().nullable().openapi({
@@ -609,14 +623,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         description:
           'Which watcher counted these transfers: `invoice_address` (the own address of the invoice) or `solana_pay` (the payout wallet on Solana Pay).',
       }),
-      asset: z.object({
-        assetId: z.string().openapi({ description: 'CAIP-19 asset ID.' }),
-        symbol: z
-          .string()
-          .optional()
-          .openapi({ description: 'Symbol where Quasar knows it from a method, preset or native coin.' }),
-        decimals: z.number().int().optional().openapi({ description: 'Decimals, given with `symbol`.' }),
-      }),
+      asset: namedAsset,
       count: z.number().int().openapi({ description: 'How many transfers were counted.' }),
       amount: z.string().openapi({ description: 'Combined amount of those transfers in base units of `asset`.' }),
       firstBlock: z.string().openapi({ description: 'First block (EVM) or slot (Solana) seen among them.' }),
@@ -1126,7 +1133,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     '/invoices/{id}/events',
     'Invoices',
     'Read the ledger',
-    'Every step of the invoice, chained by hashes, oldest first, up to 100 a page.',
+    'Every step of the invoice, chained by hashes, oldest first, up to 100 a page. A `payment.submitted` step with `aside: true` in its `data` is a transfer that pays nothing of the invoice, such as dust or another asset: the payment page does not tell the buyer of it.',
     {
       request: {
         params: idParam('id', 'Invoice ID.'),
