@@ -10,9 +10,9 @@ export type PaymentsCurrency = 'USD' | 'EUR';
 export type InvoiceLocale = 'en' | 'uk' | 'zh-CN' | 'es' | 'it' | 'de';
 
 /**
- * VAT category of a line (EN 16931 UNCL5305): `S` standard rate, `Z` zero rated, `E` exempt (needs
- * `taxExemptionReason`), `AE` reverse charge, `K` intra-community supply, `G` export outside the EU, `O` outside the
- * scope of VAT.
+ * VAT category of a line (EN 16931 UNCL5305): `S` standard rate, `Z` zero rated, `E` exempt (needs a reason:
+ * `taxExemptionReason`, or the one in the settings of the app), `AE` reverse charge, `K` intra-community supply, `G`
+ * export outside the EU, `O` outside the scope of VAT.
  */
 export type TaxCategory = 'S' | 'Z' | 'E' | 'AE' | 'K' | 'G' | 'O';
 
@@ -133,7 +133,11 @@ export interface InvoiceTermsInput {
   pricesIncludeTax?: boolean;
   /** A reverse-charge invoice (needs `buyer.taxId`). */
   reverseCharge?: boolean;
-  /** Why the lines are exempt (needed for category `E`), at most 500 characters. */
+  /**
+   * Why the lines of category `E` are exempt from tax, printed on the invoice; at most 500 characters. Without it the
+   * invoice takes the reason from the settings of the app (Business & documents), if the default tax category there is
+   * `E`; an invoice with such lines and no reason from either is refused with `exemption_reason_required`.
+   */
   taxExemptionReason?: string;
 }
 

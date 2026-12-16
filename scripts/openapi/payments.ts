@@ -62,7 +62,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('InvoiceLocale', { description: 'Language of the invoice, its documents and emails.' });
   const TaxCategory = z.enum(['S', 'Z', 'E', 'AE', 'K', 'G', 'O']).openapi('TaxCategory', {
     description:
-      'VAT category (EN 16931 UNCL5305): `S` standard, `Z` zero rated, `E` exempt (needs `taxExemptionReason`), `AE` reverse charge, `K` intra-community, `G` export, `O` outside the scope of VAT.',
+      'VAT category (EN 16931 UNCL5305): `S` standard, `Z` zero rated, `E` exempt (needs a reason: `taxExemptionReason`, or the one in the settings of the app), `AE` reverse charge, `K` intra-community, `G` export, `O` outside the scope of VAT.',
   });
   const InvoiceStatus = z
     .enum([
@@ -174,7 +174,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     notes: z.string().optional().openapi({ description: 'Printed on the invoice. At most 2,000 characters.' }),
     pricesIncludeTax: z.boolean().optional(),
     reverseCharge: z.boolean().optional(),
-    taxExemptionReason: z.string().optional().openapi({ description: 'At most 500 characters.' }),
+    taxExemptionReason: z.string().optional().openapi({
+      description:
+        'Why the lines of category `E` are exempt from tax, printed on the invoice; at most 500 characters. Without it the invoice takes the reason from the settings of the app (Business & documents), if the default tax category there is `E`. An invoice with lines of category `E` and no reason from either is refused with `exemption_reason_required`.',
+    }),
   };
 
   // -------------------------------------------------------------------------
