@@ -413,8 +413,11 @@ export class PaymentsModule {
    *
    * @param refundId - The refund.
    * @returns The refund, `withdrawn` (`failed` with `failureReason` `withdrawn` from an engine without that status).
-   * @throws {QuasarSDKError} `refund_not_found` (404), `refund_not_waiting` or `refund_operation_open` (a refund sent
-   *   from the invoice's own address is under way) (409), a timeout or a network error.
+   * @throws {QuasarSDKError} `refund_not_found` (404), `refund_not_waiting`, `refund_operation_open` (a refund sent
+   *   from the invoice's own address is under way) or `refund_may_have_landed` (a transaction signed on that address
+   *   for the refund may have reached the payer or still may: ask again when `details.reason` is `unreadable` or
+   *   `not_final`, else the refund is `failed` with it now and the merchant checks it in the dashboard) (409), a
+   *   timeout or a network error.
    */
   async withdrawRefund(refundId: string): Promise<Refund> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/refunds/${segment(refundId)}/withdraw`, {
@@ -467,9 +470,10 @@ export class PaymentsModule {
    * @returns The refund, `submitted`.
    * @throws {QuasarSDKError} `invalid_request`, `invalid_transaction` or `invalid_sender` (400), `refund_not_found`
    *   (404), `refund_not_submittable`, `refund_from_buyer` (a wallet that paid the invoice cannot send its refund),
-   *   `refund_operation_open` or `transaction_already_used` (409: a transaction an invoice credited as a payment, or
-   *   another refund's; one handed over as a payment that paid nothing becomes the refund's), a timeout or a network
-   *   error.
+   *   `refund_operation_open`, `refund_may_have_landed` (a transaction signed on the invoice's own address for the
+   *   refund may have reached the payer or still may, so yours was not taken: check both in the dashboard) or
+   *   `transaction_already_used` (409: a transaction an invoice credited as a payment, or another refund's; one handed
+   *   over as a payment that paid nothing becomes the refund's), a timeout or a network error.
    */
   async submitRefund(refundId: string, params: SubmitRefundParams): Promise<Refund> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/refunds/${segment(refundId)}/submit`, {

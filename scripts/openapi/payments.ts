@@ -1438,7 +1438,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         200: { description: 'The refund, `withdrawn`.', ...json(Refund) },
         404: refused('`refund_not_found`.'),
         409: refused(
-          "`refund_not_waiting`: a transaction was submitted for it already, or it ended; `refund_operation_open`: a refund sent from the invoice's own address is under way (`details.operationId`).",
+          "`refund_not_waiting`: a transaction was submitted for it already, or it ended; `refund_operation_open`: a refund sent from the invoice's own address is under way (`details.operationId`); `refund_may_have_landed`: a transaction signed on that address for the refund may have reached the payer or still may (`details.txHash`, `details.reason`). Ask again once it can be read (`unreadable`, `not_final`); otherwise the refund is `failed` with that transaction now, and the merchant checks it in the dashboard.",
         ),
         ...common,
       },
@@ -1492,7 +1492,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         ),
         404: refused('`refund_not_found`.'),
         409: refused(
-          "`refund_not_submittable`; `refund_from_buyer`: a wallet that paid the invoice cannot send its refund; `refund_operation_open`: a refund sent from the invoice's own address is under way; `transaction_already_used`: an invoice credited the transaction as a payment, or another refund has it (one handed over as a payment through a checkout that paid nothing becomes the refund's).",
+          "`refund_not_submittable`; `refund_from_buyer`: a wallet that paid the invoice cannot send its refund; `refund_operation_open`: a refund sent from the invoice's own address is under way; `refund_may_have_landed`: a transaction signed on that address for the refund may have reached the payer or still may, so yours was not taken: check both in the dashboard; `transaction_already_used`: an invoice credited the transaction as a payment, or another refund has it (one handed over as a payment through a checkout that paid nothing becomes the refund's).",
         ),
         ...common,
       },
