@@ -92,8 +92,8 @@ Application name saved with the transaction; filter the history by it with `appN
 
 `Promise`\<\{ `duplicate?`: `true`; `mode`: `"fast"` \| `"lazy"`; `success`: `true`; `txKey`: `string`; \}\>
 
-`txKey` of the transaction and the tracking `mode`: `fast` (tracked right away) or `lazy` (queued, for
-  example when the quota of the organization is used up).
+`txKey` of the transaction and the `mode`: `fast` when the organization had quota for the sync, `lazy` when
+  the sync was taken past the quota. The transaction is tracked the same way in both.
 
 #### Throws
 

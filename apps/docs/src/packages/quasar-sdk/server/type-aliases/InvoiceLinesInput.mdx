@@ -28,7 +28,9 @@ The lines of an invoice: give either `lineItems` or a bare `amount`.
 
 > **lineItems**: [`InvoiceLineInput`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicelineinput--docs)[]
 
-The lines, 1 to 100.
+The lines, 1 to 100. All the text the invoice prints is at most 20,000 characters in total: the names and
+descriptions, `notes`, `buyerReference`, `orderReference`, `taxExemptionReason` and the buyer. More is refused
+with `invalid_request`, whose issue names `lineItems`.
 
 ***
 

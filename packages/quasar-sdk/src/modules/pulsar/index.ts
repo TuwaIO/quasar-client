@@ -41,8 +41,8 @@ export class PulsarModule {
    * @param tx - The transaction created by Pulsar, as passed to `onRemoteCreate` of `createPulsarStore`; its `txKey` is at
    *   most 256 characters.
    * @param appName - Application name saved with the transaction; filter the history by it with `appName`.
-   * @returns `txKey` of the transaction and the tracking `mode`: `fast` (tracked right away) or `lazy` (queued, for
-   *   example when the quota of the organization is used up).
+   * @returns `txKey` of the transaction and the `mode`: `fast` when the organization had quota for the sync, `lazy` when
+   *   the sync was taken past the quota. The transaction is tracked the same way in both.
    * @throws {QuasarSDKError} On an invalid transaction (400), an invalid key (401, 403), a timeout or a network error.
    */
   async syncCreate(

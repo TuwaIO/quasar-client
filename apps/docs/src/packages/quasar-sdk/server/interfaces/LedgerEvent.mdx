@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # LedgerEvent
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:879](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L879)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:893](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L893)
 
 One step of an invoice ledger. Each step's `hash` covers the step and `prevHash`.
 
@@ -14,7 +14,7 @@ One step of an invoice ledger. Each step's `hash` covers the step and `prevHash`
 
 > **actor**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:889](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L889)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:906](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L906)
 
 Who acted: `merchant_api`, `system`, `checkout`, `dashboard:<userId>`, `admin:<userId>`…
 
@@ -24,7 +24,7 @@ Who acted: `merchant_api`, `system`, `checkout`, `dashboard:<userId>`, `admin:<u
 
 > **chainId**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:891](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L891)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:908](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L908)
 
 Chain of an on-chain step.
 
@@ -34,7 +34,7 @@ Chain of an on-chain step.
 
 > **createdAt**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:895](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L895)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:912](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L912)
 
 When.
 
@@ -44,9 +44,10 @@ When.
 
 > **data**: `unknown`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:887](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L887)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:904](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L904)
 
-Details of the step.
+Details of the step. A `payment.submitted` step with `aside: true` is a transfer that pays nothing of the invoice,
+such as dust or another asset: the payment page does not tell the buyer of it.
 
 ***
 
@@ -54,7 +55,7 @@ Details of the step.
 
 > **hash**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:899](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L899)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:916](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L916)
 
 Hash of this step.
 
@@ -64,7 +65,7 @@ Hash of this step.
 
 > **id**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:881](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L881)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:895](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L895)
 
 Event ID; webhooks of this step carry it as their `id`.
 
@@ -74,7 +75,7 @@ Event ID; webhooks of this step carry it as their `id`.
 
 > **prevHash**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:897](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L897)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:914](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L914)
 
 Hash of the previous step.
 
@@ -84,7 +85,7 @@ Hash of the previous step.
 
 > **seq**: `number`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:883](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L883)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:897](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L897)
 
 Position in the ledger, from 1.
 
@@ -94,7 +95,7 @@ Position in the ledger, from 1.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:893](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L893)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:910](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L910)
 
 Transaction of an on-chain step.
 
@@ -104,6 +105,6 @@ Transaction of an on-chain step.
 
 > **type**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:885](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L885)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:899](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L899)
 
 What happened, for example `invoice.issued`, `quote.locked`, `invoice.paid`, or `email.skipped`.
