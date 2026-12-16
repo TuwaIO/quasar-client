@@ -136,7 +136,9 @@ export class PaymentsModule {
    *   your pinned payout addresses in its fragment when the client has them (`payoutAddresses`).
    * @throws {QuasarSDKError} `invalid_request` with `issues` (400), `seller_details_missing` and other issuer
    *   refusals (400), an app that is not a Payments app or a node without Payments (403), `documents_busy` (503: another
-   *   document of the series is being numbered; retry with the same `idempotencyKey`), a timeout or a network error.
+   *   document of the series is being numbered; retry with the same `idempotencyKey`), `node_daily_limit` (429, Quasar
+   *   Cloud: no more payment links or quota units today, with `details.reason`, `details.hours` and
+   *   `details.retryAfterSeconds`), a timeout or a network error.
    */
   async createInvoice(params: CreateInvoiceParams, options?: CreateOptions): Promise<InvoiceWithCheckout> {
     const created = await this.client.request<InvoiceWithCheckout>(`${PAYMENTS_ENDPOINT}/invoices`, {
@@ -303,7 +305,8 @@ export class PaymentsModule {
    * @returns The new invoice (with its checkout while it is open) and the one it replaces.
    * @throws {QuasarSDKError} `invalid_request` (400), `invoice_not_found` (404), an invoice that cannot be corrected
    *   (409), `document_pending` (503: its document is still being issued) or `documents_busy` (503: another document of
-   *   the series is being numbered), a timeout or a network error.
+   *   the series is being numbered), `node_daily_limit` (429, as {@link PaymentsModule.createInvoice}: an open invoice
+   *   gets a new payment link, a paid one none), a timeout or a network error.
    */
   async correctInvoice(invoiceId: string, params: CorrectInvoiceParams): Promise<InvoiceCorrection> {
     const correction = await this.client.request<InvoiceCorrection>(
@@ -322,8 +325,9 @@ export class PaymentsModule {
    * @param invoiceId - The invoice.
    * @returns The invoice with its new token and page.
    * @throws {QuasarSDKError} `invoice_not_found` (404); `too_many_links` (409): the payment link was replaced 10 times
-   *   already and cannot be replaced again; if the invoice still has to be paid, cancel it and issue a new one; a
-   *   timeout or a network error.
+   *   already and cannot be replaced again; if the invoice still has to be paid, cancel it and issue a new one;
+   *   `node_daily_limit` (429, as {@link PaymentsModule.createInvoice}) from the second replacement on: the first one
+   *   takes no payment link of the day; a timeout or a network error.
    */
   async replacePayLink(invoiceId: string): Promise<InvoiceWithCheckout> {
     return this.pinnedCheckout(

@@ -970,8 +970,29 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       '`secret_key_required` (a public key), `not_a_payments_app`, `payments_disabled` (the node does not run Payments for the organization)',
     ),
     429: {
-      description:
-        'The rate limit of the organization, or `node_daily_limit` (with `Retry-After`, `reason`, `hours`, and `retryAfterSeconds`) in Quasar Cloud on billable operations when an unmarked organization hits the daily UTC node units budget (reads and payment/refund submission are unaffected).',
+      description: 'Too many requests per second. No daily limit of Quasar Cloud refuses this request.',
+    },
+  };
+  // The daily limits refuse only what issues, corrects or prices something new, or replaces a link again; a read, a
+  // refund, a cancellation and the acceptance of a payment on review are never refused for the day
+  const DAILY_LIMIT =
+    'Too many requests per second, or a daily limit of Quasar Cloud (`node_daily_limit`, with `Retry-After`, `reason`, `hours` and `retryAfterSeconds`)';
+  const NONE_APPLIES = 'applies once the organization has bought quota or TUWA has approved it.';
+  const OF_LINKS =
+    '`organization_link_limit` when the organization has made the most new payment links it may in a day (`limit`), and `node_link_limit` when such organizations together have';
+  const OF_UNITS =
+    "`organization_daily_limit` when the request does not fit in the organization's own limit of quota units (`limit`), and `node_daily_limit` when it does not fit in the limit such organizations share";
+  const dailyUnits = {
+    429: { description: `${DAILY_LIMIT}: \`reason\` is ${OF_UNITS}. Neither ${NONE_APPLIES}` },
+  };
+  const dailyPayLinks = {
+    429: {
+      description: `${DAILY_LIMIT}: \`reason\` is ${OF_LINKS}; or ${OF_UNITS}. No invoice was issued or changed and no invoice number was taken, and invoices already issued can still be paid. Issuing an invoice, correcting an open one and replacing its link again each take one payment link; the correction of a paid invoice and a request repeated with the same \`Idempotency-Key\` take none. None of these limits ${NONE_APPLIES}`,
+    },
+  };
+  const dailyReplacements = {
+    429: {
+      description: `${DAILY_LIMIT}: \`reason\` is ${OF_LINKS}. The link stays as it was. The first replacement of a link takes no payment link of the day, so a link that leaked can be replaced even then. Neither limit ${NONE_APPLIES}`,
     },
   };
   const invalid = (codes = '') => refused(`\`invalid_request\` with \`issues\`${codes ? `, ${codes}` : ''}.`);
@@ -1012,6 +1033,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           `\`documents_busy\`: another document of the series is being numbered; retry with the same \`Idempotency-Key\`. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. A request repeated with the same \`Idempotency-Key\` still answers with the invoice issued before. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
         ),
         ...common,
+        ...dailyPayLinks,
       },
     },
   );
@@ -1113,6 +1135,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           `\`document_pending\`: the document of the invoice is still being issued (waited for up to 5 seconds); \`documents_busy\`: another document of the series is being numbered. Try again. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
         ),
         ...common,
+        ...dailyPayLinks,
       },
     },
   );
@@ -1131,6 +1154,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`invoice_not_paid_by_checkout`: the invoice is not paid through the checkout, so it has no payment link to replace. `too_many_links`: the payment link was replaced 10 times already and cannot be replaced again; if the invoice still has to be paid, cancel it and issue a new one.',
         ),
         ...common,
+        ...dailyReplacements,
       },
     },
   );
@@ -1491,6 +1515,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         409: refused('`method_not_priced`: the method has no price source.'),
         503: refused('`price_unavailable`: no fresh price now.'),
         ...common,
+        ...dailyUnits,
       },
     },
   );
