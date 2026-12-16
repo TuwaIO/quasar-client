@@ -254,7 +254,14 @@ const _checkTx: z.ZodType<Transaction> = TransactionSchema;
 registry.register('Transaction', TransactionSchema);
 
 // --- Request schemas ---
-const CreateTransactionRequestSchema = TransactionSchema.openapi('CreateTransactionRequest', {
+const CreateTransactionRequestSchema = TransactionSchema.and(
+  z.object({
+    appInvoiceId: z.string().max(256).optional().openapi({
+      description:
+        "ID of the Payments invoice this transaction pays (at most 256 characters). It must be an invoice of the same app, or the sync is refused with `400`. A payment is taken past the quota of the organization too, as the buyer's money has already moved: up to 50 such syncs of one invoice and 1,000 of the organization in 30 days, while the invoice waits for a payment and for a day after it was paid or closed.",
+    }),
+  }),
+).openapi('CreateTransactionRequest', {
   description: 'Request body for syncing a new pending transaction to the cloud.',
 });
 registry.register('CreateTransactionRequest', CreateTransactionRequestSchema);
@@ -266,7 +273,7 @@ const SuccessCreateResponseSchema = z
     txKey: z.string().openapi({ description: 'Key of the synced transaction.' }),
     mode: z.enum(['fast', 'lazy']).openapi({
       description:
-        '`fast`: tracking starts right away. `lazy`: queued, because the quota of the organization is used up.',
+        'The transaction is tracked the same way in both. `fast`: the organization had quota for the sync. `lazy`: the sync was taken past the quota.',
     }),
     duplicate: z.literal(true).optional().openapi({ description: 'Quasar already had this `txKey`; no new record.' }),
   })
@@ -347,13 +354,22 @@ const ErrorResponseSchema = z
 registry.register('ErrorResponse', ErrorResponseSchema);
 
 const RateLimitErrorResponseSchema = ErrorResponseSchema.extend({
-  reason: z.string().optional().openapi({ description: 'Machine reason for the refusal, such as `node_daily_limit`.' }),
+  reason: z.string().optional().openapi({
+    description:
+      "Which daily limit of Quasar Cloud refused the request: `organization_daily_limit`, the organization's own, or `node_daily_limit`, the one such organizations share.",
+  }),
+  limit: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .openapi({ description: 'The daily limit of the organization in quota units (`organization_daily_limit`).' }),
   hours: z
     .number()
     .int()
     .positive()
     .optional()
-    .openapi({ description: 'Whole hours remaining until the daily UTC budget resets (`node_daily_limit`).' }),
+    .openapi({ description: 'Whole hours until the daily limits start again at 00:00 UTC.' }),
   retryAfterSeconds: z
     .number()
     .int()
@@ -504,6 +520,10 @@ const AddressExportSchema = z
 registry.register('AddressExport', AddressExportSchema);
 
 const AddressRateLimitedSchema = ErrorResponseSchema.extend({
+  reason: z.string().optional().openapi({
+    description:
+      '`address_requests_limited_organization` where all apps of the organization share one hourly limit (Quasar Cloud).',
+  }),
   retryAfterSeconds: z.number().int().optional().openapi({
     description: 'Seconds until the app may erase or export again (`address_requests_limited`; matches `Retry-After`).',
   }),
@@ -512,11 +532,10 @@ const AddressRateLimitedSchema = ErrorResponseSchema.extend({
     .int()
     .optional()
     .openapi({ description: 'Whole minutes rounded up until the app may try again.' }),
-  limit: z
-    .number()
-    .int()
-    .optional()
-    .openapi({ description: 'Hourly per-app limit in Quasar Cloud (60 for verified organizations, 10 for unmarked).' }),
+  limit: z.number().int().optional().openapi({
+    description:
+      'The hourly limit in Quasar Cloud: 10 for all apps of the organization together, or 60 for each app once the organization has bought quota or TUWA has approved it.',
+  }),
 }).openapi('AddressRateLimited');
 registry.register('AddressRateLimited', AddressRateLimitedSchema);
 
@@ -556,7 +575,7 @@ registry.registerPath({
       content: { 'application/json': { schema: SuccessCreateResponseSchema } },
     },
     202: {
-      description: 'Synced; tracking queued (`mode: lazy`).',
+      description: 'Synced past the quota of the organization (`mode: lazy`).',
       content: { 'application/json': { schema: SuccessCreateResponseSchema } },
     },
     400: {
@@ -585,7 +604,7 @@ registry.registerPath({
     },
     429: {
       description:
-        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`, `reason`, `hours`, and `retryAfterSeconds`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
+        "Too many requests per second, or a daily limit of Quasar Cloud (`node_daily_limit`, with `Retry-After`, `reason`, `hours` and `retryAfterSeconds`): `reason` is `organization_daily_limit` when the request does not fit in the organization's own limit, and `node_daily_limit` when it does not fit in the limit such organizations share. Neither applies once the organization has bought quota or TUWA has approved it.",
       content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
     },
   },
@@ -637,7 +656,7 @@ registry.registerPath({
     },
     429: {
       description:
-        'Too many requests per second for the app, or `node_daily_limit` (with `Retry-After`, `reason`, `hours`, and `retryAfterSeconds`) in Quasar Cloud when an unmarked organization hits the daily UTC node units budget.',
+        'Too many requests per second for the app. No daily limit refuses the hash of a batch already tracked.',
       content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
     },
   },
@@ -731,7 +750,7 @@ const addressResponses = (what: 'Erasing' | 'Exporting') => ({
   },
   429: {
     description:
-      '`address_requests_limited`: an app erases or exports at most 10 times a minute (plus an hourly allowance in Quasar Cloud: 60 an hour for verified organizations, 10 an hour for unmarked organizations; dry runs do not count against the hourly allowance). `retryAfterSeconds`, `minutes` and the `Retry-After` header say how long to wait. Also too many requests per second for the app.',
+      '`address_requests_limited`: an app erases or exports at most 10 times a minute. Quasar Cloud also has an hourly limit: 10 for all apps of an organization together, or 60 for each app once the organization has bought quota or TUWA has approved it. Dry runs do not count against the hourly limit. A refused request erased and exported nothing and is not queued: send it again after the time in `retryAfterSeconds`, `minutes` and the `Retry-After` header. Also too many requests per second for the app.',
     content: { 'application/json': { schema: AddressRateLimitedSchema } },
   },
 });
@@ -774,7 +793,7 @@ registry.registerPath({
   method: 'post',
   path: '/v1/engine/pulsar/address/export',
   summary: 'Export a wallet address',
-  description: `Gives a copy of what the app keeps of a wallet address, for the person behind it (GDPR Articles 15 and 20), a page at a time: the transactions that name it, found exactly as an erasure finds them, with their webhook deliveries, and whether an erasure would keep each one. Ask for the next page with the \`next\` of the page before, until it is \`null\`. An export gives at most 10,000 transactions; each page takes one of the app's 10 erasures and exports per minute (and hourly allowance in Quasar Cloud) and runs 30 seconds at most. A larger export is done by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Free: an export costs no quota. Each page that finds data is recorded, never with the address; empty pages and identical repeats within 24 hours increment the daily counter instead.`,
+  description: `Gives a copy of what the app keeps of a wallet address, for the person behind it (GDPR Articles 15 and 20), a page at a time: the transactions that name it, found exactly as an erasure finds them, with their webhook deliveries, and whether an erasure would keep each one. Ask for the next page with the \`next\` of the page before, until it is \`null\`. An export gives at most 10,000 transactions; each page takes one of the app's 10 erasures and exports per minute (and one of the hourly limit in Quasar Cloud) and runs 30 seconds at most. A larger export is done by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Free: an export costs no quota. Each page that finds data is recorded, never with the address; empty pages and identical repeats within 24 hours increment the daily counter instead.`,
   tags: ['Pulsar'],
   security: [{ [secretKeyAuth.name]: [] }],
   request: {
