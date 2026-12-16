@@ -1718,7 +1718,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         .optional()
         .openapi({
           description:
-            "When the quote is paid to the invoice's own address (`instructions.to`): the payout wallet's signed meta-address record and the one-time key the address comes from. A checkout derives the address from them and checks the record's signature before it shows the address (`checkQuotePayee` of `@tuwaio/quasar-sdk/checkout`); the merchant's pinned addresses name the payout wallet, as the address of each invoice is new. Left out, or `null`, when the quote is paid to the method's wallet.",
+            "When the quote is paid to the invoice's own address (`instructions.to`): the payout wallet's signed meta-address record and the one-time key the address comes from. A checkout derives the address from them and checks the record's signature before it shows the address (`checkQuotePayee` of `@tuwaio/quasar-sdk/checkout`); the merchant's pinned addresses name the payout wallet, as the address of each invoice is new. Left out, or `null`, when the quote is paid to the method's wallet; `null` too once the invoice is closed (paid, refunded, expired or cancelled), as a checkout shows no address to pay then.",
         }),
     })
     .openapi('CheckoutQuote', { description: 'A quote locked to the payer until `expiresAt`.' });

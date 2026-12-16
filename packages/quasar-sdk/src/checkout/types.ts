@@ -531,7 +531,8 @@ export interface CheckoutQuote {
   /**
    * An invoice's own address (ERC-5564): the payout wallet's signed meta-address record and the one-time key the address
    * of the instructions comes from, which the checkout store checks before the address is shown (`payeeCheck`); `payee`
-   * is `null` then. `null` for a quote to the method's wallet; engines older than invoice addresses leave it out.
+   * is `null` then. `null` for a quote to the method's wallet, and once the invoice is closed (paid, refunded, expired or
+   * cancelled), as a page shows no address to pay then; engines older than invoice addresses leave it out.
    */
   invoiceAddress?: CheckoutInvoiceAddress | null;
   /**
