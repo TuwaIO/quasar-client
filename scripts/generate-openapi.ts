@@ -911,6 +911,14 @@ if (misdescribed.length > 0) {
 }
 
 const yamlOutput = YAML.stringify(document, { lineWidth: 120 });
+
+// The fields of a refusal lie in `error` next to its code. `details` is where the SDK gathers them: whoever reads the
+// answer without the SDK finds no such field
+const gathered = [...new Set(JSON.stringify(document).match(/\bdetails\.[a-zA-Z]+/g))];
+if (gathered.length > 0) {
+  console.error(`✖ Name a field of a refusal as it is answered, \`error.<field>\`, not \`${gathered.join('`, `')}\`.`);
+  process.exit(1);
+}
 const outputPath = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.resolve(__dirname, '..', '..', 'docs', 'apps', 'docs-hub', 'public', 'quasar-openapi.yaml');
