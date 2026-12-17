@@ -2161,6 +2161,68 @@ Under the amount; `{amount}` is what is left to refund (default: `Up to {amount}
 
 Heading of the amount step (default: `What to refund`)
 
+#### askAddress
+
+> **askAddress**: `string`
+
+Label of the address the merchant names (default: `Refund address`)
+
+#### askConfirm
+
+> **askConfirm**: `string`
+
+The box that confirms the refund to the address Quasar asks about (default: `Refund to this address`)
+
+#### askContract
+
+> **askContract**: `string`
+
+Why it asks: `sender_is_contract` (default: `This payment came from a contract (a pool, a router or an exchange),
+not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.`)
+
+#### askListedSince
+
+> **askListedSince**: `string`
+
+Under that address; `{day}`, a date such as `Dec 1, 2026` (default: `on your list since {day}`)
+
+#### askMeasure
+
+> **askMeasure**: `string`
+
+Why it asks: `special_measure`; `{institution}`, twice (default: `TUWA attributes this address to {institution},
+which is under a FinCEN special measure. It is the institution's own wallet: a refund sent there may not reach
+the buyer. Ask the buyer for another address, or confirm the refund to this one. The order bars a US financial
+institution from sending funds to {institution} and from receiving funds from it. FinCEN has explained how such
+an institution returns funds it has already received: if you are one, ask your lawyer before you send this
+refund, to this address or to another.`)
+
+#### askMeasureUnnamed
+
+> **askMeasureUnnamed**: `string`
+
+The same when Quasar names no institution (default: `TUWA attributes the refund address to an institution under a
+FinCEN special measure: name another address, or confirm the refund to this one.`)
+
+#### askOwnList
+
+> **askOwnList**: `string`
+
+Why it asks: `merchant_list`, also beside a special measure (default: `This address is on your list of addresses
+you do not accept money from. Name another address, or confirm the refund to this one.`)
+
+#### askSender
+
+> **askSender**: `string`
+
+Row of the contract that sent the payment (default: `Sent from`)
+
+#### askTitle
+
+> **askTitle**: `string`
+
+Heading when Quasar asks where the refund goes before it prepares it (default: `Where the refund goes`)
+
 #### balance
 
 > **balance**: `string`
@@ -2533,6 +2595,12 @@ Note of that button (default: `Sent it another way? Record the refund with its t
 
 Heading once confirmed (default: `Refunded`)
 
+#### refusedAddress
+
+> **refusedAddress**: `string`
+
+Refused: `refund_destination_invalid` (default: `This is not an address of the network of the payment.`)
+
 #### refusedAmount
 
 > **refusedAmount**: `string`
@@ -2556,6 +2624,12 @@ Refused: `exact_refund_needs_whole_invoice` (default: `Part of this payment went
 > **refusedMayHaveLanded**: `string`
 
 Refused: `refund_may_have_landed` (default: `An earlier transaction of this refund may have gone through. Check it before asking again.`)
+
+#### refusedNetwork
+
+> **refusedNetwork**: `string`
+
+Refused: `chain_unavailable` (default: `The network could not be read. Try again later.`)
 
 #### refusedNotRefundable
 
@@ -2659,6 +2733,12 @@ While the wallet switches network; `{wallet}` (default: `Approve the switch in {
 
 Button when the wallet is on another network; `{network}` (default: `Switch to {network}`)
 
+#### theNamed
+
+> **theNamed**: `string`
+
+After a recipient the merchant named when Quasar asked where the refund goes (default: `the address you named`)
+
 #### thePayer
 
 > **thePayer**: `string`
@@ -2694,6 +2774,13 @@ Row: the transaction (default: `Transaction`)
 > **txDescription**: `string`
 
 Its description; `{amount}` (default: `{amount} to the payer`)
+
+#### txDescriptionNamed
+
+> **txDescriptionNamed**: `string`
+
+Its description for a refund to an address the merchant named; `{amount}` (default: `{amount} to the address you
+named`)
 
 #### txDescriptionSender
 

@@ -1,0 +1,40 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Functions/answerRefundQuestion" />
+
+# answerRefundQuestion()
+
+> **answerRefundQuestion**(`question`, `to?`): [`RefundParams`](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs)
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:363](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L363)
+
+What asks for the refund again with the merchant's answer to [RefundState.question](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#question): to another address, which
+Quasar screens afresh, so nothing confirmed of an earlier one goes with it; or to the same address past every reason
+Quasar named, which needs a question with `reasons`.
+
+## Parameters
+
+### question
+
+[`RefundQuestion`](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundquestion--docs)
+
+What Quasar asks.
+
+### to?
+
+`string`
+
+Another address of the network of the payment; left out, the refund to the same one is confirmed.
+
+## Returns
+
+[`RefundParams`](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs)
+
+The params for [RefundState.start](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#start) or [RefundState.preview](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#preview).
+
+## Example
+
+```ts
+const { question, start } = refunds.getState();
+if (question) await start(question.invoiceId, answerRefundQuestion(question, addressOfTheBuyer));
+```

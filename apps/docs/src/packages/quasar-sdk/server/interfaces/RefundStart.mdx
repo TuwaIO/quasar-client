@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundStart
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1178](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1178)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1181](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1181)
 
 The answer of [PaymentsModule.refund](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#refund): the refund and what to send where.
 
@@ -14,7 +14,7 @@ The answer of [PaymentsModule.refund](?path=/docs/packages-quasar-sdk-server-cla
 
 > **instructions**: `object`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1182](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1182)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1185](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1185)
 
 The transfer to make from your wallet, then pass its hash to [PaymentsModule.submitRefund](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#submitrefund).
 
@@ -52,7 +52,7 @@ Symbol of the token.
 
 > **to**: `string` \| `null`
 
-Recipient: the payer.
+Recipient: `to` of the refund. Send to no other address, the payer's included.
 
 ***
 
@@ -60,6 +60,6 @@ Recipient: the payer.
 
 > **refund**: [`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1180](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1180)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1183](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1183)
 
 The refund, `requested`.
