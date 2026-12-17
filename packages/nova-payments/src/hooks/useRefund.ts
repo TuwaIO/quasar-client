@@ -4,6 +4,7 @@ import type {
   CheckoutError,
   PaymentInstructions,
   RefundPhase,
+  RefundQuestion,
   RefundState,
   RefundStore,
 } from '@tuwaio/quasar-sdk/checkout';
@@ -116,6 +117,14 @@ export interface RefundFlow {
   refund: RefundState['refund'];
   /** Why the last request to Quasar failed. */
   error: CheckoutError | null;
+  /**
+   * What Quasar asks before it prepares a refund of this invoice, or `null`: where it goes (`RefundQuestion` of
+   * `@tuwaio/quasar-sdk/checkout`). Show it in place of the step that asked for the refund, and ask again with the
+   * answer (`answerRefundQuestion`); it stays while Quasar refuses the answer for another reason, which `error` gives.
+   */
+  question: RefundQuestion | null;
+  /** What the refund was asked for with, the answer to a question included; `null` for a refund asked for elsewhere. */
+  askedWith: RefundState['askedWith'];
   /** What the wallet sends, or `null` before the refund is asked for or without a payer. */
   transfer: PaymentInstructions | null;
   /** The CAIP-2 chain of the payment. */
@@ -150,6 +159,8 @@ export interface RefundFlow {
    * @param params - Amount, mode and reason.
    */
   start: (params: RefundRequest) => Promise<void>;
+  /** Leaves the question of Quasar unanswered: the step that asked for the refund shows again. */
+  dropQuestion: () => void;
   /** Asks the merchant to connect a wallet of the payment's chain family. */
   connect: () => void;
   /** Asks the EVM wallet to switch to the payment's network; sends nothing. */
@@ -268,9 +279,13 @@ export function useRefund({
           connectorType: from.connectorType,
           title: formatLabel(labels.refund.txTitle, values),
           // The refund of an unmatched transfer goes back to the wallet that sent the transfer, not to a payer of the
-          // invoice
+          // invoice; of an address the merchant named, Quasar knows nothing more
           description: formatLabel(
-            state.refund.unmatchedTransfer ? labels.refund.txDescriptionSender : labels.refund.txDescription,
+            state.refund.unmatchedTransfer
+              ? labels.refund.txDescriptionSender
+              : state.askedWith?.to !== undefined
+                ? labels.refund.txDescriptionNamed
+                : labels.refund.txDescription,
             values,
           ),
           payload: { quasarRefund: state.refund.id },
@@ -380,6 +395,9 @@ export function useRefund({
     phase: state.phase,
     refund: state.refund,
     error: state.error,
+    // Of this invoice alone: an answer asks for the refund it was asked about
+    question: state.question?.invoiceId === invoiceId ? state.question : null,
+    askedWith: state.askedWith,
     transfer,
     chainId,
     network,
@@ -403,6 +421,7 @@ export function useRefund({
       setProblem(null);
       await store.getState().start(invoiceId, request);
     },
+    dropQuestion: () => store.getState().dropQuestion(),
     connect: () => {
       if (family) connection.connect(family);
     },

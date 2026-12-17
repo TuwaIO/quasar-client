@@ -589,6 +589,81 @@ describe('useRefund', () => {
     store.getState().reset();
   });
 
+  // Quasar prepares no refund to a contract on its own, nor to an address a special measure or the list of the app
+  // names
+  describe('where the refund goes, when Quasar asks for it first', () => {
+    const POOL = '0x1111111111111111111111111111111111111111';
+    const BUYER = '0x3333333333333333333333333333333333333333';
+    const asks = () =>
+      Object.assign(new Error('Say where it goes'), {
+        code: 'refund_destination_required',
+        status: 409,
+        details: { sender: POOL, reason: 'sender_is_contract' },
+      });
+
+    it('is asked until the refund is asked for with the answer, which the refund keeps', async () => {
+      const { request, flow, store } = setup();
+      request.mockRejectedValueOnce(asks());
+      await flow().start({ mode: 'exact_received' });
+      expect(flow()).toMatchObject({ step: 'amount', askedWith: null });
+      expect(flow().question).toMatchObject({ sender: POOL, params: { mode: 'exact_received' } });
+
+      const answer = { mode: 'exact_received', to: BUYER } as const;
+      await flow().start(answer);
+      expect(flow()).toMatchObject({ step: 'connect', question: null, askedWith: answer });
+      store.getState().reset();
+    });
+
+    it('is asked of the refund the app worked out, which the window asks for by itself', async () => {
+      const { request, flow } = setup();
+      request.mockRejectedValueOnce(asks());
+      const params = { amount: '15.89' };
+      flow({ params });
+      await tick();
+      expect(flow({ params }).question).toMatchObject({ sender: POOL, params });
+      expect(flow({ params }).step).toBe('amount');
+      expect(request).toHaveBeenCalledOnce();
+    });
+
+    it('is left without asking for anything', async () => {
+      const { request, flow } = setup();
+      request.mockRejectedValueOnce(asks());
+      await flow().start({ mode: 'exact_received' });
+      flow().dropQuestion();
+      expect(flow()).toMatchObject({ step: 'amount', question: null, error: null });
+      expect(request).toHaveBeenCalledOnce();
+    });
+
+    // One store may serve a list of invoices: answered there, the question of one would refund another
+    it('is asked on the invoice it is about alone', async () => {
+      const { request, flow } = setup();
+      request.mockRejectedValueOnce(asks());
+      await flow().start({ mode: 'exact_received' });
+      expect(flow({ invoiceId: 'inv_2' }).question).toBeNull();
+      expect(flow().question).not.toBeNull();
+    });
+
+    it('is told by the toast as the merchant named it, not as the payer', async () => {
+      const { adapter, flow, store } = setup();
+      settings.pulsar = { injectExternalPendingTxs: vi.fn(async () => undefined) };
+      adapter.pulsarTransaction = vi.fn((params) => ({ txKey: params.txKey, title: params.title }) as never);
+      wallet = merchantWallet();
+      await flow().start({ mode: 'exact_received', to: BUYER });
+      await flow().send();
+      expect(adapter.pulsarTransaction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ description: '15.89 USDC to the address you named' }),
+      );
+      store.getState().reset();
+
+      await flow().start({ mode: 'exact_received', confirmReasons: ['fincen:example'] });
+      await flow().send();
+      expect(adapter.pulsarTransaction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ description: '15.89 USDC to the payer' }),
+      );
+      store.getState().reset();
+    });
+  });
+
   it("gives the refund to the app's Pulsar store, which tracks it and shows its toast", async () => {
     const { adapter, flow, store } = setup();
     const injectExternalPendingTxs = vi.fn(async () => undefined);

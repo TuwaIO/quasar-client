@@ -26,6 +26,10 @@ interface RefundSimulation {
   outcome?: 'confirmed' | 'failed' | 'notTaken';
   /** The price moved since the payment, so the amount takes another number of tokens. */
   moved?: boolean;
+  /**
+   * What Quasar asks about before it prepares a refund: a contract that sent the payment, or an address a list names.
+   */
+  asks?: keyof typeof ASKED;
 }
 
 type StoryProps = RefundSimulation & {
@@ -52,6 +56,33 @@ const PAYMENT = {
   },
 };
 
+const LISTED = '0x5b38Da6a701c568545dCfcB03FcB875f56beddC4';
+const BUYER = '0xAb8483F64d9C6d1EcF9b849Ae677dD3315835cb2';
+
+/** What Quasar wants to know before it prepares a refund, as the details of its refusal say it. */
+const ASKED = {
+  contract: { reason: 'sender_is_contract', sender: PAYMENT.base.to },
+  specialMeasure: {
+    reason: 'special_measure',
+    destination: LISTED,
+    reasons: ['fincen:example', 'merchant:listed'],
+    measures: [{ measure: { institution: 'Example Exchange' } }],
+    listedAt: '2026-12-01T09:30:00.000Z',
+  },
+  ownList: {
+    reason: 'merchant_list',
+    destination: LISTED,
+    reasons: ['merchant:listed'],
+    measures: [],
+    listedAt: '2026-12-01T09:30:00.000Z',
+  },
+};
+
+/** A refusal of Quasar as a Server Action gives it back. */
+const refused = (code: string, status: number, details?: Record<string, unknown>) => ({
+  refused: { code, status, message: code, details },
+});
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A refund store on a simulated Quasar: a moment per call, the refund confirmed or failed two seconds after it is sent. */
@@ -60,17 +91,25 @@ function simulatedRefundStore({
   payer = true,
   outcome = 'confirmed',
   moved = false,
+  asks,
 }: RefundSimulation) {
   const payment = PAYMENT[chain];
   let refund: Refund;
   let sentAt = 0;
-  let refused = false;
+  let lost = false;
+  const refusalOf = ({ to, confirmReasons }: NonNullable<RefundRequest>) => {
+    if (to !== undefined && !/^0x[0-9a-f]{40}$/i.test(to)) return refused('refund_destination_invalid', 400);
+    const answered = to !== undefined || confirmReasons !== undefined;
+    return asks && !answered ? refused('refund_destination_required', 409, ASKED[asks]) : null;
+  };
   return createRefundStore({
     // Each story starts clean: a kept transaction would carry over to the next one, as it does over a reload
     handOverStorage: null,
     // The token fell since the payment: the amount takes more of it, and the window shows that before asking
     preview: async (invoiceId, params) => {
       await wait(400);
+      const refusal = refusalOf(params);
+      if (refusal) return refusal;
       const amount = params.amount ?? '20.00';
       const atPaymentRate = Math.round(Number(amount) * 1_000_000);
       return {
@@ -87,6 +126,9 @@ function simulatedRefundStore({
     request: async (invoiceId, params) => {
       action('request')(invoiceId, params);
       await wait(700);
+      const refusal = refusalOf(params);
+      if (refusal) return refusal;
+      const to = params.to ?? (params.confirmReasons ? LISTED : payment.to);
       const amount = params.mode === 'exact_received' ? '20.00' : (params.amount ?? '20.00');
       refund = {
         id: 'rf_story',
@@ -99,7 +141,7 @@ function simulatedRefundStore({
         cryptoAmount: String(Math.round(Number(amount) * 1_000_000)),
         assetId: payment.assetId,
         chainId: payment.chainId,
-        to: payment.to,
+        to,
         txHash: null,
         from: null,
         reason: params.reason ?? null,
@@ -113,7 +155,7 @@ function simulatedRefundStore({
         instructions: {
           chainId: payment.chainId,
           assetId: payment.assetId,
-          to: payer ? payment.to : null,
+          to: payer ? to : null,
           amount: refund.cryptoAmount,
           decimals: 6,
           symbol: 'USDC',
@@ -123,8 +165,8 @@ function simulatedRefundStore({
     submit: async (refundId, params) => {
       action('submit')(refundId, params);
       await wait(700);
-      if (outcome === 'notTaken' && !refused) {
-        refused = true;
+      if (outcome === 'notTaken' && !lost) {
+        lost = true;
         throw new Error('Quasar did not answer');
       }
       sentAt = Date.now();
@@ -160,8 +202,11 @@ function SimulatedRefund({
   connection,
   ...simulation
 }: StoryProps) {
-  const { chain, payer, outcome, moved } = simulation;
-  const store = useMemo(() => simulatedRefundStore({ chain, payer, outcome, moved }), [chain, payer, outcome, moved]);
+  const { chain, payer, outcome, moved, asks } = simulation;
+  const store = useMemo(
+    () => simulatedRefundStore({ chain, payer, outcome, moved, asks }),
+    [chain, payer, outcome, moved, asks],
+  );
   const [open, setOpen] = useState(true);
   const props = {
     store,
@@ -209,6 +254,7 @@ const meta: Meta<typeof SimulatedRefund> = {
   argTypes: {
     chain: { control: 'inline-radio', options: ['base', 'solana'] },
     outcome: { control: 'inline-radio', options: ['confirmed', 'failed', 'notTaken'] },
+    asks: { control: 'select', options: [undefined, 'contract', 'specialMeasure', 'ownList'] },
     connection: { control: false },
   },
 };
@@ -237,6 +283,45 @@ export const ConnectWallet: Story = { args: { params: EVERYTHING } };
  * asked for, since a requested refund holds its amount.
  */
 export const PriceMoved: Story = { args: { moved: true, wallet: METAMASK_ON_BASE_SEPOLIA } };
+
+/**
+ * The payment came from a contract (a pool, a router, an exchange), and a refund sent back to it may be lost: Quasar
+ * asks where the refund goes first, and the window takes the address the buyer gave the merchant.
+ */
+export const PaidByContract: Story = {
+  args: { asks: 'contract', wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Continue' }));
+    const address = await page.findByRole('textbox', { name: /Refund address/ }, { timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Where the refund goes' })).toHaveFocus();
+    await userEvent.type(address, 'not an address{Enter}');
+    await expect(await page.findByText(/not an address of the network/, {}, { timeout: 5000 })).toBeVisible();
+    await userEvent.clear(address);
+    await userEvent.type(address, BUYER);
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await expect(await page.findByText('the address you named', {}, { timeout: 5000 })).toBeVisible();
+  },
+};
+
+/**
+ * TUWA attributes the address to an institution under a FinCEN special measure, and the merchant's own list holds it
+ * too: the merchant confirms the refund to this address, or names another one.
+ */
+export const SpecialMeasure: Story = {
+  args: { asks: 'specialMeasure', params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const box = await page.findByRole('checkbox', { name: 'Refund to this address' }, { timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await userEvent.click(box);
+    await expect(page.getByRole('textbox', { name: /Refund address/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  },
+};
+
+/** The address is on the merchant's own list of addresses they take no money from: the same two answers. */
+export const OwnList: Story = { args: { asks: 'ownList', params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA } };
 
 /** What goes where, from which wallet with its balance, and the network fee. */
 export const Confirm: Story = { args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA } };

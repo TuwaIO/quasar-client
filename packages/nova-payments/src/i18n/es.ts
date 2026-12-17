@@ -504,6 +504,19 @@ export const esLabels: NovaPaymentsLabels = {
     movedExact: 'Para devolver los tokens tal como llegaron, vuelve atrás y elige «{exact}».',
     movedContinue: 'Continuar con este importe',
     movedBack: 'Atrás',
+    askTitle: 'Adónde va el reembolso',
+    askContract:
+      'Este pago vino de un contrato (un pool, un router o un exchange), no de una billetera. Un reembolso devuelto a ese contrato puede perderse: pide una dirección al comprador e introdúcela.',
+    askSender: 'Enviado desde',
+    askAddress: 'Dirección de reembolso',
+    askMeasure:
+      'TUWA atribuye esta dirección a la institución {institution}, que está sujeta a una medida especial de la FinCEN. Es una billetera de la propia institución: un reembolso enviado allí puede no llegar al comprador. Pide otra dirección al comprador o confirma el reembolso a esta. La orden prohíbe a las instituciones financieras de EE. UU. enviar fondos a {institution} y recibirlos de ella. La FinCEN ha explicado cómo devuelve una institución financiera de EE. UU. los fondos que ya ha recibido: si eres una de ellas, pregunta a tu abogado antes de enviar este reembolso, a esta dirección o a otra.',
+    askMeasureUnnamed:
+      'TUWA atribuye la dirección de reembolso a una institución sujeta a una medida especial de la FinCEN: indica otra dirección o confirma el reembolso a esta.',
+    askOwnList:
+      'Esta dirección está en tu lista de direcciones de las que no aceptas dinero. Indica otra dirección o confirma el reembolso a esta.',
+    askConfirm: 'Reembolsar a esta dirección',
+    askListedSince: 'en tu lista desde el {day}',
     requesting: 'Pidiendo a Quasar que prepare el reembolso…',
     connectTitle: 'Conecta una billetera',
     connectText:
@@ -518,6 +531,7 @@ export const esLabels: NovaPaymentsLabels = {
     to: 'Para',
     thePayer: 'quien pagó',
     theSender: 'quien envió esta transferencia',
+    theNamed: 'la dirección que indicaste',
     from: 'Desde',
     balance: 'Tiene {amount}',
     networkFee: 'Comisión de red',
@@ -582,6 +596,8 @@ export const esLabels: NovaPaymentsLabels = {
       'Una transacción anterior de este reembolso puede haberse completado. Compruébala antes de volver a pedirlo.',
     refusedPrice: 'Ahora no se puede leer el precio. Inténtalo de nuevo en un momento.',
     refusedTestOnly: 'Este nodo solo acepta redes de prueba.',
+    refusedAddress: 'Esta no es una dirección de la red del pago.',
+    refusedNetwork: 'No se pudo leer la red. Inténtalo de nuevo más tarde.',
     refusedOther: 'Quasar rechazó este reembolso. No se envió nada.',
     slowNote:
       'Quasar aún no ve esta transacción en la red. Si tu billetera muestra otro hash, porque se aceleró o canceló allí, regístralo.',
@@ -600,5 +616,6 @@ export const esLabels: NovaPaymentsLabels = {
     txTitle: 'Reembolso de {invoice}',
     txDescription: '{amount} para quien pagó',
     txDescriptionSender: '{amount} para quien envió la transferencia',
+    txDescriptionNamed: '{amount} a la dirección que indicaste',
   },
 };

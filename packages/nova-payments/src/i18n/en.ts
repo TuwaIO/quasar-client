@@ -492,6 +492,19 @@ export const defaultLabels: NovaPaymentsLabels = {
     movedExact: 'To return the tokens as they came, go back and choose "{exact}".',
     movedContinue: 'Continue with this amount',
     movedBack: 'Back',
+    askTitle: 'Where the refund goes',
+    askContract:
+      'This payment came from a contract (a pool, a router or an exchange), not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.',
+    askSender: 'Sent from',
+    askAddress: 'Refund address',
+    askMeasure:
+      "TUWA attributes this address to {institution}, which is under a FinCEN special measure. It is the institution's own wallet: a refund sent there may not reach the buyer. Ask the buyer for another address, or confirm the refund to this one. The order bars a US financial institution from sending funds to {institution} and from receiving funds from it. FinCEN has explained how such an institution returns funds it has already received: if you are one, ask your lawyer before you send this refund, to this address or to another.",
+    askMeasureUnnamed:
+      'TUWA attributes the refund address to an institution under a FinCEN special measure: name another address, or confirm the refund to this one.',
+    askOwnList:
+      'This address is on your list of addresses you do not accept money from. Name another address, or confirm the refund to this one.',
+    askConfirm: 'Refund to this address',
+    askListedSince: 'on your list since {day}',
     requesting: 'Asking Quasar to prepare the refund…',
     connectTitle: 'Connect a wallet',
     connectText:
@@ -505,6 +518,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     to: 'To',
     thePayer: 'the payer',
     theSender: 'the sender of this transfer',
+    theNamed: 'the address you named',
     from: 'From',
     balance: 'Holds {amount}',
     networkFee: 'Network fee',
@@ -566,6 +580,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     refusedMayHaveLanded: 'An earlier transaction of this refund may have gone through. Check it before asking again.',
     refusedPrice: 'The price cannot be read right now. Try again in a moment.',
     refusedTestOnly: 'This node accepts test networks only.',
+    refusedAddress: 'This is not an address of the network of the payment.',
+    refusedNetwork: 'The network could not be read. Try again later.',
     refusedOther: 'Quasar refused this refund. Nothing was sent.',
     slowNote:
       'Quasar has not seen this transaction land yet. If your wallet shows another hash, because it was sped up or cancelled there, record that one.',
@@ -583,5 +599,6 @@ export const defaultLabels: NovaPaymentsLabels = {
     txTitle: 'Refund of {invoice}',
     txDescription: '{amount} to the payer',
     txDescriptionSender: '{amount} to the sender of the transfer',
+    txDescriptionNamed: '{amount} to the address you named',
   },
 };

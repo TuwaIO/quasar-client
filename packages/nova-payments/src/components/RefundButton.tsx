@@ -1,7 +1,13 @@
 import { CloseIcon, cn, Dialog, DialogContent, DialogTitle } from '@tuwaio/nova-core';
 import type { RefundPreview } from '@tuwaio/quasar-sdk';
-import { keptRefundHandOver, type RefundState, type RefundStore } from '@tuwaio/quasar-sdk/checkout';
-import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import {
+  answerRefundQuestion,
+  keptRefundHandOver,
+  type RefundQuestion,
+  type RefundState,
+  type RefundStore,
+} from '@tuwaio/quasar-sdk/checkout';
+import { type FormEvent, type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
 import { useConnectionLocale } from '../hooks/useConnectionLocale';
 import { usePaymentsLabels } from '../hooks/usePaymentsLabels';
@@ -16,6 +22,7 @@ import { ExclamationTriangleIcon } from './icons';
 import { RadioCards } from './RadioCards';
 import {
   ChainLink,
+  CheckBox,
   DetailRow,
   DetailsCard,
   FooterNote,
@@ -143,8 +150,8 @@ export function RefundButton({ label, className, disabled, ...props }: RefundBut
 }
 
 /**
- * The window of a refund from the merchant's wallet: what to refund (skipped
- * with `params`), a wallet of the payment's network, the confirmation (what goes where, from which wallet with its
+ * The window of a refund from the merchant's wallet: what to refund (skipped with `params`), where it goes when Quasar
+ * asks for that first, a wallet of the payment's network, the confirmation (what goes where, from which wallet with its
  * balance, the network fee, and the app's rows), the wallet's prompt, the transaction on its way, and the credit note,
  * where one comes. A refund the wallet did not send says why, offers to send it again and the app's "Record refund".
  * The refund goes on while the window is closed: the store follows it.
@@ -204,13 +211,17 @@ export function RefundSteps({
   labels,
   locale,
   close,
+  params,
   currency = 'USD',
   refundable,
   defaultAmount,
   exactPossible,
   details,
   onRecord,
-}: Pick<RefundDialogProps, 'currency' | 'refundable' | 'defaultAmount' | 'exactPossible' | 'details' | 'onRecord'> & {
+}: Pick<
+  RefundDialogProps,
+  'params' | 'currency' | 'refundable' | 'defaultAmount' | 'exactPossible' | 'details' | 'onRecord'
+> & {
   flow: RefundFlow;
   labels: NovaPaymentsLabels;
   locale: string;
@@ -219,6 +230,8 @@ export function RefundSteps({
   const text = labels.refund;
   // Asking replaces the amount step with a wait: after a refusal the step comes back with what was chosen and typed in it
   const [draft, setDraft] = useState<RefundDraft | null>(null);
+  // The same for what was answered, with the question it answers: another address may bring another question
+  const [answered, setAnswered] = useState<{ question: RefundQuestion; answer: RefundAnswer } | null>(null);
   const values = {
     network: flow.network,
     symbol: flow.transfer?.symbol ?? flow.refund?.assetId ?? '',
@@ -239,6 +252,26 @@ export function RefundSteps({
       <FooterNote>{text.recordFailedHint}</FooterNote>
     </>
   );
+
+  // What Quasar asks first stands in place of the step that asked for the refund, until it is answered or left
+  const { question } = flow;
+  if (question && (flow.step === 'amount' || flow.step === 'failed')) {
+    // A refund the app worked out skipped the choice of what to refund: there is no step to go back to
+    const toClose = Boolean(params) && flow.step === 'amount';
+    return (
+      <QuestionStep
+        key={[question.reason, question.destination ?? question.sender, ...question.reasons].join('|')}
+        flow={flow}
+        question={question}
+        labels={labels}
+        locale={locale}
+        answer={answered?.question === question ? answered.answer : NO_ANSWER}
+        onAnswer={(answer) => setAnswered({ question, answer })}
+        leave={toClose ? close : flow.dropQuestion}
+        leaveLabel={toClose ? text.close : text.movedBack}
+      />
+    );
+  }
 
   switch (flow.step) {
     case 'amount':
@@ -434,6 +467,8 @@ const REFUSAL_LABELS: Readonly<Record<string, keyof NovaPaymentsLabels['refund']
   refund_not_waiting: 'refusedNotWaiting',
   refund_may_have_landed: 'refusedMayHaveLanded',
   refund_from_buyer: 'failedFromBuyer',
+  refund_destination_invalid: 'refusedAddress',
+  chain_unavailable: 'refusedNetwork',
   method_not_priced: 'refusedPrice',
   price_no_rpc: 'refusedPrice',
   price_unavailable: 'refusedPrice',
@@ -462,14 +497,17 @@ const byHand = (refund: Refund | null | undefined) =>
 // Failure reasons where the earlier transaction may still have reached the buyer: warn before offering a retry
 const MAY_HAVE_LANDED: ReadonlySet<string> = new Set(['no_matching_transfer', 'transaction_failed', 'dropped']);
 
-// The same refund asked for again, after its transaction failed on-chain
-const requestOf = (refund: Refund): RefundRequest => {
+// The same refund asked for again, after its transaction failed on-chain: with what the merchant answered about where
+// it goes, or Quasar would ask again
+const requestOf = (refund: Refund, askedWith: RefundFlow['askedWith']): RefundRequest => {
   // The rest of a refund that arrived short is asked for by its amount, whatever it asked for first
   const byAmount = refund.mode === 'fiat_value' || refund.failureReason === 'amount_short';
   return {
     mode: byAmount ? 'fiat_value' : refund.mode,
     ...(byAmount && { amount: refund.amount }),
     ...(refund.reason && { reason: refund.reason }),
+    ...(askedWith?.to !== undefined && { to: askedWith.to }),
+    ...(askedWith?.confirmReasons && { confirmReasons: askedWith.confirmReasons }),
   };
 };
 
@@ -611,7 +649,10 @@ export function FailedStep({
         {byHand(flow.refund) ? (
           <PrimaryButton onClick={close}>{text.close}</PrimaryButton>
         ) : (
-          <PrimaryButton busy={ask.checking} onClick={() => flow.refund && void ask.ask(requestOf(flow.refund))}>
+          <PrimaryButton
+            busy={ask.checking}
+            onClick={() => flow.refund && void ask.ask(requestOf(flow.refund, flow.askedWith))}
+          >
             {text.sendRefund}
           </PrimaryButton>
         )}
@@ -631,6 +672,196 @@ function Waiting({ walletId, walletIcon, children }: { walletId?: string; wallet
       <WalletWait walletId={walletId} walletIcon={walletIcon} />
       {children}
     </section>
+  );
+}
+
+/** A field of the window. */
+const field =
+  'novapay:h-10 novapay:w-full novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-primary)] novapay:px-3 novapay:text-sm novapay:text-[var(--tuwa-text-primary)]';
+
+/** An answer the other one rules out, as the buttons of the package look when they are off. */
+const ruledOut = 'novapay:cursor-not-allowed novapay:opacity-70';
+
+/**
+ * What the merchant answers about where a refund goes: another address, or the address Quasar asks about, confirmed.
+ */
+interface RefundAnswer {
+  to: string;
+  confirmed: boolean;
+}
+const NO_ANSWER: RefundAnswer = { to: '', confirmed: false };
+
+/** Why Quasar asks where a refund goes, a sentence for each finding, in the words of the app when it gave them. */
+const whyAsked = (question: RefundQuestion, text: NovaPaymentsLabels['refund']): string[] => {
+  if (question.text !== undefined) return [question.text];
+  if (question.reason === 'sender_is_contract') return [text.askContract];
+  const measures =
+    question.reason !== 'special_measure'
+      ? []
+      : question.institutions.length > 0
+        ? question.institutions.map((institution) => formatLabel(text.askMeasure, { institution }))
+        : [text.askMeasureUnnamed];
+  // A special measure is why Quasar asks; that the app's own list holds the address too, the merchant learns here
+  const onOwnList = question.reason === 'merchant_list' || question.reasons.includes('merchant:listed');
+  return onOwnList ? [...measures, text.askOwnList] : measures;
+};
+
+// The button that led here is gone with its step: the heading takes the focus, and a screen reader reads on from it
+const focusHeading = (step: HTMLElement | null) => step?.querySelector<HTMLElement>('[data-novapay-heading]')?.focus();
+
+/**
+ * Where the refund goes, when Quasar asks for it first: why it asks, and the answer. For a payment a contract sent, the
+ * address the buyer gave the merchant; for an address that a special measure or the app's own list names, a box that
+ * confirms the refund to it, or another address. A confirmation is of that address alone, so the two exclude each
+ * other. Going on asks for the same refund with the answer, which Quasar may refuse or ask about too.
+ *
+ * @internal
+ */
+export function QuestionStep({
+  flow,
+  question,
+  labels,
+  locale,
+  answer,
+  onAnswer,
+  leave,
+  leaveLabel,
+}: {
+  flow: RefundFlow;
+  question: RefundQuestion;
+  labels: NovaPaymentsLabels;
+  locale: string;
+  answer: RefundAnswer;
+  onAnswer: (answer: RefundAnswer) => void;
+  /** Goes back to the step that asked for the refund, or closes the window. */
+  leave: () => void;
+  leaveLabel: string;
+}) {
+  const text = labels.refund;
+  const id = useId();
+  const ask = useAskRefund(flow);
+  const { confirmed } = answer;
+  const named = answer.to.trim();
+  const listed = question.reasons.length > 0;
+  const ready = confirmed || named !== '';
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (ready) void ask.ask(answerRefundQuestion(question, confirmed ? undefined : named));
+  };
+  // What Quasar asks is no failure: only what it says of the answer is
+  const refused = flow.error && flow.error.code !== 'refund_destination_required' ? flow.error : null;
+  const invalid = refused?.code === 'refund_destination_invalid';
+  // Locked while Quasar looked at it, the answer lost the focus: refused, it takes it back once it can be changed
+  const answers = useRef<HTMLFieldSetElement>(null);
+  const toChange = Boolean(refused) && !ask.checking;
+  useEffect(() => {
+    if (toChange) answers.current?.querySelector<HTMLElement>('input:enabled')?.focus();
+  }, [toChange]);
+  if (ask.moved) return movedScreen(ask.moved, ask, flow, labels, locale, false);
+  return (
+    <form ref={focusHeading} noValidate onSubmit={submit} className="novapay:flex novapay:flex-1 novapay:flex-col">
+      <ScreenContent title={text.askTitle}>
+        {whyAsked(question, text).map((sentence) => (
+          <p key={sentence} className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+            {sentence}
+          </p>
+        ))}
+        {question.sender && (
+          <DetailsCard>
+            <DetailRow name={text.askSender}>
+              <ChainLink
+                hash={question.sender}
+                explorerUrl={flow.addressUrl(question.sender)}
+                labels={labels}
+                address
+              />
+            </DetailRow>
+          </DetailsCard>
+        )}
+        {/* Locked while it looks: what is asked for is what was answered */}
+        <fieldset ref={answers} disabled={ask.checking} className="novapay:contents">
+          {listed && (
+            <label
+              className={cn(
+                'novapay:flex novapay:items-start novapay:gap-2.5 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:px-3 novapay:py-2.5 novapay:transition-colors',
+                // As the option cards: one border width, the tick adds a ring, nothing moves
+                confirmed
+                  ? 'novapay:border-[var(--tuwa-text-accent)] novapay:bg-[var(--tuwa-bg-primary)] novapay:ring-1 novapay:ring-[var(--tuwa-text-accent)]'
+                  : 'novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-secondary)]',
+                named !== '' ? ruledOut : 'novapay:cursor-pointer novapay:hover:border-[var(--tuwa-border-strong)]',
+              )}
+            >
+              <CheckBox
+                checked={confirmed}
+                disabled={named !== ''}
+                aria-labelledby={`${id}-confirm`}
+                aria-describedby={`${id}-listed`}
+                onChange={(event) => onAnswer({ to: answer.to, confirmed: event.target.checked })}
+                className="novapay:mt-0.5"
+              />
+              <span className="novapay:flex novapay:min-w-0 novapay:flex-col novapay:gap-1 novapay:text-xs">
+                <span id={`${id}-confirm`} className="novapay:font-semibold">
+                  {text.askConfirm}
+                </span>
+                {/* The address whole: it is what the merchant confirms */}
+                <span id={`${id}-listed`} className="novapay:text-[var(--tuwa-text-secondary)]">
+                  <span className={cn(mono, 'novapay:break-all')}>{question.destination}</span>
+                  {question.listedAt && (
+                    <span className="novapay:block">
+                      {formatLabel(text.askListedSince, {
+                        day: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                          Date.parse(question.listedAt),
+                        ),
+                      })}
+                    </span>
+                  )}
+                </span>
+              </span>
+            </label>
+          )}
+          <label htmlFor={`${id}-address`} className="novapay:flex novapay:flex-col novapay:gap-1 novapay:text-xs">
+            <span>
+              {text.askAddress}
+              {listed ? (
+                <span className="novapay:text-[var(--tuwa-text-secondary)]"> ({labels.buyer.optional})</span>
+              ) : (
+                <span aria-hidden="true" className="novapay:text-[var(--tuwa-error-text)]">
+                  {' '}
+                  *
+                </span>
+              )}
+            </span>
+            <input
+              id={`${id}-address`}
+              required={!listed}
+              disabled={confirmed}
+              value={answer.to}
+              maxLength={128}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? `${id}-refused` : undefined}
+              onChange={(event) => onAnswer({ to: event.target.value, confirmed })}
+              className={cn(mono, field, confirmed && ruledOut)}
+            />
+          </label>
+        </fieldset>
+        {refused && (
+          <div id={`${id}-refused`}>
+            <ScreenError>{refusalText(refused, text)}</ScreenError>
+          </div>
+        )}
+      </ScreenContent>
+      <ScreenFooter>
+        <PrimaryButton type="submit" busy={ask.checking} disabled={!ready}>
+          {text.continue}
+        </PrimaryButton>
+        <SecondaryButton disabled={ask.checking} onClick={leave}>
+          {leaveLabel}
+        </SecondaryButton>
+      </ScreenFooter>
+    </form>
   );
 }
 
@@ -687,8 +918,6 @@ export function AmountStep({
     { key: 'fiat_value', title: text.modeFiat, hint: formatLabel(text.modeFiatText, { currency }) },
     { key: 'exact_received', title: text.modeExact, hint: text.modeExactText },
   ] as const;
-  const field =
-    'novapay:h-10 novapay:w-full novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-primary)] novapay:px-3 novapay:text-sm novapay:text-[var(--tuwa-text-primary)]';
   const request = {
     mode,
     ...(mode === 'fiat_value' && amount.trim() && { amount: amount.trim() }),
@@ -838,7 +1067,12 @@ export function ConfirmStep({
             <DetailRow name={text.to}>
               {stackedValue(
                 <ChainLink hash={transfer.to} explorerUrl={flow.addressUrl(transfer.to)} labels={labels} address />,
-                flow.refund?.unmatchedTransfer ? text.theSender : text.thePayer,
+                flow.refund?.unmatchedTransfer
+                  ? text.theSender
+                  : // Quasar knows nothing more of an address the merchant named: it is theirs to check
+                    flow.askedWith?.to !== undefined
+                    ? text.theNamed
+                    : text.thePayer,
               )}
             </DetailRow>
           )}

@@ -15,6 +15,7 @@ import type { NovaPaymentsLabels } from '../i18n';
 import { isWalletIconUrl } from '../utils/methods';
 import { failedPaymentTx } from '../utils/outcome';
 import { instructionsChainId } from '../utils/pay';
+import { scrollAreaAround } from '../utils/scrollArea';
 import { CapsLabel } from './CapsLabel';
 import type { CheckoutContextValue } from './checkoutContext';
 import {
@@ -174,7 +175,7 @@ export function ScreenFooter({ children }: { children: ReactNode }) {
   // does not keep in place covers nothing
   useEffect(() => {
     const footer = ref.current;
-    const area = page ? footer?.ownerDocument.documentElement : footer?.closest<HTMLElement>('[data-novapay-scroll]');
+    const area = footer && (page ? footer.ownerDocument.documentElement : scrollAreaAround(footer));
     if (!footer || !area || typeof ResizeObserver === 'undefined') return;
     const update = () =>
       (area.style.scrollPaddingBottom =

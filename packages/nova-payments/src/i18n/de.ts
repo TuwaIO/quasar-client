@@ -517,6 +517,19 @@ export const deLabels: NovaPaymentsLabels = {
     movedExact: 'Um die Token so zurückzugeben, wie sie eingegangen sind, gehen Sie zurück und wählen Sie „{exact}“.',
     movedContinue: 'Mit diesem Betrag fortfahren',
     movedBack: 'Zurück',
+    askTitle: 'Wohin die Erstattung geht',
+    askContract:
+      'Diese Zahlung kam von einem Smart Contract (einem Pool, einem Router oder einer Börse), nicht von einem Wallet. Eine dorthin zurückgesendete Erstattung kann verloren gehen: Bitten Sie den Käufer um eine Adresse und geben Sie sie ein.',
+    askSender: 'Gesendet von',
+    askAddress: 'Erstattungsadresse',
+    askMeasure:
+      'TUWA ordnet diese Adresse dem Institut {institution} zu, gegen das sich eine Sondermaßnahme von FinCEN richtet. Es ist ein eigenes Wallet des Instituts: Eine dorthin gesendete Erstattung erreicht den Käufer möglicherweise nicht. Bitten Sie den Käufer um eine andere Adresse oder bestätigen Sie die Erstattung an diese. Die Anordnung verbietet es US-Finanzinstituten, Gelder an {institution} zu senden und von dort zu empfangen. FinCEN hat erklärt, wie ein US-Finanzinstitut bereits erhaltene Gelder zurückgibt: Wenn Sie ein solches Institut sind, fragen Sie Ihren Anwalt, bevor Sie diese Erstattung senden, an diese oder an eine andere Adresse.',
+    askMeasureUnnamed:
+      'TUWA ordnet die Erstattungsadresse einem Institut zu, gegen das sich eine Sondermaßnahme von FinCEN richtet: Geben Sie eine andere Adresse an oder bestätigen Sie die Erstattung an diese.',
+    askOwnList:
+      'Diese Adresse steht auf Ihrer Liste der Adressen, von denen Sie kein Geld annehmen. Geben Sie eine andere Adresse an oder bestätigen Sie die Erstattung an diese.',
+    askConfirm: 'An diese Adresse erstatten',
+    askListedSince: 'auf Ihrer Liste seit dem {day}',
     requesting: 'Quasar wird gebeten, die Erstattung vorzubereiten…',
     connectTitle: 'Wallet verbinden',
     connectText:
@@ -531,6 +544,7 @@ export const deLabels: NovaPaymentsLabels = {
     to: 'An',
     thePayer: 'den Zahler',
     theSender: 'den Absender dieses Transfers',
+    theNamed: 'die von Ihnen angegebene Adresse',
     from: 'Von',
     balance: 'Enthält {amount}',
     networkFee: 'Netzwerkgebühr',
@@ -603,6 +617,8 @@ export const deLabels: NovaPaymentsLabels = {
       'Eine frühere Transaktion dieser Erstattung könnte durchgegangen sein. Prüfen Sie sie, bevor Sie erneut anfragen.',
     refusedPrice: 'Der Preis kann gerade nicht gelesen werden. Versuchen Sie es gleich noch einmal.',
     refusedTestOnly: 'Dieser Knoten akzeptiert nur Testnetze.',
+    refusedAddress: 'Dies ist keine Adresse im Netzwerk der Zahlung.',
+    refusedNetwork: 'Das Netzwerk konnte nicht gelesen werden. Versuchen Sie es später erneut.',
     refusedOther: 'Quasar hat diese Erstattung abgelehnt. Es wurde nichts gesendet.',
     slowNote:
       'Quasar sieht diese Transaktion noch nicht im Netzwerk. Wenn Ihr Wallet einen anderen Hash zeigt, weil sie dort beschleunigt oder abgebrochen wurde, erfassen Sie diesen.',
@@ -621,5 +637,6 @@ export const deLabels: NovaPaymentsLabels = {
     txTitle: 'Erstattung für {invoice}',
     txDescription: '{amount} an den Zahler',
     txDescriptionSender: '{amount} an den Absender des Transfers',
+    txDescriptionNamed: '{amount} an die von Ihnen angegebene Adresse',
   },
 };

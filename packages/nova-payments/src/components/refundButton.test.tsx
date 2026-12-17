@@ -54,6 +54,9 @@ const flowOf = (extra: Partial<RefundFlow> = {}): RefundFlow => ({
     creditNoteNumber: null,
   } as never,
   error: null,
+  question: null,
+  askedWith: null,
+  dropQuestion: vi.fn(),
   transfer: {
     family: 'eip155',
     chainId: 8453,

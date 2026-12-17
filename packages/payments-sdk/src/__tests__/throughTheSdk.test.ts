@@ -10,7 +10,9 @@ import { ENTRIES, throughTheSdk } from '../../scripts/through-the-sdk.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist');
 
-const BARE_IMPORT = /(?:from\s*|import\s*\(\s*|require\(\s*|^import\s+)["']([^"'./][^"']*)["']/gm;
+// What is imported reads as the name of a package: in the minified code a text that ends in "from" stands before a
+// quote too
+const BARE_IMPORT = /(?:from\s*|import\s*\(\s*|require\(\s*|^import\s+)["'](@?\w[\w./-]*)["']/gm;
 
 /** The bare imports of every built file, from `dist` after `pnpm build`. */
 function builtImports(): Set<string> {

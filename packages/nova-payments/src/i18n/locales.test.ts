@@ -4,7 +4,8 @@ import { defaultLabels } from './en';
 import { CHECKOUT_LOCALES, checkoutLocaleOf, hasLabels, labelsForLocale, loadLabels, mergeLabels } from './locales';
 import type { NovaPaymentsLabels } from './types';
 
-const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+// Which placeholders a text has, not how often: a language may name a thing again where English says "it"
+const placeholders = (text: string) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
 
 const texts = (labels: NovaPaymentsLabels) =>
   Object.entries(labels).flatMap(([group, entries]) =>

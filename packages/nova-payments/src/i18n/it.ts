@@ -508,6 +508,19 @@ export const itLabels: NovaPaymentsLabels = {
     movedExact: 'Per restituire i token così come sono arrivati, torna indietro e scegli «{exact}».',
     movedContinue: 'Continua con questo importo',
     movedBack: 'Indietro',
+    askTitle: 'Dove va il rimborso',
+    askContract:
+      "Questo pagamento è arrivato da un contratto (un pool, un router o un exchange), non da un wallet. Un rimborso rimandato a quel contratto potrebbe andare perso: chiedi un indirizzo all'acquirente e inseriscilo.",
+    askSender: 'Inviato da',
+    askAddress: 'Indirizzo di rimborso',
+    askMeasure:
+      "TUWA attribuisce questo indirizzo all'istituto {institution}, a cui si applica una misura speciale FinCEN. È un wallet dell'istituto stesso: un rimborso inviato lì potrebbe non arrivare all'acquirente. Chiedi all'acquirente un altro indirizzo oppure conferma il rimborso a questo. Il provvedimento vieta agli istituti finanziari statunitensi di inviare fondi a {institution} e di ricevere fondi da questo istituto. FinCEN ha spiegato come un istituto finanziario statunitense restituisce i fondi già ricevuti: se sei un istituto di questo tipo, chiedi al tuo avvocato prima di inviare questo rimborso, a questo indirizzo o a un altro.",
+    askMeasureUnnamed:
+      "TUWA attribuisce l'indirizzo di rimborso a un istituto a cui si applica una misura speciale FinCEN: indica un altro indirizzo oppure conferma il rimborso a questo.",
+    askOwnList:
+      'Questo indirizzo è nella tua lista di indirizzi da cui non accetti denaro. Indica un altro indirizzo oppure conferma il rimborso a questo.',
+    askConfirm: 'Rimborsa a questo indirizzo',
+    askListedSince: 'nella tua lista dal giorno {day}',
     requesting: 'Richiesta a Quasar di preparare il rimborso…',
     connectTitle: 'Collega un wallet',
     connectText:
@@ -521,6 +534,7 @@ export const itLabels: NovaPaymentsLabels = {
     to: 'A',
     thePayer: 'chi ha pagato',
     theSender: 'chi ha inviato questo trasferimento',
+    theNamed: "l'indirizzo che hai indicato",
     from: 'Da',
     balance: 'Contiene {amount}',
     networkFee: 'Commissione di rete',
@@ -587,6 +601,8 @@ export const itLabels: NovaPaymentsLabels = {
       'Una transazione precedente di questo rimborso potrebbe essere andata a buon fine. Controllala prima di richiederlo di nuovo.',
     refusedPrice: 'Al momento non è possibile leggere il prezzo. Riprova tra poco.',
     refusedTestOnly: 'Questo nodo accetta solo reti di test.',
+    refusedAddress: 'Questo non è un indirizzo della rete del pagamento.',
+    refusedNetwork: 'Non è stato possibile leggere la rete. Riprova più tardi.',
     refusedOther: 'Quasar ha rifiutato questo rimborso. Non è stato inviato nulla.',
     slowNote:
       'Quasar non vede ancora questa transazione in rete. Se il wallet mostra un altro hash, perché è stata accelerata o annullata lì, registralo.',
@@ -605,5 +621,6 @@ export const itLabels: NovaPaymentsLabels = {
     txTitle: 'Rimborso di {invoice}',
     txDescription: '{amount} a chi ha pagato',
     txDescriptionSender: '{amount} a chi ha inviato il trasferimento',
+    txDescriptionNamed: "{amount} all'indirizzo che hai indicato",
   },
 };

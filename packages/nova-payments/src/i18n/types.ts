@@ -1071,6 +1071,40 @@ export type NovaPaymentsLabels = {
     movedContinue: string;
     /** Goes back to the amount (default: `Back`) */
     movedBack: string;
+    /** Heading when Quasar asks where the refund goes before it prepares it (default: `Where the refund goes`) */
+    askTitle: string;
+    /**
+     * Why it asks: `sender_is_contract` (default: `This payment came from a contract (a pool, a router or an exchange),
+     * not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.`)
+     */
+    askContract: string;
+    /** Row of the contract that sent the payment (default: `Sent from`) */
+    askSender: string;
+    /** Label of the address the merchant names (default: `Refund address`) */
+    askAddress: string;
+    /**
+     * Why it asks: `special_measure`; `{institution}`, twice (default: `TUWA attributes this address to {institution},
+     * which is under a FinCEN special measure. It is the institution's own wallet: a refund sent there may not reach
+     * the buyer. Ask the buyer for another address, or confirm the refund to this one. The order bars a US financial
+     * institution from sending funds to {institution} and from receiving funds from it. FinCEN has explained how such
+     * an institution returns funds it has already received: if you are one, ask your lawyer before you send this
+     * refund, to this address or to another.`)
+     */
+    askMeasure: string;
+    /**
+     * The same when Quasar names no institution (default: `TUWA attributes the refund address to an institution under a
+     * FinCEN special measure: name another address, or confirm the refund to this one.`)
+     */
+    askMeasureUnnamed: string;
+    /**
+     * Why it asks: `merchant_list`, also beside a special measure (default: `This address is on your list of addresses
+     * you do not accept money from. Name another address, or confirm the refund to this one.`)
+     */
+    askOwnList: string;
+    /** The box that confirms the refund to the address Quasar asks about (default: `Refund to this address`) */
+    askConfirm: string;
+    /** Under that address; `{day}`, a date such as `Dec 1, 2026` (default: `on your list since {day}`) */
+    askListedSince: string;
     /** While Quasar prepares the refund (default: `Asking Quasar to prepare the refund…`) */
     requesting: string;
     /** Heading of the wallet step (default: `Connect a wallet`) */
@@ -1094,6 +1128,10 @@ export type NovaPaymentsLabels = {
     thePayer: string;
     /** After the recipient of the refund of an unmatched transfer (default: `the sender of this transfer`) */
     theSender: string;
+    /**
+     * After a recipient the merchant named when Quasar asked where the refund goes (default: `the address you named`)
+     */
+    theNamed: string;
     /** Row: the sending wallet (default: `From`) */
     from: string;
     /** Under the sending wallet; `{amount}` (default: `Holds {amount}`) */
@@ -1209,6 +1247,10 @@ export type NovaPaymentsLabels = {
     refusedPrice: string;
     /** Refused: `mainnet_disabled_on_node` (default: `This node accepts test networks only.`) */
     refusedTestOnly: string;
+    /** Refused: `refund_destination_invalid` (default: `This is not an address of the network of the payment.`) */
+    refusedAddress: string;
+    /** Refused: `chain_unavailable` (default: `The network could not be read. Try again later.`) */
+    refusedNetwork: string;
     /** Refused for a reason this package does not name (default: `Quasar refused this refund. Nothing was sent.`) */
     refusedOther: string;
     /** A refund on its way for a while (default: `Quasar has not seen this transaction land yet. If your wallet shows another hash, because it was sped up or cancelled there, record that one.`) */
@@ -1240,5 +1282,10 @@ export type NovaPaymentsLabels = {
     txDescription: string;
     /** Its description for the refund of an unmatched transfer; `{amount}` (default: `{amount} to the sender of the transfer`) */
     txDescriptionSender: string;
+    /**
+     * Its description for a refund to an address the merchant named; `{amount}` (default: `{amount} to the address you
+     * named`)
+     */
+    txDescriptionNamed: string;
   };
 };
