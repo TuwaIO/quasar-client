@@ -27,6 +27,41 @@ export interface SentRefundTransaction {
   from: string;
 }
 
+/**
+ * What Quasar asks before it prepares a refund (`refund_destination_required`): where the refund goes. It prepares none
+ * to a contract on its own, nor to an address that a FinCEN special measure or the app's own list names. Ask for the
+ * refund again with the merchant's answer ({@link answerRefundQuestion}): another address, or, where there are
+ * `reasons`, the same one all the same.
+ */
+export interface RefundQuestion {
+  /** The invoice of the refund. */
+  invoiceId: string;
+  /** What the refund was asked for with: the answer goes with the same. */
+  params: RefundParams;
+  /**
+   * Why Quasar asks: `sender_is_contract` (the payment came from a contract, such as a pool, a router or an exchange,
+   * and a refund sent back to it may be lost: the merchant asks the buyer for an address), `special_measure` (TUWA
+   * attributes the address to an institution under a FinCEN special measure) or `merchant_list` (the app's own list of
+   * addresses it takes no money from holds the address).
+   */
+  reason: 'sender_is_contract' | 'special_measure' | 'merchant_list';
+  /** The contract that sent the payment, with `sender_is_contract`. */
+  sender?: string;
+  /** The address the refund would go to, with the other two reasons. */
+  destination?: string;
+  /**
+   * What the merchant confirms to have the refund go to `destination` all the same (`confirmReasons` of
+   * {@link RefundParams}): `fincen:<measure>`, `merchant:listed`. Empty where only another address answers.
+   */
+  reasons: string[];
+  /** The institutions the special measures name, each once. */
+  institutions: string[];
+  /** Since when the app's own list holds `destination`, where it does (ISO 8601), beside a special measure too. */
+  listedAt?: string;
+  /** Why Quasar asks, in the reader's language, when the app said it: a window prefers it to its own words. */
+  text?: string;
+}
+
 /** The state and actions of {@link createRefundStore}. */
 export interface RefundState {
   /** Where the refund stands. */
@@ -37,6 +72,20 @@ export interface RefundState {
   instructions: RefundStart['instructions'] | null;
   /** Why the last action failed; cleared by the next one. */
   error: CheckoutError | null;
+  /**
+   * What Quasar asks before it prepares the refund, when {@link RefundState.start} or {@link RefundState.preview} was
+   * refused with `refund_destination_required` and its details; nothing was asked for then. It stays while an answer to
+   * it (`to` or `confirmReasons`) is looked at or refused for another reason, such as an address of another network
+   * (`error` says why), and ends once the refund is asked for, with a request that answers nothing, and with
+   * {@link RefundState.dropQuestion}.
+   */
+  question: RefundQuestion | null;
+  /**
+   * What {@link RefundState.refund} was asked for with through {@link RefundState.start}, the merchant's answer to
+   * {@link RefundState.question} included: the same refund asked for again after it failed needs the same answer.
+   * `null` for a refund that came back or was continued with {@link RefundState.resume}.
+   */
+  askedWith: RefundParams | null;
   /**
    * The transaction the wallet sent for this refund that Quasar has not recorded yet. While it is set, never ask a
    * wallet again: hand it over with {@link RefundState.submit}, or the buyer is refunded twice.
@@ -90,15 +139,20 @@ export interface RefundState {
   stopFollowing: () => void;
   /** Reads the refund again after {@link RefundState.stopFollowing}, while it is `confirming`. */
   keepFollowing: () => void;
+  /** Leaves what Quasar asks unanswered, and what the last try was refused with: nothing is asked for. */
+  dropQuestion: () => void;
   /** Stops following and returns to `idle`. */
   reset: () => void;
 }
 
 /**
- * Options of {@link createRefundStore}: the three calls, which the app runs on its server with the secret key. A call refuses by
- * throwing: the `QuasarSDKError` of the SDK, or from an app's own route an `Error` with the `code` of the refusal, its `status`
- * and optionally `text`, what to show in the reader's language. A Server Action cannot pass such an error to the browser: wrap it
- * in {@link refundAction}. Any other error reads as `request_failed`: Quasar did not answer.
+ * Options of {@link createRefundStore}: the three calls, which the app runs on its server with the secret key. A call
+ * refuses by throwing: the `QuasarSDKError` of the SDK, or from an app's own route an `Error` with the `code` of the
+ * refusal, its `status`, its further fields as `details` (without them Quasar cannot ask anything:
+ * {@link RefundState.question}) and optionally `text`, what to show in the reader's language. A Server Action cannot
+ * pass such an error to the browser: wrap it in {@link refundAction}. Any other error reads as `request_failed`: Quasar
+ * did not answer. Pass the params of `request` and `preview` on whole: the answer to a question is in them (`to`,
+ * `confirmReasons`).
  */
 export interface RefundStoreOptions {
   /** Asks for the refund, for example a Server Action that calls `quasar.payments.refund`. */
@@ -122,8 +176,8 @@ export interface RefundStoreOptions {
 
 /** What {@link refundAction} returns for a call Quasar refused. */
 export interface RefusedRefundCall {
-  /** The refusal: its `code`, HTTP `status` and message. */
-  refused: { code: string; message: string; status?: number };
+  /** The refusal: its `code`, HTTP `status`, message and further fields (`details`). */
+  refused: { code: string; message: string; status?: number; details?: Record<string, unknown> };
 }
 
 /**
@@ -149,7 +203,8 @@ export function refundAction<Args extends unknown[], Result>(
       return await call(...args);
     } catch (error) {
       if (!(error instanceof QuasarSDKError) || !error.code) throw error;
-      return { refused: { code: error.code, message: error.message, status: error.status } };
+      const { code, message, status, details } = error;
+      return { refused: { code, message, status, ...(details && { details }) } };
     }
   };
 }
@@ -233,15 +288,22 @@ function answerOf<Result>(answer: Result | RefusedRefundCall): Result {
   return answer as Result;
 }
 
+/** The further fields of a refusal, as the error of the SDK, a Server Action or an app's own route carries them. */
+function detailsOf(error: unknown): Record<string, unknown> {
+  const details = (error as { details?: unknown } | null | undefined)?.details;
+  return typeof details === 'object' && details !== null ? (details as Record<string, unknown>) : {};
+}
+
 function errorOf(error: unknown): CheckoutError {
+  const { invoice } = detailsOf(error);
+  const otherInvoice = typeof invoice === 'string' && { otherInvoice: invoice };
   if (error instanceof QuasarSDKError) {
-    const other = error.details?.invoice;
     return {
       code: error.code ?? 'request_failed',
       message: error.message,
       status: error.status,
       issues: error.issues,
-      ...(typeof other === 'string' ? { otherInvoice: other } : {}),
+      ...otherInvoice,
     };
   }
   const told = error as Partial<Pick<CheckoutError, 'code' | 'status' | 'text'>> | null | undefined;
@@ -250,11 +312,61 @@ function errorOf(error: unknown): CheckoutError {
     message: error instanceof Error ? error.message : String(error),
     ...(typeof told?.status === 'number' && { status: told.status }),
     ...(typeof told?.text === 'string' && { text: told.text }),
+    ...otherInvoice,
+  };
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+const textsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter(isText) : []);
+
+/** What a refusal asks the merchant, or `null` when it asks nothing this package knows how to put to them. */
+function questionOf(error: unknown, invoiceId: string, params: RefundParams): RefundQuestion | null {
+  const { code, text } = errorOf(error);
+  if (code !== 'refund_destination_required') return null;
+  const { reason, sender, destination, reasons, measures, listedAt } = detailsOf(error);
+  if (reason !== 'sender_is_contract' && reason !== 'special_measure' && reason !== 'merchant_list') return null;
+  // One measure names one institution; two measures may name the same one
+  const institutions = (Array.isArray(measures) ? measures : []).map(
+    (entry: { measure?: { institution?: unknown } } | null) => entry?.measure?.institution,
+  );
+  return {
+    invoiceId,
+    params,
+    reason,
+    ...(isText(sender) && { sender }),
+    ...(isText(destination) && { destination }),
+    reasons: textsOf(reasons),
+    institutions: [...new Set(textsOf(institutions))],
+    ...(isText(listedAt) && !Number.isNaN(Date.parse(listedAt)) && { listedAt }),
+    ...(text !== undefined && { text }),
   };
 }
 
 /**
- * Creates the headless refund of a payment from the merchant's connected wallet: ask for the refund, send its
+ * What asks for the refund again with the merchant's answer to {@link RefundState.question}: to another address, which
+ * Quasar screens afresh, so nothing confirmed of an earlier one goes with it; or to the same address past every reason
+ * Quasar named, which needs a question with `reasons`.
+ *
+ * @param question - What Quasar asks.
+ * @param to - Another address of the network of the payment; left out, the refund to the same one is confirmed.
+ * @returns The params for {@link RefundState.start} or {@link RefundState.preview}.
+ *
+ * @example
+ * ```ts
+ * const { question, start } = refunds.getState();
+ * if (question) await start(question.invoiceId, answerRefundQuestion(question, addressOfTheBuyer));
+ * ```
+ */
+export function answerRefundQuestion(question: RefundQuestion, to?: string): RefundParams {
+  if (to === undefined) return { ...question.params, confirmReasons: question.reasons };
+  const params = { ...question.params, to };
+  delete params.confirmReasons;
+  return params;
+}
+
+/**
+ * Creates the headless refund of a payment from the merchant's connected wallet: ask for the refund, answering where it
+ * goes when Quasar asks that first ({@link RefundState.question}), send its
  * `instructions` with the wallet (Pulsar or the wallet itself; the store sends nothing on-chain), hand over the
  * transaction, then follow the refund until Quasar confirms it and issues the credit note, where one comes
  * ({@link RefundPhase}). The secret key never reaches the browser: the store calls `request`, `submit` and `get`, which
@@ -304,6 +416,20 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
     writeKept(keptTransactions().filter((entry) => entry.refundId !== refundId));
 
   return createStore<RefundState>()((set, get) => {
+    /**
+     * The question these params answer: it stays until Quasar has looked at the answer. Params with no answer ask anew.
+     */
+    const answered = (invoiceId: string, { to, confirmReasons }: RefundParams): RefundQuestion | null => {
+      const { question } = get();
+      const answers = to !== undefined || confirmReasons !== undefined;
+      return answers && question?.invoiceId === invoiceId ? question : null;
+    };
+    /** Why Quasar refused a refund, with what it asks first when it does. */
+    const refusal = (error: unknown, invoiceId: string, params: RefundParams) => {
+      const question = questionOf(error, invoiceId, params);
+      return { error: errorOf(error), ...(question && { question }) };
+    };
+
     const follow = (refundId: string) => {
       stop();
       const since = Date.now();
@@ -344,23 +470,33 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       refund: null,
       instructions: null,
       error: null,
+      question: null,
+      askedWith: null,
       sentTransaction: null,
 
       preview: async (invoiceId, params = {}) => {
         // A refusal of an earlier try is over, whether or not this store can look first
-        set({ error: null });
+        set({ error: null, question: answered(invoiceId, params) });
         if (!options.preview) return null;
         try {
           return answerOf<RefundPreview>(await options.preview(invoiceId, params));
         } catch (error) {
-          set({ error: errorOf(error) });
+          set(refusal(error, invoiceId, params));
           return null;
         }
       },
 
       start: async (invoiceId, params = {}) => {
         stop();
-        set({ phase: 'requesting', error: null, refund: null, instructions: null, sentTransaction: null });
+        set({
+          phase: 'requesting',
+          error: null,
+          question: answered(invoiceId, params),
+          refund: null,
+          askedWith: null,
+          instructions: null,
+          sentTransaction: null,
+        });
         // A transaction went out for an earlier refund of this invoice and Quasar never recorded it. Quasar still keeps
         // that refund open and knows nothing of the transaction, so a new one would refund the buyer twice
         const kept = keptTransactions().find((entry) => entry.invoiceId === invoiceId);
@@ -369,12 +505,18 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
             const refund = answerOf<Refund>(await options.get(kept.refundId));
             if (refund.status === 'requested') {
               const { txHash, from, instructions } = kept;
-              set({ phase: 'awaitingTransfer', refund, instructions, sentTransaction: { txHash, from } });
+              set({
+                phase: 'awaitingTransfer',
+                question: null,
+                refund,
+                instructions,
+                sentTransaction: { txHash, from },
+              });
               return true;
             }
             forgetTransaction(kept.refundId);
             if (refund.status === 'submitted') {
-              set({ phase: 'confirming', refund });
+              set({ phase: 'confirming', question: null, refund });
               follow(refund.id);
               return true;
             }
@@ -389,10 +531,10 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         }
         try {
           const { refund, instructions } = answerOf<RefundStart>(await options.request(invoiceId, params));
-          set({ phase: 'awaitingTransfer', refund, instructions });
+          set({ phase: 'awaitingTransfer', question: null, refund, askedWith: params, instructions });
           return true;
         } catch (error) {
-          set({ phase: 'idle', error: errorOf(error) });
+          set({ phase: 'idle', ...refusal(error, invoiceId, params) });
           return false;
         }
       },
@@ -405,7 +547,15 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           : get().refund?.id === refund.id
             ? get().sentTransaction
             : null;
-        set({ phase: 'awaitingTransfer', refund, instructions, error: null, sentTransaction });
+        set({
+          phase: 'awaitingTransfer',
+          refund,
+          askedWith: null,
+          instructions,
+          error: null,
+          question: null,
+          sentTransaction,
+        });
       },
 
       recheck: async () => {
@@ -490,9 +640,19 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         if (phase === 'confirming' && refund && !poll) follow(refund.id);
       },
 
+      dropQuestion: () => set({ question: null, error: null }),
+
       reset: () => {
         stop();
-        set({ phase: 'idle', refund: null, instructions: null, error: null, sentTransaction: null });
+        set({
+          phase: 'idle',
+          refund: null,
+          askedWith: null,
+          instructions: null,
+          error: null,
+          question: null,
+          sentTransaction: null,
+        });
       },
     };
   });

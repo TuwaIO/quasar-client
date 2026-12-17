@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createRefundStore, keptRefundHandOver, refundAction } from '../checkout';
+import { answerRefundQuestion, createRefundStore, keptRefundHandOver, refundAction } from '../checkout';
 import { QuasarSDKError } from '../core/errors';
 import type { Refund, RefundStart } from '../modules/payments/types';
 
@@ -466,6 +466,252 @@ describe('createRefundStore', () => {
     expect(store.getState()).toMatchObject({
       phase: 'idle',
       error: { code: 'invoice_not_refundable', status: 409, otherInvoice: 'inv_2' },
+    });
+  });
+
+  // Quasar prepares no refund to a contract on its own, nor to an address a FinCEN special measure or the list of the
+  // app names: it refuses with what it needs to know, and the merchant answers with the same refund
+  describe('where a refund goes, when Quasar asks for it first', () => {
+    const POOL = '0x1111111111111111111111111111111111111111';
+    const LISTED = '0x4444444444444444444444444444444444444444';
+    const BUYER = '0x3333333333333333333333333333333333333333';
+    const asks = (details?: Record<string, unknown>) =>
+      new QuasarSDKError('[Quasar SDK] Request Failed (409): Say where it goes', 409, new Error('x'), {
+        code: 'refund_destination_required',
+        details,
+      });
+    const fromContract = () => asks({ sender: POOL, reason: 'sender_is_contract' });
+    const measure = (institution: unknown) => ({ version: 1, network: 'evm', measure: { id: 'example', institution } });
+    const listed = (extra: Record<string, unknown> = {}) =>
+      asks({
+        reason: 'special_measure',
+        destination: LISTED,
+        reasons: ['fincen:example'],
+        measures: [measure('Example Exchange')],
+        ...extra,
+      });
+    const refusal = (code: string, status = 409) => new QuasarSDKError(code, status, new Error('x'), { code });
+    const storeOf = (calls: Partial<Parameters<typeof createRefundStore>[0]>) =>
+      createRefundStore({ request: vi.fn(), submit: vi.fn(), get: vi.fn(), handOverStorage: null, ...calls });
+    const PARAMS = { amount: '5.00', mode: 'fiat_value', reason: 'Order cancelled' } as const;
+
+    it('keeps what Quasar asks of a payment a contract sent, with the refund it was asked about', async () => {
+      const store = storeOf({ request: vi.fn().mockRejectedValue(fromContract()) });
+      expect(store.getState().question).toBeNull();
+      expect(await store.getState().start('inv_1', PARAMS)).toBe(false);
+      expect(store.getState()).toMatchObject({ phase: 'idle', error: { code: 'refund_destination_required' } });
+      expect(store.getState().question).toEqual({
+        invoiceId: 'inv_1',
+        params: PARAMS,
+        reason: 'sender_is_contract',
+        sender: POOL,
+        reasons: [],
+        institutions: [],
+      });
+    });
+
+    it('asks from a preview too, and says what there is to confirm for an address special measures list', async () => {
+      const twice = {
+        reasons: ['fincen:example', 'fincen:example-2', 7],
+        measures: [measure('Example Exchange'), null, {}],
+      };
+      twice.measures.push(measure('Example Exchange'), measure('Another'));
+      const store = storeOf({ preview: vi.fn().mockRejectedValue(listed(twice)) });
+      expect(await store.getState().preview('inv_1', PARAMS)).toBeNull();
+      expect(store.getState().question).toEqual({
+        invoiceId: 'inv_1',
+        params: PARAMS,
+        reason: 'special_measure',
+        destination: LISTED,
+        reasons: ['fincen:example', 'fincen:example-2'],
+        // One measure names one institution, and two may name the same one
+        institutions: ['Example Exchange', 'Another'],
+      });
+    });
+
+    it('says since when the list of the app holds the address', async () => {
+      const own = {
+        reason: 'merchant_list',
+        reasons: ['merchant:listed'],
+        measures: [],
+        listedAt: '2026-12-01T09:30:00.000Z',
+      };
+      const store = storeOf({ request: vi.fn().mockRejectedValue(listed(own)) });
+      await store.getState().start('inv_1');
+      expect(store.getState().question).toMatchObject({
+        reason: 'merchant_list',
+        destination: LISTED,
+        reasons: ['merchant:listed'],
+        institutions: [],
+        listedAt: '2026-12-01T09:30:00.000Z',
+      });
+
+      // A date nothing can read is none: a page that formats it would break on it
+      const unread = storeOf({ request: vi.fn().mockRejectedValue(listed({ ...own, listedAt: 'last week' })) });
+      await unread.getState().start('inv_1');
+      expect(unread.getState().question).toMatchObject({ reason: 'merchant_list' });
+      expect(unread.getState().question).not.toHaveProperty('listedAt');
+    });
+
+    // React passes the browser what an action returns and nothing of what it throws: without the details of the refusal
+    // the page learned that Quasar refused, and not what it asked
+    it('comes through a Server Action, with the other invoice a refusal names', async () => {
+      const through = (error: QuasarSDKError) => {
+        const action = refundAction(async (): Promise<RefundStart> => Promise.reject(error));
+        return async () => JSON.parse(JSON.stringify(await action()));
+      };
+      const store = storeOf({ request: through(fromContract()) });
+      await store.getState().start('inv_1');
+      expect(store.getState().question).toMatchObject({ reason: 'sender_is_contract', sender: POOL });
+
+      const named = new QuasarSDKError('x', 409, new Error('x'), {
+        code: 'invoice_not_refundable',
+        details: { invoice: 'inv_2' },
+      });
+      const replaced = storeOf({ request: through(named) });
+      await replaced.getState().start('inv_1');
+      expect(replaced.getState().error).toMatchObject({ code: 'invoice_not_refundable', otherInvoice: 'inv_2' });
+    });
+
+    it("comes from the app's own route, in the words the app gave", async () => {
+      const told = Object.assign(new Error('Say where it goes'), {
+        code: 'refund_destination_required',
+        status: 409,
+        text: 'In the language of the reader',
+        details: { sender: POOL, reason: 'sender_is_contract' },
+      });
+      const store = storeOf({ request: vi.fn().mockRejectedValue(told) });
+      await store.getState().start('inv_1');
+      expect(store.getState().question).toMatchObject({ sender: POOL, text: 'In the language of the reader' });
+    });
+
+    it.each([
+      ['a route that passes no details on', undefined],
+      ['a reason this package does not know', { reason: 'new_reason', sender: POOL }],
+    ])('asks nothing of %s: the refusal is all it knows', async (_, details) => {
+      const store = storeOf({ request: vi.fn().mockRejectedValue(asks(details)) });
+      await store.getState().start('inv_1');
+      expect(store.getState()).toMatchObject({ question: null, error: { code: 'refund_destination_required' } });
+    });
+
+    it('stays while its answer is refused for another reason, which the page shows on it', async () => {
+      const request = vi.fn().mockRejectedValueOnce(fromContract());
+      const preview = vi.fn().mockRejectedValueOnce(refusal('refund_destination_invalid', 400));
+      const store = storeOf({ request, preview });
+      await store.getState().start('inv_1', PARAMS);
+      const { question } = store.getState();
+      expect(question).toMatchObject({ reason: 'sender_is_contract' });
+      const asked = store.getState().preview('inv_1', { ...PARAMS, to: 'not an address' });
+      // Nor does it leave the page while Quasar looks at the answer
+      expect(store.getState()).toMatchObject({ error: null });
+      expect(store.getState().question).toBe(question);
+      await asked;
+      expect(store.getState().error?.code).toBe('refund_destination_invalid');
+      expect(store.getState().question).toBe(question);
+
+      request.mockRejectedValueOnce(refusal('sender_blocked'));
+      await store.getState().start('inv_1', { ...PARAMS, to: BUYER });
+      expect(store.getState().error?.code).toBe('sender_blocked');
+      expect(store.getState().question).toBe(question);
+    });
+
+    it('asks anew of the address the merchant named, when that one needs an answer too', async () => {
+      const request = vi.fn().mockRejectedValueOnce(fromContract()).mockRejectedValueOnce(listed());
+      const store = storeOf({ request });
+      await store.getState().start('inv_1', PARAMS);
+      await store.getState().start('inv_1', { ...PARAMS, to: LISTED });
+      expect(store.getState().question).toMatchObject({
+        reason: 'special_measure',
+        destination: LISTED,
+        params: { ...PARAMS, to: LISTED },
+      });
+    });
+
+    it('ends once the refund is asked for, and the refund keeps what it was asked for with', async () => {
+      const request = vi.fn().mockRejectedValueOnce(fromContract()).mockResolvedValue(START);
+      const store = storeOf({ request });
+      await store.getState().start('inv_1', PARAMS);
+      expect(store.getState().askedWith).toBeNull();
+      const answer = { ...PARAMS, to: BUYER };
+      expect(await store.getState().start('inv_1', answer)).toBe(true);
+      expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', question: null, askedWith: answer });
+      // One asked for elsewhere says nothing of what it was asked for with
+      store.getState().resume(refund('requested'), START.instructions);
+      expect(store.getState().askedWith).toBeNull();
+    });
+
+    it('ends when the refund sent before comes back instead of a new one', async () => {
+      const kept = JSON.stringify([
+        { refundId: 'ref_1', invoiceId: 'inv_1', txHash: '0xsent', from: '0x9', instructions: START.instructions },
+      ]);
+      const handOverStorage = { getItem: () => null as string | null, setItem: vi.fn(), removeItem: vi.fn() };
+      const request = vi.fn().mockRejectedValue(fromContract());
+      const store = storeOf({ request, get: vi.fn().mockResolvedValue(refund('requested')), handOverStorage });
+      await store.getState().start('inv_1', PARAMS);
+      expect(store.getState().question).not.toBeNull();
+      handOverStorage.getItem = () => kept;
+      expect(await store.getState().start('inv_1', { ...PARAMS, to: BUYER })).toBe(true);
+      expect(store.getState()).toMatchObject({
+        question: null,
+        askedWith: null,
+        sentTransaction: { txHash: '0xsent' },
+      });
+    });
+
+    it.each([
+      ['another refund of the invoice', (store: ReturnType<typeof storeOf>) => store.getState().start('inv_1', PARAMS)],
+      [
+        'an answer about another invoice',
+        (store: ReturnType<typeof storeOf>) => store.getState().start('inv_2', { ...PARAMS, to: BUYER }),
+      ],
+      ['a look at another refund', (store: ReturnType<typeof storeOf>) => store.getState().preview('inv_1', PARAMS)],
+    ])('ends with %s, which answers nothing', async (_, ask) => {
+      const request = vi
+        .fn()
+        .mockRejectedValueOnce(fromContract())
+        .mockRejectedValue(refusal('amount_exceeds_refundable'));
+      const store = storeOf({ request, preview: vi.fn().mockRejectedValue(refusal('amount_exceeds_refundable')) });
+      await store.getState().start('inv_1', PARAMS);
+      expect(store.getState().question).not.toBeNull();
+      await ask(store);
+      expect(store.getState()).toMatchObject({ question: null, error: { code: 'amount_exceeds_refundable' } });
+    });
+
+    it.each([
+      ['dropQuestion', (store: ReturnType<typeof storeOf>) => store.getState().dropQuestion()],
+      ['reset', (store: ReturnType<typeof storeOf>) => store.getState().reset()],
+      [
+        'resume',
+        (store: ReturnType<typeof storeOf>) => store.getState().resume(refund('requested'), START.instructions),
+      ],
+    ])('ends with %s, and what was refused with it', async (_, leave) => {
+      const store = storeOf({ request: vi.fn().mockRejectedValue(fromContract()) });
+      await store.getState().start('inv_1', PARAMS);
+      leave(store);
+      expect(store.getState()).toMatchObject({ question: null, error: null });
+    });
+
+    it('leaves a failed refund where it is when its question is left', async () => {
+      const store = storeOf({ preview: vi.fn().mockRejectedValue(fromContract()) });
+      store.setState({ phase: 'failed', refund: refund('failed') });
+      await store.getState().preview('inv_1', PARAMS);
+      expect(store.getState()).toMatchObject({ phase: 'failed', question: { sender: POOL } });
+      store.getState().dropQuestion();
+      expect(store.getState()).toMatchObject({ phase: 'failed', refund: { id: 'ref_1' }, question: null });
+    });
+
+    // Confirmed for one address, a measure would be confirmed unseen for another one the same institution holds
+    it('answers with another address and nothing confirmed before, or confirms the address it was asked about', async () => {
+      const request = vi.fn().mockRejectedValue(listed({ reasons: ['fincen:example', 'merchant:listed'] }));
+      const store = storeOf({ request });
+      await store.getState().start('inv_1', { ...PARAMS, to: LISTED, confirmReasons: ['fincen:example'] });
+      const question = store.getState().question!;
+      expect(answerRefundQuestion(question, BUYER)).toEqual({ ...PARAMS, to: BUYER });
+      expect(answerRefundQuestion(question)).toEqual({
+        ...PARAMS,
+        to: LISTED,
+        confirmReasons: ['fincen:example', 'merchant:listed'],
+      });
     });
   });
 
