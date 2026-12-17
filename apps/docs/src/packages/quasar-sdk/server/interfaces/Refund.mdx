@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Refund
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:998](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L998)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1009](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1009)
 
 A refund. You send it from your wallet; Quasar verifies the transaction and issues the credit note. A refund of the
 overpaid excess (`mode` `excess`) or of an unmatched transfer (`unmatchedTransfer`) has none: neither returns money
@@ -17,7 +17,7 @@ credited all of it.
 
 > **amount**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1012](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1012)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1023](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1023)
 
 Amount in the invoice currency.
 
@@ -27,7 +27,7 @@ Amount in the invoice currency.
 
 > **assetId**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1027](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1027)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1038](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1038)
 
 CAIP-19 asset to send.
 
@@ -37,7 +37,7 @@ CAIP-19 asset to send.
 
 > **chainId**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1029](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1029)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1040](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1040)
 
 CAIP-2 chain to send on.
 
@@ -47,7 +47,7 @@ CAIP-2 chain to send on.
 
 > **confirmedAt**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1069](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1069)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1080](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1080)
 
 When it was confirmed.
 
@@ -57,7 +57,7 @@ When it was confirmed.
 
 > **createdAt**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1065](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1065)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1076](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1076)
 
 When it was asked for.
 
@@ -67,7 +67,7 @@ When it was asked for.
 
 > **creditNoteNumber**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1061](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1061)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1072](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1072)
 
 Its credit note, once confirmed or once a short refund is closed without sending the rest (`amount_short_closed`);
 none for an `excess` refund, an unmatched transfer or a payment that stayed on a corrected invoice.
@@ -78,7 +78,7 @@ none for an `excess` refund, an unmatched transfer or a payment that stayed on a
 
 > **cryptoAmount**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1018](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1018)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1029](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1029)
 
 Token amount to send, in base units.
 
@@ -88,7 +88,7 @@ Token amount to send, in base units.
 
 > **currency**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1014](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1014)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1025](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1025)
 
 Invoice currency.
 
@@ -98,7 +98,7 @@ Invoice currency.
 
 > `optional` **deliveredAmount?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1054](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1054)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1065](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1065)
 
 For a refund that arrived short (`failureReason` `amount_short` or `amount_short_closed`), the value of what
 reached the buyer in the invoice currency. Omitted for `excess` and unmatched-transfer refunds, which issue no
@@ -110,7 +110,7 @@ credit note, and from an engine that does not send it yet.
 
 > `optional` **deliveredCryptoAmount?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1048](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1048)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1059](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1059)
 
 For a refund that arrived short (`failureReason` `amount_short` or `amount_short_closed`), the token amount that
 actually reached the buyer, in base units. Absent on other refunds and from an engine that does not send it yet.
@@ -121,7 +121,7 @@ actually reached the buyer, in base units. Absent on other refunds and from an e
 
 > **failureReason**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1043](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1043)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1054](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1054)
 
 Why it failed. `amount_short_closed` marks a short refund closed without sending the rest
 ([PaymentsModule.closeShortRefund](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#closeshortrefund)): `status` stays `failed`, `deliveredCryptoAmount` and `deliveredAmount`
@@ -133,7 +133,7 @@ record what reached the buyer, and `creditNoteNumber` names the credit note when
 
 > **from**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1035](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1035)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1046](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1046)
 
 The address it was sent from.
 
@@ -143,7 +143,7 @@ The address it was sent from.
 
 > **id**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1000](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1000)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1011](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1011)
 
 Refund ID.
 
@@ -153,7 +153,7 @@ Refund ID.
 
 > **invoiceId**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1004](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1004)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1015](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1015)
 
 The invoice.
 
@@ -163,7 +163,7 @@ The invoice.
 
 > **mode**: [`RefundMode`](?path=/docs/packages-quasar-sdk-server-type-aliases-refundmode--docs)
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1016](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1016)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1027](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1027)
 
 How it was priced.
 
@@ -173,7 +173,7 @@ How it was priced.
 
 > `optional` **networkFee?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1025](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1025)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1036](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1036)
 
 What was set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds
 ([RefundParams.sendAtMost](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#sendatmost)), the most that fee can cost, in base units: `cryptoAmount` is that much less than
@@ -186,7 +186,7 @@ the refund was priced at.
 
 > **object**: `"refund"`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1002](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1002)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1013](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1013)
 
 Always `refund`.
 
@@ -196,7 +196,7 @@ Always `refund`.
 
 > **reason**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1037](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1037)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1048](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1048)
 
 Why.
 
@@ -206,7 +206,7 @@ Why.
 
 > `optional` **replacedBy?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1056](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1056)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1067](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1067)
 
 The transaction that took the place of a cancelled one, when Quasar knows it.
 
@@ -216,7 +216,7 @@ The transaction that took the place of a cancelled one, when Quasar knows it.
 
 > **status**: `"requested"` \| `"submitted"` \| `"confirmed"` \| `"failed"` \| `"withdrawn"`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1010](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1010)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1021](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1021)
 
 `requested` (waits for its transaction), `submitted`, `confirmed`, `failed`, or `withdrawn` (taken back before
 anything was sent for it). An engine without the status `withdrawn` says `failed` with `failureReason` `withdrawn`
@@ -228,7 +228,7 @@ for a refund taken back.
 
 > **to**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1031](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1031)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1042](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1042)
 
 The payer's address: refunds go back to it.
 
@@ -238,7 +238,7 @@ The payer's address: refunds go back to it.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1033](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1033)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1044](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1044)
 
 The refund transaction, once submitted.
 
@@ -248,7 +248,7 @@ The refund transaction, once submitted.
 
 > **unmatchedTransfer**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1063](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1063)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1074](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1074)
 
 The unmatched transfer it returns to its sender ([UnmatchedTransfer](?path=/docs/packages-quasar-sdk-server-interfaces-unmatchedtransfer--docs)), or `null` for a refund of the invoice.
 
@@ -258,6 +258,6 @@ The unmatched transfer it returns to its sender ([UnmatchedTransfer](?path=/docs
 
 > `optional` **updatedAt?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1067](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1067)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1078](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1078)
 
 When it last changed; absent from an engine that does not send it yet.

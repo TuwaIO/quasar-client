@@ -391,14 +391,14 @@ export class PaymentsModule {
    *   came from a contract, give `to`, and `special_measure` or `merchant_list` when a FinCEN special measure or the
    *   app's own list names the address, `details.destination`: give another one in `to`, or ask again with
    *   `details.reasons` as `confirmReasons`), `refund_destination_invalid` (400: `to` is not an address of the network
-   *   of the payment), `nothing_overpaid`, `excess_refunded` or `excess_refund_under_way` (409, `details.refundId`) for the excess, `refund_may_have_landed`
-   *   (409: an earlier refund's transaction may have reached the buyer; check it), `sender_sanctioned` (409: a
-   *   sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, and
-   *   with AML off an earlier screening of the app that found the wallet on one refuses until screening is on again;
-   *   `details.sender`, `details.reasons`), `sender_blocked` (409: AML blocks the address the refund would go to;
-   *   `details.reason` `sanctions` when a sanctions list names it, in either mode that screens),
-   *   `screening_unavailable` (409: a wallet could not be screened as the app's AML mode needs; try again later), a
-   *   timeout or a network error.
+   *   of the payment), `nothing_overpaid`, `excess_refunded` or `excess_refund_under_way` (409, `details.refundId`) for
+   *   the excess, `refund_may_have_landed` (409: an earlier refund's transaction may have reached the buyer; check it),
+   *   `sender_sanctioned` (409: a sanctions list names a wallet that sent the payment, so no refund of it goes to any
+   *   address while it does, and with AML off an earlier screening of the app that found the wallet on one refuses
+   *   until screening is on again; `details.sender`, `details.reasons`), `sender_blocked` (409: AML blocks the address
+   *   the refund would go to; `details.reason` `sanctions` when a sanctions list names it, in either mode that
+   *   screens), `screening_unavailable` (409: a wallet could not be screened as the app's AML mode needs; try again
+   *   later), a timeout or a network error.
    */
   async refund(invoiceId: string, params: RefundParams = {}, options?: CreateOptions): Promise<RefundStart> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/refunds`, {
@@ -535,15 +535,16 @@ export class PaymentsModule {
    *   for a transfer in the network's coin sent back from the invoice address that got it, the most the address can
    *   send after the gas it pays from what it holds, as {@link RefundParams.sendAtMost}.
    * @returns The refund and what to send where.
-   * @throws {QuasarSDKError} `send_at_most_coin_only` (`sendAtMost` for a token) or `refund_destination_invalid` (`to` is
-   *   not an address of the network of the transfer) (400); `unmatched_transfer_not_found` (404); `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list
-   *   names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them, and
-   *   with AML off the screening kept when it was held decides until screening is on again), `sender_blocked` (AML
-   *   blocks the address it would go to, or held it for a GoPlus signal or no reason named), `screening_unavailable` (a
-   *   wallet could not be screened as the app's AML mode needs; try again later), `refund_destination_required` (as for
-   *   {@link PaymentsModule.refund}: give `to`, or ask again with `details.reasons` as `confirmReasons`) or
-   *   `nothing_left_after_fee` (what the address can send after the fee is worth less than a cent) (409); a timeout or a
-   *   network error.
+   * @throws {QuasarSDKError} `send_at_most_coin_only` (`sendAtMost` for a token) or `refund_destination_invalid` (`to`
+   *   is not an address of the network of the transfer) (400); `unmatched_transfer_not_found` (404);
+   *   `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list names a
+   *   wallet that sent it, whatever address it would go to; it goes back once the list names none of them, and with AML
+   *   off the screening kept when it was held decides until screening is on again), `sender_blocked` (AML blocks the
+   *   address it would go to, or held it for a GoPlus signal or no reason named), `screening_unavailable` (a wallet
+   *   could not be screened as the app's AML mode needs; try again later), `refund_destination_required` (as for {@link
+   *   PaymentsModule.refund}: give `to`, or ask again with `details.reasons` as `confirmReasons`) or
+   *   `nothing_left_after_fee` (what the address can send after the fee is worth less than a cent) (409); a timeout or
+   *   a network error.
    */
   async refundUnmatchedTransfer(
     unmatchedTransferId: string,
