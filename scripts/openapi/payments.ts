@@ -98,19 +98,24 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         .catchall(z.unknown()),
     })
     .openapi('PaymentsError', {
-      description: 'A refused Payments call: `{ error: { code, message, issues?, … } }` with its HTTP status.',
+      description:
+        'A refused Payments call: `{ error: { code, message, issues?, … } }` with its HTTP status. What the responses call `details.<field>` is a field of `error` itself, next to `code`; a `QuasarSDKError` of `@tuwaio/quasar-sdk` holds these fields in `details`.',
     });
   registry.register('PaymentsError', PaymentsError);
   const refused = (description: string) => ({
     description,
     content: { 'application/json': { schema: PaymentsError } },
   });
-  // The engine checks the key and the app before the Payments API answers, and refuses in the NestJS shape
+  // The engine checks the key and the app before the Payments API answers, and refuses in the shape of its other routes
   const KeyRefusal = z
     .object({
       statusCode: z.number().int(),
-      error: z.string(),
-      message: z.string(),
+      code: z.string().openapi({
+        description:
+          'Stable code to branch on. `401`: `missing_api_key`, `invalid_api_key`, `organization_not_found`. `403`: `public_key_read_only`, `app_disabled`, `app_deleting`, `ip_not_allowed`, `origin_not_allowed`, `data_processing_required`. `429`: `rate_limited`, `too_many_invalid_keys`, `node_daily_limit`. `503`: `quota_unavailable`, `rate_limiter_unavailable`, `temporarily_unavailable`.',
+      }),
+      error: z.string().openapi({ description: 'The phrase of the status, for example `Forbidden`.' }),
+      message: z.string().openapi({ description: 'What happened and what to do.' }),
     })
     .openapi('KeyRefusal', {
       description:
@@ -764,7 +769,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         z.object({
           id: z.string(),
           seq: z.number(),
-          type: z.string(),
+          type: z.string().openapi({
+            description:
+              'What happened, for example `invoice.issued`, `quote.locked`, `payer.confirmed`, `aml.screened`, `payment.verified`, `invoice.paid`, `receipt.issued` or `email.skipped`. Quasar adds types: pass over one you do not know.',
+          }),
           data: z.unknown(),
           actor: z.string(),
           chainId: z.string().nullable(),
@@ -955,11 +963,17 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     }),
   });
   const json = <T extends z.ZodType>(schema: T) => ({ content: { 'application/json': { schema } } });
+  const NOT_CHECKED =
+    '`quota_unavailable`, `rate_limiter_unavailable`, `temporarily_unavailable`: the node cannot check the key, the limits or the quota right now, and nothing was done. Try again in a moment.';
+  const unavailable = (codes?: string) => ({
+    description: codes ? `${codes} ${NOT_CHECKED}` : NOT_CHECKED,
+    content: { 'application/json': { schema: z.union([PaymentsError, KeyRefusal]) } },
+  });
   const forbidden = (codes: string) => ({
     description: `${codes}; or a \`KeyRefusal\` of the key or the app.`,
     content: { 'application/json': { schema: z.union([PaymentsError, KeyRefusal]) } },
   });
-  const QuotaRefusal = z.object({ code: z.literal('quota_exhausted'), message: z.string() }).openapi('QuotaRefusal', {
+  const QuotaRefusal = KeyRefusal.extend({ code: z.literal('quota_exhausted') }).openapi('QuotaRefusal', {
     description:
       "The organization's quota is used up. The reads (`GET`) and `POST /refunds/{id}/submit` (a refund your wallet already sent) of the secret key of a payments app are answered anyway.",
   });
@@ -972,7 +986,12 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     429: {
       description: 'Too many requests per second. No daily limit of Quasar Cloud refuses this request.',
     },
+    503: unavailable(),
   };
+  // What starts new business of the organization waits for its agreement on data and for TUWA where it reviews the country
+  const newBusiness = forbidden(
+    "`secret_key_required` (a public key), `not_a_payments_app`, `payments_disabled` (the node does not run Payments for the organization), `data_processing_required` (an owner accepts the Data Processing Addendum in the dashboard first), `payments_country_required`, `payments_review_required`, `payments_request_required`, `payments_country_not_supported` (what the organization's country needs before Payments opens: the message says what to do, with `details.country`, `details.region` and `details.reason` where they help)",
+  );
   // The daily limits refuse only what issues, corrects or prices something new, or replaces a link again; a read, a
   // refund, a cancellation and the acceptance of a payment on review are never refused for the day
   const DAILY_LIMIT =
@@ -1027,12 +1046,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: {
         201: { description: 'The invoice, its checkout token and payment page.', ...json(InvoiceWithCheckout) },
         400: refused(
-          '`invalid_request` with `issues` (one for `lineItems` when the text the invoice prints is over 20,000 characters), `seller_details_missing`, `buyer_reference_required`, `invalid_idempotency_key`…',
+          '`invalid_request` with `issues` (one for `lineItems` when the text the invoice prints is over 20,000 characters), `invalid_lines`, `seller_details_missing`, `buyer_reference_required`, `buyer_tax_id_required` (a reverse charge without it), `exemption_reason_required` (a line of category `E` without one), `invalid_idempotency_key`.',
         ),
-        503: refused(
-          `\`documents_busy\`: another document of the series is being numbered; retry with the same \`Idempotency-Key\`. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. A request repeated with the same \`Idempotency-Key\` still answers with the invoice issued before. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
+        409: refused(
+          "`idempotency_mismatch`: the `Idempotency-Key` issued an invoice with another amount or currency (`details.invoiceId`, `details.number`), so send a new key for a new invoice; `seller_country_mismatch`: the seller's country in the settings of the app is not the country of the organization (`details.country`, `details.sellerCountry`).",
         ),
         ...common,
+        403: newBusiness,
+        503: unavailable(
+          `\`documents_busy\`: another document of the series is being numbered; retry with the same \`Idempotency-Key\`. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. A request repeated with the same \`Idempotency-Key\` still answers with the invoice issued before. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
+        ),
         ...dailyPayLinks,
       },
     },
@@ -1126,15 +1149,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           description: 'The new invoice (with its checkout while open) and the replaced one.',
           ...json(InvoiceCorrection),
         },
-        400: invalid(),
+        400: invalid('`seller_details_missing` and the other codes of `POST /invoices` about what an invoice needs'),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          '`invoice_not_correctable`, `invoice_replaced` (correct its replacement), `document_not_issued`, `invoice_processing`.',
-        ),
-        503: refused(
-          `\`document_pending\`: the document of the invoice is still being issued (waited for up to 5 seconds); \`documents_busy\`: another document of the series is being numbered. Try again. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
+          '`invoice_not_correctable`, `invoice_replaced` (correct its replacement), `document_not_issued`, `invoice_processing`, `refund_unsettled` (a refund of the invoice is under way, or failed and may have reached the buyer: settle it first, `details.refundId`), `seller_country_mismatch` (as for `POST /invoices`).',
         ),
         ...common,
+        403: newBusiness,
+        503: unavailable(
+          `\`document_pending\`: the document of the invoice is still being issued (waited for up to 5 seconds); \`documents_busy\`: another document of the series is being numbered. Try again. \`invoices_paused\`: the node has paused its payment pages, as its database reached the size its operator set, and issues or corrects no invoice meanwhile. Ask again after \`Retry-After\` (300 seconds): the pause ends by itself once the database is under 95% of that size.`,
+        ),
         ...dailyPayLinks,
       },
     },
@@ -1163,7 +1187,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     '/invoices/{id}/events',
     'Invoices',
     'Read the ledger',
-    'Every step of the invoice, chained by hashes, oldest first, up to 100 a page. A `payment.submitted` step with `aside: true` in its `data` is a transfer that pays nothing of the invoice, such as dust or another asset: the payment page does not tell the buyer of it.',
+    'Every step of the invoice, chained by hashes, oldest first, up to 100 a page. A `payment.submitted` step with `aside: true` in its `data` is a transfer that pays nothing of the invoice, such as dust or another asset: the payment page does not tell the buyer of it. An `aml.screened` step is a screening of a wallet, while the app screens them: before a quote (`data.stage` `quote`: the first one of a wallet on a payment link and each change of its result, 20 steps a link at most) and of the wallets a payment came from (`payment`). Its `data` names the wallet (`account`), the result (`status`: `passed`, `flagged`, `blocked` or `failed`, when a source did not answer) and why (`reasons`, such as `ofac:sanctioned`, `fincen:<measure>`, `merchant:listed` or `goplus:<signal>`); it is sent as no webhook.',
     {
       request: {
         params: idParam('id', 'Invoice ID.'),
@@ -1252,10 +1276,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: {
         200: file('The file.'),
         404: refused('`invoice_not_found`, `document_not_found`.'),
-        503: refused(
+        ...common,
+        503: unavailable(
           '`document_pending`: the document is still being issued (waited for up to 5 seconds); ask again in a few seconds.',
         ),
-        ...common,
       },
     },
   );
@@ -1270,6 +1294,28 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: { 200: file('The file.'), 404: refused('`document_not_found`.'), ...common },
     },
   );
+  // What the screening of the address a refund goes to leaves to the merchant: the engine refuses the refund until they
+  // confirm every one of these reasons
+  const confirmReasonsField = () =>
+    z.array(z.string().max(80)).max(20).optional().openapi({
+      description:
+        "What you send the refund in spite of: every one of the `details.reasons` of a `refund_destination_required` whose `details.reason` is `special_measure` or `merchant_list`. `fincen:<measure>`: TUWA attributes the address to an institution under that FinCEN special measure; `merchant:listed`: it is on the app's own list of addresses it takes no money from. A sanction or a GoPlus signal cannot be confirmed.",
+    });
+  const destinationField = (contract: string) =>
+    z
+      .string()
+      .optional()
+      .openapi({
+        description: `Where it goes instead of ${contract} (\`refund_destination_required\` with \`details.reason\` \`sender_is_contract\`). An address of the network of the payment.`,
+      });
+  const destinationRequired = (from: string) =>
+    `\`refund_destination_required\`: \`details.reason\` says why. \`sender_is_contract\`: ${from} came from a contract (\`details.sender\`), give \`to\`. \`special_measure\` or \`merchant_list\`: AML in \`block\` mode, and a FinCEN special measure or the app's own list names the address the refund would go to (\`details.destination\`, with \`details.reasons\`, \`details.measures\` and \`details.listedAt\`); give another address in \`to\`, or confirm the refund to this one with \`confirmReasons\``;
+  const DESTINATION_INVALID = '`refund_destination_invalid` (`to` is not an address of the network of the payment)';
+  const REFUND_UNPRICED =
+    '`price_unavailable`: no fresh price for the refund now; `chain_unavailable`: the network could not be read to tell whether the sender is a contract. Try again later, or give `to` for the second.';
+  const SENDER_UNREADABLE =
+    '`chain_unavailable`: the network could not be read to tell whether the sender is a contract; try again later, or give `to`';
+
   route(
     'post',
     '/invoices/{id}/refunds/preview',
@@ -1292,22 +1338,23 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
                 description: `\`fiat_value\` (default), \`exact_received\` (the whole payment as received, less the overpaid excess already sent back) or \`excess\` (all of the overpaid excess left, as received, outside what the invoice may refund). ${lessFeeSentence}`,
               }),
             reason: z.string().optional(),
-            to: z.string().optional().openapi({
-              description:
-                'Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).',
-            }),
+            to: destinationField('the wallet that paid: needed when that sender is a contract'),
             sendAtMost: sendAtMostField(),
+            confirmReasons: confirmReasonsField(),
           }),
         ),
       },
       responses: {
         200: { description: 'What the refund would send.', ...json(RefundPreview) },
-        400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`, `send_at_most_coin_only`'),
+        400: invalid(
+          `\`amount_exceeds_refundable\`, \`review_refund_must_be_whole\`, \`send_at_most_coin_only\`, ${DESTINATION_INVALID}`,
+        ),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`, `sender_blocked`: the AML check blocks the wallet the refund would go to (`details.reason` `sanctions` when a sanctions list names it, in either mode that screens); `sender_sanctioned`: a sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, in either mode that screens, and with AML off while an earlier screening of the app found it on one (`details.sender`, `details.reasons`); `screening_unavailable`: a wallet could not be screened as the app's AML mode needs, try again later; `refund_destination_required`; `nothing_overpaid`, `excess_refunded`, `excess_refund_under_way` (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent; as the refund would be.",
+          `\`invoice_not_refundable\`, \`invoice_replaced\`, \`exact_refund_needs_whole_invoice\`, \`payment_unknown\`, \`sender_blocked\`: the AML check blocks the wallet the refund would go to (\`details.reason\` \`sanctions\` when a sanctions list names it, in either mode that screens); \`sender_sanctioned\`: a sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, in either mode that screens, and with AML off while an earlier screening of the app found it on one (\`details.sender\`, \`details.reasons\`); \`screening_unavailable\`: a wallet could not be screened as the app's AML mode needs, try again later; ${destinationRequired('the payment')}; \`nothing_overpaid\`, \`excess_refunded\`, \`excess_refund_under_way\` (\`details.refundId\`); \`refund_may_have_landed\` (\`details.refundId\`); \`method_not_priced\`, \`price_no_rpc\`; \`nothing_left_after_fee\`: what the sender can send after the network fee is worth less than a cent; as the refund would be.`,
         ),
         ...common,
+        503: unavailable(REFUND_UNPRICED),
       },
     },
   );
@@ -1339,22 +1386,23 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
                 description: `\`fiat_value\` (default), \`exact_received\` (the whole payment as received, less the overpaid excess already sent back) or \`excess\` (all of the overpaid excess left, as received, outside what the invoice may refund). ${lessFeeSentence}`,
               }),
             reason: z.string().optional(),
-            to: z.string().optional().openapi({
-              description:
-                'Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).',
-            }),
+            to: destinationField('the wallet that paid: needed when that sender is a contract'),
             sendAtMost: sendAtMostField(),
+            confirmReasons: confirmReasonsField(),
           }),
         ),
       },
       responses: {
         201: { description: 'The refund and what to send where.', ...json(RefundStart) },
-        400: invalid('`amount_exceeds_refundable`, `review_refund_must_be_whole`, `send_at_most_coin_only`'),
+        400: invalid(
+          `\`amount_exceeds_refundable\`, \`review_refund_must_be_whole\`, \`send_at_most_coin_only\`, ${DESTINATION_INVALID}`,
+        ),
         404: refused('`invoice_not_found`.'),
         409: refused(
-          "`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`: the payment to refund is not known; `sender_blocked`: the AML check blocks the wallet the refund would go to (`details.reason` `sanctions` when a sanctions list names it, in either mode that screens); `sender_sanctioned`: a sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, in either mode that screens, and with AML off while an earlier screening of the app found it on one (`details.sender`, `details.reasons`); `screening_unavailable`: a wallet could not be screened as the app's AML mode needs, try again later; `refund_top_up_waiting`: a top-up of a short refund waits for its transaction; `idempotency_key_reused`: the key was used for another invoice, mode or amount; `refund_not_waiting`: the key was used for a refund already sent, finished, failed or taken back (`details.refund`): a new refund needs a new key; `refund_destination_required`: the payment came from a contract, give `to`; `nothing_overpaid`: `excess` of an invoice that was not overpaid; `excess_refunded`: the overpaid excess went back already; `excess_refund_under_way`: a refund of the excess waits for its transaction (`details.refundId`), also for `exact_received` meanwhile; `refund_may_have_landed`: an earlier refund's transaction may have reached the buyer, check it (`details.refundId`); `nothing_left_after_fee`: what the sender can send after the network fee is worth less than a cent.",
+          `\`invoice_not_refundable\`, \`invoice_replaced\`: a correction replaced the invoice, refund the one that replaced it (\`details.replacedBy\`); \`exact_refund_needs_whole_invoice\`, \`payment_unknown\`: the payment to refund is not known; \`sender_blocked\`: the AML check blocks the wallet the refund would go to (\`details.reason\` \`sanctions\` when a sanctions list names it, in either mode that screens); \`sender_sanctioned\`: a sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, in either mode that screens, and with AML off while an earlier screening of the app found it on one (\`details.sender\`, \`details.reasons\`); \`screening_unavailable\`: a wallet could not be screened as the app's AML mode needs, try again later; \`refund_top_up_waiting\`: a top-up of a short refund waits for its transaction; \`idempotency_key_reused\`: the key was used for another invoice, mode or amount; \`refund_not_waiting\`: the key was used for a refund already sent, finished, failed or taken back (\`details.refund\`): a new refund needs a new key; ${destinationRequired('the payment')}; \`nothing_overpaid\`: \`excess\` of an invoice that was not overpaid; \`excess_refunded\`: the overpaid excess went back already; \`excess_refund_under_way\`: a refund of the excess waits for its transaction (\`details.refundId\`), also for \`exact_received\` meanwhile; \`refund_may_have_landed\`: an earlier refund's transaction may have reached the buyer, check it (\`details.refundId\`); \`method_not_priced\`, \`price_no_rpc\`: the refund cannot be priced, as for \`POST /quotes\`; \`nothing_left_after_fee\`: what the sender can send after the network fee is worth less than a cent.`,
         ),
         ...common,
+        503: unavailable(REFUND_UNPRICED),
       },
     },
   );
@@ -1407,22 +1455,21 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         params: idParam('id', 'Unmatched transfer ID.'),
         body: json(
           z.object({
-            to: z.string().optional().openapi({
-              description:
-                'Where it goes instead of its sender: needed when a contract sent it (`refund_destination_required`).',
-            }),
+            to: destinationField('its sender: needed when a contract sent it'),
             sendAtMost: sendAtMostField(),
+            confirmReasons: confirmReasonsField(),
           }),
         ),
       },
       responses: {
         201: { description: 'The refund and what to send where.', ...json(RefundStart) },
-        400: invalid('`send_at_most_coin_only`'),
+        400: invalid(`\`send_at_most_coin_only\`, ${DESTINATION_INVALID}`),
         404: refused('`unmatched_transfer_not_found`.'),
         409: refused(
-          "`unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them, and with AML off the screening kept when it was held decides until screening is on again: `details.sender`, `details.reasons`), `sender_blocked` (AML blocks the address it would go to, or held it for a GoPlus signal or no reason named), `screening_unavailable` (a wallet could not be screened as the app's AML mode needs; try again later), `refund_destination_required`, `nothing_left_after_fee`.",
+          `\`unmatched_transfer_not_refundable\` (it is not \`awaiting_refund\`), \`sender_sanctioned\` (a sanctions list names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them, and with AML off the screening kept when it was held decides until screening is on again: \`details.sender\`, \`details.reasons\`), \`sender_blocked\` (AML blocks the address it would go to, or held it for a GoPlus signal or no reason named), \`screening_unavailable\` (a wallet could not be screened as the app's AML mode needs; try again later), \`refund_may_have_landed\` (an earlier refund of it may have reached its sender, check it: \`details.refundId\`), \`nothing_left_after_fee\`; ${destinationRequired('the transfer')}.`,
         ),
         ...common,
+        503: unavailable(`${SENDER_UNREADABLE}.`),
       },
     },
   );
@@ -1512,9 +1559,11 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         200: { description: 'The price.', ...json(PaymentQuote) },
         400: invalid(),
         404: refused('`method_not_found`.'),
-        409: refused('`method_not_priced`: the method has no price source.'),
-        503: refused('`price_unavailable`: no fresh price now.'),
+        409: refused(
+          "`method_not_priced`: the method has no price source; `price_no_rpc`: the price is read on a network the app has no RPC endpoint for (`details.network`), so asking again changes nothing until you add one in the app's Settings, as the message says.",
+        ),
         ...common,
+        503: unavailable('`price_unavailable`: no fresh price now.'),
         ...dailyUnits,
       },
     },
@@ -1952,6 +2001,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // over already goes on (`submit`, `paymaster`)
   const checkoutPaused =
     '`checkout_paused`: the node has paused new payments, as its database reached the size its operator set. A payment handed over already still goes on (`submit`). Ask again after `Retry-After` (300 seconds): the pause ends by itself once the database is under 95% of that size.';
+  // What starts a payment is refused while the seller takes none; a payment sent already and the reads are not
+  const SELLER_CLOSED =
+    '`app_disabled` (the app is switched off), `data_processing_required`, `payments_country_required`, `payments_review_required`, `payments_request_required`, `payments_country_not_supported`: the seller takes no new payments now, and the buyer can do nothing about it. A payment sent already is still taken (`submit`)';
   const checkoutErrors = {
     404: refused('`checkout_not_found`: a wrong or replaced token.'),
     403: refused('`origin_not_allowed`, `payments_disabled`.'),
@@ -1989,14 +2041,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         200: { description: 'The quote and its payment instructions.', ...json(CheckoutQuote) },
         400: invalid('`payer_required`, `payer_chain_mismatch`'),
         409: refused(
-          '`payer_mismatch` (the rest of an underpaid invoice is paid from the wallet that paid first; `originWallet` names it), `rest_method_mismatch` (and with the method that paid first; `methodId` names it), `buyer_required`, `consent_required` (a required consent without `consentGiven: true`), `payer_proof_required` (the EVM wallet has not confirmed the invoice: `payer-proof` first; `payer` names it), `invoice_expired`, `invoice_processing`, `invoice_not_payable`, `amount_out_of_range`, `method_not_priced`, `payment_on_its_way` (a payment of the invoice is being followed: wait for it, the quote it pays stays), `native_from_contract` (a smart wallet cannot pay in this coin: choose a token), `payer_is_recipient` (the payer is the wallet the method is paid to: its transfer would pay nothing), `too_many_payments` (the invoice was handed 50 transactions already: the buyer contacts the seller, before any money moves), `payee_unsigned` (the wallet of the receiving address has not signed its payout record yet: the merchant signs it in the dashboard, or in the admin panel of a self-hosted node), `too_many_quotes` (the link was priced 50 times, before the wallet is screened or the invoice priced: the seller gives a new link, `POST /invoices/{id}/checkout`, which quotes again).',
+          '`payer_mismatch` (the rest of an underpaid invoice is paid from the wallet that paid first; `originWallet` names it), `rest_method_mismatch` (and with the method that paid first; `methodId` names it), `buyer_required`, `consent_required` (a required consent without `consentGiven: true`), `payer_proof_required` (the EVM wallet has not confirmed the invoice: `payer-proof` first; `payer` names it), `invoice_expired`, `invoice_processing`, `invoice_not_payable`, `amount_out_of_range`, `method_not_priced`, `price_no_rpc` (the price is read on a network the app has no RPC endpoint for), `no_rpc` (the app has no RPC endpoint for the network of the method, so Quasar would not see the payment; the checkout offers no such method), `testnet_required` (an invoice of a test app is paid on a test network only), `mainnet_required` (one of a live app on a main network only), `receiving_keys_changed` (the seller turned invoice addresses off meanwhile: ask for the quote again), `payment_on_its_way` (a payment of the invoice is being followed: wait for it, the quote it pays stays), `native_from_contract` (a smart wallet cannot pay in this coin: choose a token), `payer_is_recipient` (the payer is the wallet the method is paid to: its transfer would pay nothing), `too_many_payments` (the invoice was handed 50 transactions already: the buyer contacts the seller, before any money moves), `payee_unsigned` (the wallet of the receiving address has not signed its payout record yet: the merchant signs it in the dashboard, or in the admin panel of a self-hosted node), `too_many_quotes` (the link was priced 50 times, before the wallet is screened or the invoice priced: the seller gives a new link, `POST /invoices/{id}/checkout`, which quotes again).',
         ),
         503: refused(
           `\`screening_unavailable\` (AML in \`block\` mode while a source is down), \`price_unavailable\`. ${checkoutPaused}`,
         ),
         ...checkoutErrors,
         404: refused('`checkout_not_found`, `method_not_found`.'),
-        403: refused('`payer_blocked` (AML), `payer_not_expected`, `origin_not_allowed`.'),
+        403: refused(
+          `\`payer_blocked\` (AML), \`payer_not_expected\`, \`origin_not_allowed\`, \`payments_disabled\`; ${SELLER_CLOSED}.`,
+        ),
       },
     },
   );
@@ -2038,7 +2092,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     ),
     ...checkoutErrors,
     403: refused(
-      '`payer_not_expected` (the merchant expects another wallet), `data_processing_required`, `origin_not_allowed`, `payments_disabled`.',
+      `\`payer_not_expected\` (the merchant expects another wallet), \`origin_not_allowed\`, \`payments_disabled\`; ${SELLER_CLOSED}.`,
     ),
   };
   checkout(
@@ -2116,6 +2170,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           `\`documents_busy\`: another document of the series is being numbered; try again. ${checkoutPaused}`,
         ),
         ...checkoutErrors,
+        403: refused(`\`origin_not_allowed\`, \`payments_disabled\`; ${SELLER_CLOSED}.`),
         429: refused('`rate_limited`: 10 quotes and buyer details a minute per invoice, 120 calls a minute per token.'),
       },
     },
@@ -2150,7 +2205,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         },
         400: invalid('`invalid_transaction`, `sender_required`'),
         409: refused(
-          "`quote_required`; `too_many_pending`: the invoice already has 3 unconfirmed transactions, wait until one is confirmed or fails; `tx_already_used`: Quasar tracks the transaction for another invoice of the app (this invoice's claim is recorded, see above): not a refusal of the payment, so never offer a second one for it; `too_many_payments`: the invoice was handed 50 transactions already: Quasar keeps the hash in the ledger for the merchant (`payment.handover_refused`) and follows it no more, so never offer a second payment; the buyer contacts the seller.",
+          "`quote_required`; `too_many_pending`: the invoice already has 3 unconfirmed transactions, wait until one is confirmed or fails; `tx_already_used`: Quasar tracks the transaction for another invoice of the app (this invoice's claim is recorded, see above): not a refusal of the payment, so never offer a second one for it; `too_many_payments`: the invoice was handed 50 transactions already: Quasar keeps the hash in the ledger for the merchant (`payment.handover_refused`) and follows it no more, so never offer a second payment; the buyer contacts the seller; `not_a_payment`: the transaction is the seller's own collection or refund from an invoice address.",
+        ),
+        503: refused(
+          '`tracking_unavailable`: the payment is on record and waits to be followed. Hand the same transaction over again shortly; never offer a second payment.',
         ),
         ...checkoutErrors,
       },
@@ -2190,6 +2248,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           '`gasless_unavailable` (`details.reason` `erc6492_signature` for a wallet not deployed yet, `chain_unavailable` when the network could not be read: try again), `already_relayed`, `quote_required`.',
         ),
         ...checkoutErrors,
+        403: refused(`\`origin_not_allowed\`, \`payments_disabled\`; ${SELLER_CLOSED}.`),
         503: refused(checkoutPaused),
         429: refused(
           "`sponsorship_limit` (the gas the merchant sponsors per invoice or day is used up: pay with a normal transfer), `rate_limited` (also past 5 checks of a smart wallet's signature a minute per invoice and IP address, or 300 a minute per app, counted together with `payer-proof`: wait a minute, then try again), `too_many_payers` (`details.reason` `confirmations`: more than 10 wallet confirmations on this payment link).",
@@ -2212,6 +2271,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         200: { description: 'The JSON-RPC answer.', ...json(z.record(z.string(), z.unknown())) },
         400: invalid(),
         ...checkoutErrors,
+        403: refused(`\`payments_disabled\`; ${SELLER_CLOSED}.`),
       },
     },
   );
@@ -2285,6 +2345,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: {
         200: { description: 'The event stream.', content: { 'text/event-stream': { schema: StatusEvent } } },
         ...checkoutErrors,
+        429: refused(
+          '`too_many_streams`: an invoice has 5 streams open already, or the visitor, the app or the node has as many as it may; read the checkout instead (`GET /checkout/{token}`). `rate_limited`: 120 calls a minute per token.',
+        ),
       },
     },
   );
