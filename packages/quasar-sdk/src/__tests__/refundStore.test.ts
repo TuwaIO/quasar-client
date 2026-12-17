@@ -635,9 +635,21 @@ describe('createRefundStore', () => {
       const answer = { ...PARAMS, to: BUYER };
       expect(await store.getState().start('inv_1', answer)).toBe(true);
       expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', question: null, askedWith: answer });
-      // One asked for elsewhere says nothing of what it was asked for with
+      // Read again before its window opens, it is the same refund, with the same answer
       store.getState().resume(refund('requested'), START.instructions);
+      expect(store.getState().askedWith).toEqual(answer);
+      // One asked for elsewhere says nothing of what it was asked for with
+      store.getState().resume(refund('requested', { id: 'ref_2' }), START.instructions);
       expect(store.getState().askedWith).toBeNull();
+    });
+
+    it('is told what a refund was asked for with, by the app that asked for it', () => {
+      const store = storeOf({});
+      store.getState().resume(refund('requested'), START.instructions, { to: BUYER });
+      expect(store.getState().askedWith).toEqual({ to: BUYER });
+      // What the app says now stands over what the store knew
+      store.getState().resume(refund('requested'), START.instructions, {});
+      expect(store.getState().askedWith).toEqual({});
     });
 
     it('ends when the refund sent before comes back instead of a new one', async () => {
@@ -656,6 +668,21 @@ describe('createRefundStore', () => {
         askedWith: null,
         sentTransaction: { txHash: '0xsent' },
       });
+    });
+
+    it('ends when Quasar had recorded the refund sent before after all, and follows that one', async () => {
+      const handOverStorage = { getItem: () => null as string | null, setItem: vi.fn(), removeItem: vi.fn() };
+      const request = vi.fn().mockRejectedValue(fromContract());
+      const store = storeOf({ request, get: vi.fn().mockResolvedValue(refund('submitted')), handOverStorage });
+      await store.getState().start('inv_1', PARAMS);
+      expect(store.getState().question).not.toBeNull();
+      handOverStorage.getItem = () =>
+        JSON.stringify([
+          { refundId: 'ref_1', invoiceId: 'inv_1', txHash: '0xsent', from: '0x9', instructions: START.instructions },
+        ]);
+      expect(await store.getState().start('inv_1', { ...PARAMS, to: BUYER })).toBe(true);
+      expect(store.getState()).toMatchObject({ phase: 'confirming', question: null, askedWith: null });
+      store.getState().stopFollowing();
     });
 
     it.each([

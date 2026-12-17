@@ -1038,7 +1038,10 @@ export interface Refund {
   assetId: string;
   /** CAIP-2 chain to send on. */
   chainId: string;
-  /** The payer's address: refunds go back to it. */
+  /**
+   * Where it goes: the address that paid (or sent the unmatched transfer), or the one the merchant named instead
+   * ({@link RefundParams.to}).
+   */
   to: string;
   /** The refund transaction, once submitted. */
   txHash: string | null;
@@ -1184,7 +1187,7 @@ export interface RefundStart {
     chainId: string;
     /** CAIP-19 asset. */
     assetId: string;
-    /** Recipient: the payer. */
+    /** Recipient: `to` of the refund. Send to no other address, the payer's included. */
     to: string | null;
     /** Amount in base units. */
     amount: string;

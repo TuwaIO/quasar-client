@@ -373,7 +373,8 @@ export class PaymentsModule {
 
   /**
    * Asks for a refund of a paid invoice or one that needs review (`POST /v1/payments/invoices/:id/refunds`). Send the
-   * returned amount from your wallet to the payer, then pass the transaction to {@link PaymentsModule.submitRefund}.
+   * returned amount from your wallet to `instructions.to`, then pass the transaction to
+   * {@link PaymentsModule.submitRefund}.
    *
    * @param invoiceId - The invoice.
    * @param params - Amount (everything left when omitted), mode (`excess`: the overpaid excess alone), reason, and, when

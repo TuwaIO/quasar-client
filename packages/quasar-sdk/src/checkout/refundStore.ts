@@ -68,7 +68,7 @@ export interface RefundState {
   phase: RefundPhase;
   /** The refund, once asked for. */
   refund: Refund | null;
-  /** What to send where: chain, asset, recipient (the payer) and amount in base units. */
+  /** What to send where: chain, asset, recipient (`to` of the refund) and amount in base units. */
   instructions: RefundStart['instructions'] | null;
   /** Why the last action failed; cleared by the next one. */
   error: CheckoutError | null;
@@ -82,8 +82,9 @@ export interface RefundState {
   question: RefundQuestion | null;
   /**
    * What {@link RefundState.refund} was asked for with through {@link RefundState.start}, the merchant's answer to
-   * {@link RefundState.question} included: the same refund asked for again after it failed needs the same answer.
-   * `null` for a refund that came back or was continued with {@link RefundState.resume}.
+   * {@link RefundState.question} included: the same refund asked for again after it failed needs the same answer, and a
+   * page knows by it whose address `to` of the refund is. `null` while nobody told this store, as Quasar does not say it:
+   * a refund that came back, or one continued with {@link RefundState.resume} without it.
    */
   askedWith: RefundParams | null;
   /**
@@ -114,8 +115,10 @@ export interface RefundState {
    *
    * @param refund - The refund, `requested`.
    * @param instructions - What to send, as `request` returned it.
+   * @param askedWith - What it was asked for with, when the app knows: it asked for the refund itself. Left out, the store
+   *   keeps what it knows of this refund, and has `null` for another one ({@link RefundState.askedWith}).
    */
-  resume: (refund: Refund, instructions: RefundStart['instructions']) => void;
+  resume: (refund: Refund, instructions: RefundStart['instructions'], askedWith?: RefundParams) => void;
   /**
    * Reads the refund again before a wallet is asked to send it. A window can stay open while the refund is withdrawn or sent
    * elsewhere, and a wallet asked then would pay out money nobody asks for any more. What it finds shows in `phase`.
@@ -539,18 +542,15 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         }
       },
 
-      resume: (refund, instructions) => {
+      resume: (refund, instructions, askedWith) => {
         stop();
         const kept = keptTransactions().find((entry) => entry.refundId === refund.id);
-        const sentTransaction = kept
-          ? { txHash: kept.txHash, from: kept.from }
-          : get().refund?.id === refund.id
-            ? get().sentTransaction
-            : null;
+        const same = get().refund?.id === refund.id;
+        const sentTransaction = kept ? { txHash: kept.txHash, from: kept.from } : same ? get().sentTransaction : null;
         set({
           phase: 'awaitingTransfer',
           refund,
-          askedWith: null,
+          askedWith: askedWith ?? (same ? get().askedWith : null),
           instructions,
           error: null,
           question: null,
