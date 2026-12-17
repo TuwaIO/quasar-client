@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { type InvoiceDetails, Quasar, QuasarSDKError } from '../index';
+import { type InvoiceDetails, Quasar, QuasarSDKError, type RefundParams } from '../index';
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
@@ -422,6 +422,42 @@ describe('quasar.payments', () => {
     const { refund } = await quasar.payments.refundUnmatchedTransfer('ut_1', { sendAtMost: '583327228261572' });
     expect(await sent(0).body()).toEqual({ sendAtMost: '583327228261572' });
     expect(refund.networkFee).toBe('231000');
+  });
+
+  // The app's own list, or a special measure, names the address a refund would go to: Quasar asks the merchant, and
+  // sends the refund there once they confirm every reason it named
+  it('asks again for a refused refund with the reasons its refusal names', async () => {
+    const started = () => json({ refund: { id: 'ref_3', status: 'requested' }, instructions: {} }, 201);
+    fetchMock
+      .mockResolvedValueOnce(
+        json(
+          {
+            error: {
+              code: 'refund_destination_required',
+              message: 'The refund address is on the list of addresses the app takes no money from',
+              reason: 'merchant_list',
+              destination: '0x00000000000000000000000000000000000000b1',
+              reasons: ['merchant:listed'],
+              measures: [],
+              listedAt: '2026-12-01T09:00:00.000Z',
+            },
+          },
+          409,
+        ),
+      )
+      .mockResolvedValueOnce(json({ amount: '49.00', exactPossible: true }))
+      .mockResolvedValueOnce(started())
+      .mockResolvedValueOnce(started());
+    const refused = await quasar.payments.refund('inv_1').catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(QuasarSDKError);
+    const { code, details } = refused as QuasarSDKError;
+    expect([code, details?.reason]).toEqual(['refund_destination_required', 'merchant_list']);
+
+    const confirmed: RefundParams = { confirmReasons: details?.reasons as string[] };
+    await quasar.payments.previewRefund('inv_1', confirmed);
+    await quasar.payments.refund('inv_1', confirmed);
+    await quasar.payments.refundUnmatchedTransfer('ut_1', confirmed);
+    for (const call of [1, 2, 3]) expect(await sent(call).body()).toEqual({ confirmReasons: ['merchant:listed'] });
   });
 
   it('downloads documents byte for byte, with their type and file name', async () => {

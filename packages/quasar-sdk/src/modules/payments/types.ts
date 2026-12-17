@@ -976,9 +976,20 @@ export interface RefundParams {
   /** Why; printed on the credit note. */
   reason?: string;
   /**
-   * Where it goes instead of the wallet that paid: needed when that sender is a contract (`refund_destination_required`).
+   * Where it goes instead of the wallet that paid: an address of the network of the payment
+   * (`refund_destination_invalid` otherwise). Quasar asks for it with `refund_destination_required`, and
+   * `details.reason` says why: `sender_is_contract` (the payment came from a contract), or `special_measure` or
+   * `merchant_list` (a FinCEN special measure or the app's own list names the address the refund would go to:
+   * {@link RefundParams.confirmReasons} sends it there all the same).
    */
   to?: string;
+  /**
+   * The reasons you send the refund in spite of: every one of the `details.reasons` of a `refund_destination_required`
+   * whose `details.reason` is `special_measure` or `merchant_list`. `fincen:<measure>`: TUWA attributes the address to
+   * an institution under that FinCEN special measure; `merchant:listed`: it is on the app's own list of addresses it
+   * takes no money from. A sanction or a GoPlus signal cannot be confirmed (`sender_blocked`).
+   */
+  confirmReasons?: string[];
   /**
    * For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
    * its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,

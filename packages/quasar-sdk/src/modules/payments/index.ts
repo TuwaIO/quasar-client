@@ -376,8 +376,8 @@ export class PaymentsModule {
    * returned amount from your wallet to the payer, then pass the transaction to {@link PaymentsModule.submitRefund}.
    *
    * @param invoiceId - The invoice.
-   * @param params - Amount (everything left when omitted), mode (`excess`: the overpaid excess alone), reason, and `to`
-   *   when the payment came from a contract.
+   * @param params - Amount (everything left when omitted), mode (`excess`: the overpaid excess alone), reason, and, when
+   *   Quasar asks where the refund goes (`refund_destination_required`), `to` or `confirmReasons`.
    * @param options - `idempotencyKey`: a retry with the same key answers the refund asked for first while it waits for
    *   its transaction. Once it was sent, finished, failed or taken back the same key answers `refund_not_waiting` (409,
    *   the refund in `details.refund`), so nothing is sent twice: a new refund needs a new key. `idempotency_key_reused`
@@ -387,8 +387,11 @@ export class PaymentsModule {
    *   `amount_exceeds_refundable` (an amount above what is left: `details.refundable`) or `review_refund_must_be_whole`
    *   (a payment that needs review is refunded whole) (400), `invoice_not_found` (404), an invoice that cannot be
    *   refunded (`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`) (409),
-   *   `refund_destination_required` (409: the payment came from a contract; give `to`), `nothing_overpaid`,
-   *   `excess_refunded` or `excess_refund_under_way` (409, `details.refundId`) for the excess, `refund_may_have_landed`
+   *   `refund_destination_required` (409: say where it goes; `details.reason` is `sender_is_contract` when the payment
+   *   came from a contract, give `to`, and `special_measure` or `merchant_list` when a FinCEN special measure or the
+   *   app's own list names the address, `details.destination`: give another one in `to`, or ask again with
+   *   `details.reasons` as `confirmReasons`), `refund_destination_invalid` (400: `to` is not an address of the network
+   *   of the payment), `nothing_overpaid`, `excess_refunded` or `excess_refund_under_way` (409, `details.refundId`) for the excess, `refund_may_have_landed`
    *   (409: an earlier refund's transaction may have reached the buyer; check it), `sender_sanctioned` (409: a
    *   sanctions list names a wallet that sent the payment, so no refund of it goes to any address while it does, and
    *   with AML off an earlier screening of the app that found the wallet on one refuses until screening is on again;
@@ -527,27 +530,30 @@ export class PaymentsModule {
    * `refunding`, then `refunded` once the refund is confirmed.
    *
    * @param unmatchedTransferId - The unmatched transfer.
-   * @param params - `to`: where it goes instead of its sender, needed when a contract sent it; `sendAtMost`: for a
-   *   transfer in the network's coin sent back from the invoice address that got it, the most the address can send
-   *   after the gas it pays from what it holds, as {@link RefundParams.sendAtMost} of a refund of an invoice.
+   * @param params - `to`: where it goes instead of its sender, needed when a contract sent it; `confirmReasons`: the
+   *   reasons you send it in spite of, as {@link RefundParams.confirmReasons} of a refund of an invoice; `sendAtMost`:
+   *   for a transfer in the network's coin sent back from the invoice address that got it, the most the address can
+   *   send after the gas it pays from what it holds, as {@link RefundParams.sendAtMost}.
    * @returns The refund and what to send where.
-   * @throws {QuasarSDKError} `send_at_most_coin_only` (400, `sendAtMost` for a token); `unmatched_transfer_not_found`
-   *   (404); `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list
+   * @throws {QuasarSDKError} `send_at_most_coin_only` (`sendAtMost` for a token) or `refund_destination_invalid` (`to` is
+   *   not an address of the network of the transfer) (400); `unmatched_transfer_not_found` (404); `unmatched_transfer_not_refundable` (it is not `awaiting_refund`), `sender_sanctioned` (a sanctions list
    *   names a wallet that sent it, whatever address it would go to; it goes back once the list names none of them, and
    *   with AML off the screening kept when it was held decides until screening is on again), `sender_blocked` (AML
    *   blocks the address it would go to, or held it for a GoPlus signal or no reason named), `screening_unavailable` (a
-   *   wallet could not be screened as the app's AML mode needs; try again later), `refund_destination_required` (a
-   *   contract sent it; give `to`) or `nothing_left_after_fee` (what the address can send after the fee is worth less
-   *   than a cent) (409); a timeout or a network error.
+   *   wallet could not be screened as the app's AML mode needs; try again later), `refund_destination_required` (as for
+   *   {@link PaymentsModule.refund}: give `to`, or ask again with `details.reasons` as `confirmReasons`) or
+   *   `nothing_left_after_fee` (what the address can send after the fee is worth less than a cent) (409); a timeout or a
+   *   network error.
    */
   async refundUnmatchedTransfer(
     unmatchedTransferId: string,
-    params: { to?: string; sendAtMost?: string } = {},
+    params: Pick<RefundParams, 'to' | 'confirmReasons' | 'sendAtMost'> = {},
   ): Promise<RefundStart> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/unmatched-transfers/${segment(unmatchedTransferId)}/refund`, {
       method: 'POST',
       body: {
         ...(params.to !== undefined && { to: params.to }),
+        ...(params.confirmReasons !== undefined && { confirmReasons: params.confirmReasons }),
         ...(params.sendAtMost !== undefined && { sendAtMost: params.sendAtMost }),
       },
     });
