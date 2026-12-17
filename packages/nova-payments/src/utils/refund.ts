@@ -11,8 +11,28 @@ import { familyOf } from './methods';
 export type RefundInstructions = NonNullable<RefundState['instructions']>;
 
 /**
- * The transfer of a refund as a payments adapter sends it (`sendTransfer`): the asset of the payment to the payer, on
- * the chain of the payment. The token is the contract or mint of the CAIP-19 asset, `native` for the coin of the chain.
+ * Whose address a refund goes to, as far as the page knows: one the merchant named, the sender of the unmatched transfer
+ * it returns, or the payer. The named one comes first: it stands in place of either. `null` for a refund asked for
+ * elsewhere, by a colleague or through the API: an address may have been named there, and Quasar does not say.
+ *
+ * @param refund - The refund.
+ * @param askedWith - What it was asked for with (`askedWith` of the refund store).
+ * @returns Whose it is, or `null`.
+ * @internal
+ */
+export function refundRecipient(
+  refund: RefundState['refund'],
+  askedWith: RefundState['askedWith'],
+): 'named' | 'sender' | 'payer' | null {
+  if (!askedWith) return null;
+  if (askedWith.to !== undefined) return 'named';
+  return refund?.unmatchedTransfer ? 'sender' : 'payer';
+}
+
+/**
+ * The transfer of a refund as a payments adapter sends it (`sendTransfer`): the asset of the payment to the address the
+ * refund goes to, on the chain of the payment. The token is the contract or mint of the CAIP-19 asset, `native` for the
+ * coin of the chain.
  *
  * @param instructions - What Quasar asks to send.
  * @returns The transfer, or `null` without a recipient or on a chain no adapter pays on.

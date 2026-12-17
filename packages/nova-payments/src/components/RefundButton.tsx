@@ -16,6 +16,7 @@ import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { formatFeeAmount, formatTokenAmount, shortAddress } from '../utils/format';
 import type { PaymentFamily } from '../utils/methods';
 import { refundRateMoved } from '../utils/outcome';
+import { refundRecipient } from '../utils/refund';
 import { CapsLabel } from './CapsLabel';
 import { iconButton, mono, pendingNote, primaryAction } from './classes';
 import { ExclamationTriangleIcon } from './icons';
@@ -1008,6 +1009,10 @@ function stackedValue(value: ReactNode, note?: string | null) {
   );
 }
 
+// What stands under the address a refund goes to. One the merchant named is theirs to check, and nothing stands under one
+// this page was told nothing of: "the payer" there read as a check nobody made
+const WHOSE_ADDRESS = { named: 'theNamed', sender: 'theSender', payer: 'thePayer' } as const;
+
 /** What goes where: the confirmation before the wallet asks, or why it was not sent. @internal */
 export function ConfirmStep({
   flow,
@@ -1026,6 +1031,7 @@ export function ConfirmStep({
 }) {
   const text = labels.refund;
   const transfer = flow.transfer;
+  const recipient = refundRecipient(flow.refund, flow.askedWith);
   const balance =
     typeof flow.balance === 'bigint' && transfer
       ? `${formatTokenAmount(flow.balance.toString(), transfer.decimals, locale)} ${transfer.symbol}`
@@ -1067,12 +1073,7 @@ export function ConfirmStep({
             <DetailRow name={text.to}>
               {stackedValue(
                 <ChainLink hash={transfer.to} explorerUrl={flow.addressUrl(transfer.to)} labels={labels} address />,
-                flow.refund?.unmatchedTransfer
-                  ? text.theSender
-                  : // Quasar knows nothing more of an address the merchant named: it is theirs to check
-                    flow.askedWith?.to !== undefined
-                    ? text.theNamed
-                    : text.thePayer,
+                recipient && text[WHOSE_ADDRESS[recipient]],
               )}
             </DetailRow>
           )}

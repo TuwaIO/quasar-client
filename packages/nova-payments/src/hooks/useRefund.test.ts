@@ -662,6 +662,23 @@ describe('useRefund', () => {
       );
       store.getState().reset();
     });
+
+    it.each([
+      ['by its address, for a transfer too, when the merchant named it', { to: BUYER }, ' to the address you named'],
+      ['by the amount alone, when it was asked for elsewhere', undefined, ''],
+    ])('is told by the toast %s', async (_, askedWith, to) => {
+      const { adapter, flow, store } = setup();
+      settings.pulsar = { injectExternalPendingTxs: vi.fn(async () => undefined) };
+      adapter.pulsarTransaction = vi.fn((params) => ({ txKey: params.txKey, title: params.title }) as never);
+      wallet = merchantWallet();
+      const transfer = { ...(refund as object), unmatchedTransfer: 'ut_1' } as never;
+      store.getState().resume(transfer, instructions, askedWith);
+      await flow().send();
+      expect(adapter.pulsarTransaction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ description: `15.89 USDC${to}` }),
+      );
+      store.getState().reset();
+    });
   });
 
   it("gives the refund to the app's Pulsar store, which tracks it and shows its toast", async () => {

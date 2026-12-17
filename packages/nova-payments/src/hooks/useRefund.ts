@@ -16,7 +16,7 @@ import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { formatTokenAmount } from '../utils/format';
 import { type CheckoutWallet, networkName, type PaymentFamily } from '../utils/methods';
 import { instructionsChainId } from '../utils/pay';
-import { refundTransfer } from '../utils/refund';
+import { refundRecipient, refundTransfer } from '../utils/refund';
 import { OPEN_REQUEST_MS } from '../utils/settlesWithin';
 import { walletErrorKind } from '../utils/walletErrors';
 import { useAsyncValue, useRereadValue } from './useAsyncValue';
@@ -68,6 +68,9 @@ function refundProblemOf(error: unknown): RefundProblem {
   if (kind === 'notAuthorized' || kind === 'alreadyPending' || kind === 'sentUnconfirmed') return 'failed';
   return kind;
 }
+
+// What the toast of a sent refund says of its recipient; of one nobody told this page about, it says the amount alone
+const SENT_TO = { named: 'txDescriptionNamed', sender: 'txDescriptionSender', payer: 'txDescription' } as const;
 
 // The invoice a store was asked a refund for with `params`: once per store and invoice, whatever the window does
 const askedWithParams = new WeakMap<RefundStore, string>();
@@ -178,8 +181,8 @@ export interface RefundFlow {
 
 /**
  * Refunds a payment from the merchant's connected wallet: asks Quasar for the refund through the store,
- * sends its transfer to the payer with the payments adapter of the chain family (switching the wallet to the payment's
- * network first, and never prompting a wallet that holds too little), hands the transaction to Quasar and lets the
+ * sends its transfer to the address it goes to with the payments adapter of the chain family (switching the wallet to the
+ * payment's network first, and never prompting a wallet that holds too little), hands the transaction to Quasar and lets the
  * store follow it until Quasar confirms it and issues the credit note, where one comes. A transaction the wallet sent
  * is handed over again on the next {@link RefundFlow.send}, never sent twice. Before the wallet is asked the refund is
  * read again, and nothing goes out when it no longer waits or Quasar does not answer. With the app's Pulsar store
@@ -270,6 +273,7 @@ export function useRefund({
   const handOver = async (sent: string, from: CheckoutWallet, sentTransfer: PaymentInstructions) => {
     if (!pulsar || !adapter?.pulsarTransaction || !state.refund) return;
     const values = { invoice: invoice ?? invoiceId, amount };
+    const recipient = refundRecipient(state.refund, state.askedWith);
     try {
       await pulsar.injectExternalPendingTxs([
         adapter.pulsarTransaction({
@@ -278,16 +282,7 @@ export function useRefund({
           account: from.address,
           connectorType: from.connectorType,
           title: formatLabel(labels.refund.txTitle, values),
-          // The refund of an unmatched transfer goes back to the wallet that sent the transfer, not to a payer of the
-          // invoice; of an address the merchant named, Quasar knows nothing more
-          description: formatLabel(
-            state.refund.unmatchedTransfer
-              ? labels.refund.txDescriptionSender
-              : state.askedWith?.to !== undefined
-                ? labels.refund.txDescriptionNamed
-                : labels.refund.txDescription,
-            values,
-          ),
+          description: recipient ? formatLabel(labels.refund[SENT_TO[recipient]], values) : amount,
           payload: { quasarRefund: state.refund.id },
         }),
       ]);

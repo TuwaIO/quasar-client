@@ -401,12 +401,25 @@ describe('a refund the merchant answered about', () => {
       }),
     );
 
+  const transferred = { ...(refund as object), unmatchedTransfer: 'ut_1' } as never;
+  const NOTES = ['the address you named', 'the sender of this transfer', 'the payer'];
+
   // Quasar knows nothing of an address the merchant typed: "the payer" under it read as a check nobody made
-  it('is confirmed as going to the address they named, not to the payer', () => {
-    expect(recipient({ askedWith: { ...PARAMS, to: BUYER } })).toContain('the address you named');
-    expect(recipient({ askedWith: { ...PARAMS, to: BUYER } })).not.toContain('the payer');
-    expect(recipient({ askedWith: { ...PARAMS, confirmReasons: ['fincen:example'] } })).toContain('the payer');
-    expect(recipient({ askedWith: null })).toContain('the payer');
+  it.each<[string, Partial<RefundFlow>, string | null]>([
+    ['the address they named', { askedWith: { ...PARAMS, to: BUYER } }, 'the address you named'],
+    [
+      'the address they named for a transfer, not its sender',
+      { refund: transferred, askedWith: { to: BUYER } },
+      'the address you named',
+    ],
+    ['the payer, when they confirmed that address', { askedWith: { confirmReasons: ['fincen:example'] } }, 'the payer'],
+    ['the sender of a transfer', { refund: transferred, askedWith: {} }, 'the sender of this transfer'],
+    // A colleague or the API may have named an address, and Quasar does not say
+    ['nobody by name, when it was asked for elsewhere', { askedWith: null }, null],
+    ['nobody by name, for a transfer too', { refund: transferred, askedWith: null }, null],
+  ])('is confirmed as going to %s', (_, extra, note) => {
+    const said = recipient(extra);
+    expect(NOTES.filter((one) => said.includes(one))).toEqual(note ? [note] : []);
   });
 
   it('goes to the same address when it is asked for again after it failed', async () => {
