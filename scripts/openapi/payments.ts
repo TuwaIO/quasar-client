@@ -380,7 +380,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       }),
       assetId: z.string(),
       chainId: z.string(),
-      to: z.string().openapi({ description: 'The payer: refunds go back to the address that paid.' }),
+      to: z.string().openapi({
+        description:
+          'Where it goes: the address that paid (or sent the unmatched transfer), or the one named instead (`to` of the request). Send it to no other address.',
+      }),
       txHash: z.string().nullable(),
       from: z.string().nullable(),
       reason: z.string().nullable(),
@@ -1363,7 +1366,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     '/invoices/{id}/refunds',
     'Refunds',
     'Ask for a refund',
-    'Prices the refund; send the amount from your wallet to the payer, then submit the transaction. A refund limit is the value of what arrived: a short payment you accepted never returns more than it brought. A retry with the same `Idempotency-Key` returns the refund the first call created while it waits for its transaction.',
+    'Prices the refund; send the amount from your wallet to `instructions.to`, then submit the transaction. A refund limit is the value of what arrived: a short payment you accepted never returns more than it brought. A retry with the same `Idempotency-Key` returns the refund the first call created while it waits for its transaction.',
     {
       request: {
         params: idParam('id', 'Invoice ID.'),
