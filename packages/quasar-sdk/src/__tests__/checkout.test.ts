@@ -4548,6 +4548,7 @@ describe('createCheckoutStore: the payee of each quote', () => {
   };
   const quote = (lockedAt = '2026-10-10T12:00:00.000Z', amount = QUOTE.instructions.amount) => ({
     ...QUOTE,
+    amountToSend: amount,
     lockedAt,
     instructions: { ...QUOTE.instructions, to: MERCHANT, amount },
     gasless: null,

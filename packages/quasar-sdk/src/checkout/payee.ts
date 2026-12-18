@@ -411,33 +411,106 @@ function evmAddressOfPayer(payer: string | null | undefined): string | null | un
   return null;
 }
 
-/** The selector of ERC-20 `transfer(address,uint256)`. */
-const ERC20_TRANSFER = '0xa9059cbb';
+/** The selector of ERC-20 `transfer(address,uint256)` followed by two 32-byte words. */
+const ERC20_TRANSFER_CALLDATA = /^0xa9059cbb([0-9a-f]{24})([0-9a-f]{40})([0-9a-f]{64})$/;
 
-/** The recipient of a paymaster call: the address of an ERC-20 `transfer` of the token, else the target of a plain value transfer. */
-function callRecipient(call: { to: string; value: string; data: string }, token: string): string | null {
+/** Twelve zero bytes of ABI padding required ahead of a 20-byte address word. */
+const ZERO_ADDRESS_PADDING = '0'.repeat(24);
+
+/** Unsigned hex quantity (`0x…`) as serialized for ERC-7677 paymaster call values. */
+const UINT_HEX = /^0x[0-9a-fA-F]+$/;
+
+/** Plain unsigned decimal string without sign or exponent (Solana Pay `amount`). */
+const UNSIGNED_DECIMAL = /^\d+(?:\.\d+)?$/;
+
+const parseUint256Quantity = (value: unknown): bigint | null => {
+  if (typeof value !== 'string') return null;
+  if (!UINT_DECIMAL.test(value) && !UINT_HEX.test(value)) return null;
+  const parsed = BigInt(value);
+  return parsed <= MAX_UINT256 ? parsed : null;
+};
+
+const decimalToBaseUnits = (value: string, decimals: number): bigint | null => {
+  if (!UNSIGNED_DECIMAL.test(value) || !Number.isSafeInteger(decimals) || decimals < 0 || decimals > 77) return null;
+  const [whole, fraction = ''] = value.split('.');
+  if (fraction.length > decimals) return null;
+  return BigInt(whole + fraction.padEnd(decimals, '0'));
+};
+
+/**
+ * The recipient of a paymaster call, after checking its target, selector, zero ABI padding, `value`, and transfer
+ * amount against the quote's instructions; `null` if any field disagrees or is malformed.
+ */
+function callRecipient(call: unknown, token: string, expectedAmount: bigint): string | null {
+  if (!isRecord(call) || typeof call.to !== 'string' || typeof call.data !== 'string') return null;
+  const value = parseUint256Quantity(call.value);
+  if (value === null) return null;
   const data = call.data.toLowerCase();
-  if (token === 'native') return data === '0x' || data === '' ? call.to : null;
+  if (token === 'native') {
+    if (data !== '0x' && data !== '') return null;
+    return value === expectedAmount && EVM_ADDRESS.test(call.to) ? call.to : null;
+  }
   if (!sameAddress(true, call.to, token)) return null;
-  if (!data.startsWith(ERC20_TRANSFER) || data.length !== 138) return null;
-  return `0x${data.slice(34, 74)}`;
+  // An ERC-20 transfer must not also attach native value
+  if (value !== 0n) return null;
+  const match = ERC20_TRANSFER_CALLDATA.exec(data);
+  if (!match) return null;
+  const [, padding, recipientHex, amountHex] = match;
+  // Require strict zero upper-12-byte ABI padding on the encoded address word
+  if (padding !== ZERO_ADDRESS_PADDING) return null;
+  if (BigInt(`0x${amountHex}`) !== expectedAmount) return null;
+  return `0x${recipientHex}`;
 }
 
-/** The recipient of a Solana Pay transfer request (`solana:<recipient>?…`). */
-function solanaPayRecipient(url: string): string | null {
-  if (!url.startsWith('solana:')) return null;
-  const path = url.slice('solana:'.length).split('?')[0];
+/**
+ * The recipient of a Solana Pay transfer request (`solana:<recipient>?…`), after validating that `amount`,
+ * `spl-token`, and `reference` each match the quote instructions with no duplicates.
+ */
+function solanaPayRecipient(
+  url: string,
+  expected: { token: string; amount: bigint; decimals: number; reference: string },
+): string | null {
+  if (!url.startsWith('solana:') || url.includes('#')) return null;
+  const rest = url.slice('solana:'.length);
+  const queryAt = rest.indexOf('?');
+  if (queryAt === -1 || rest.indexOf('?', queryAt + 1) !== -1) return null;
+  let recipient: string;
   try {
-    return decodeURIComponent(path);
+    recipient = decodeURIComponent(rest.slice(0, queryAt));
   } catch {
     return null;
   }
+  const params = new URLSearchParams(rest.slice(queryAt + 1));
+  const amounts = params.getAll('amount');
+  if (amounts.length !== 1) return null;
+  if (decimalToBaseUnits(amounts[0], expected.decimals) !== expected.amount) return null;
+
+  const tokens = params.getAll('spl-token');
+  if (expected.token === 'native') {
+    if (tokens.length !== 0) return null;
+  } else if (tokens.length !== 1 || tokens[0] !== expected.token) {
+    return null;
+  }
+
+  const references = params.getAll('reference');
+  if (!expected.reference || references.length !== 1 || references[0] !== expected.reference) return null;
+
+  return recipient;
 }
 
 /** The places of a quote's receiving address other than its instructions, each read as an address. */
-function otherPlaces(quote: CheckoutQuote): (string | null)[] {
+function otherPlaces(quote: CheckoutQuote, expectedAmount: bigint): (string | null)[] {
   const { instructions } = quote;
-  if (instructions.family === 'solana') return [solanaPayRecipient(instructions.solanaPayUrl)];
+  if (instructions.family === 'solana') {
+    return [
+      solanaPayRecipient(instructions.solanaPayUrl, {
+        token: instructions.token,
+        amount: expectedAmount,
+        decimals: instructions.decimals,
+        reference: instructions.reference,
+      }),
+    ];
+  }
   const places: (string | null)[] = [];
   const relay = quote.gasless?.relay;
   if (relay !== undefined) {
@@ -458,7 +531,16 @@ function otherPlaces(quote: CheckoutQuote): (string | null)[] {
       places.push(null);
     }
   }
-  for (const call of quote.gasless?.paymaster?.calls ?? []) places.push(callRecipient(call, instructions.token));
+  const paymaster = quote.gasless?.paymaster;
+  if (paymaster !== undefined) {
+    // A sponsored quote executes exactly one transfer call: empty or extra calls could drop or duplicate a debit
+    const calls = paymaster?.calls;
+    if (!Array.isArray(calls) || calls.length !== 1) {
+      places.push(null);
+    } else {
+      places.push(callRecipient(calls[0], instructions.token, expectedAmount));
+    }
+  }
   return places;
 }
 
@@ -484,7 +566,17 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
   const evm = instructions.family === 'eip155';
   const address = instructions.to;
   const chainId = evm ? `eip155:${instructions.chainId}` : instructions.chainId;
-  if (otherPlaces(quote).some((place) => place === null || !sameAddress(evm, place, address))) {
+  // The UI displays quote.amountToSend, decimals, and symbol while adapters execute instructions.amount
+  const expectedAmount = parseUint256Decimal(instructions.amount);
+  if (
+    expectedAmount === null ||
+    quote.amountToSend !== instructions.amount ||
+    quote.decimals !== instructions.decimals ||
+    quote.symbol !== instructions.symbol
+  ) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
+  if (otherPlaces(quote, expectedAmount).some((place) => place === null || !sameAddress(evm, place, address))) {
     return { status: 'refused', reason: 'payee_mismatch' };
   }
   const pinned = options.addresses ?? [];

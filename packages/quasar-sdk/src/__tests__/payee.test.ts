@@ -80,6 +80,9 @@ const evmQuote = (overrides: Partial<CheckoutQuote> = {}): CheckoutQuote =>
     object: 'checkout_quote',
     methodId: 'ap_1',
     payer: `eip155:8453:${OTHER}`,
+    amountToSend: '1000000',
+    decimals: 6,
+    symbol: 'USDC',
     instructions: {
       family: 'eip155',
       chainId: 8453,
@@ -94,19 +97,28 @@ const evmQuote = (overrides: Partial<CheckoutQuote> = {}): CheckoutQuote =>
     ...overrides,
   }) as CheckoutQuote;
 
-const solanaQuote = (url: string, payee: CheckoutQuote['payee']): CheckoutQuote =>
+const solanaQuote = (
+  url: string,
+  payee: CheckoutQuote['payee'],
+  token = 'native',
+  decimals = 9,
+  amount = '1000',
+): CheckoutQuote =>
   ({
     object: 'checkout_quote',
     methodId: 'ap_2',
     payer: null,
+    amountToSend: amount,
+    decimals,
+    symbol: token === 'native' ? 'SOL' : 'USDC',
     instructions: {
       family: 'solana',
       chainId: SOLANA,
       to: SOL_MERCHANT,
-      token: 'native',
-      amount: '1000',
-      decimals: 9,
-      symbol: 'SOL',
+      token,
+      amount,
+      decimals,
+      symbol: token === 'native' ? 'SOL' : 'USDC',
       reference: 'ref',
       solanaPayUrl: url,
     },
@@ -303,6 +315,127 @@ describe('checkQuotePayee', () => {
     await expect(
       checkQuotePayee(solanaQuote(`solana:${SOL_MERCHANT.toLowerCase()}?amount=1`, payee), { verify }),
     ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+  });
+
+  // The UI displays quote.amountToSend while wallets execute instructions.amount, paymaster.calls, or solanaPayUrl
+  it('refuses mismatched amountToSend, decimals, or symbol between quote and instructions', async () => {
+    const verify = vi.fn(async () => true);
+    for (const overrides of [
+      { amountToSend: '999999' },
+      { amountToSend: '1000000&address=0x0' },
+      { amountToSend: undefined as unknown as string },
+      { decimals: 18 },
+      { symbol: 'USDT' },
+    ]) {
+      await expect(checkQuotePayee(evmQuote(overrides), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+  });
+
+  it('refuses paymaster calls with wrong count, non-zero ERC-20 value, dirty padding, or mismatched amount', async () => {
+    const verify = vi.fn(async () => true);
+    const paymaster = (calls: { to: string; value: string; data: string }[]) =>
+      evmQuote({ gasless: { paymaster: { calls } } });
+    // Hex zero value is accepted for ERC-20 transfers
+    await expect(checkQuotePayee(paymaster([{ ...transfer(MERCHANT), value: '0x0' }]), { verify })).resolves.toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    const dirtyPadding = `0xa9059cbb0000000000000000deadbeef${MERCHANT.slice(2).toLowerCase()}${1_000_000n.toString(16).padStart(64, '0')}`;
+    const nonHexData = `0xa9059cbb${'0'.repeat(24)}${MERCHANT.slice(2).toLowerCase()}${'z'.repeat(64)}`;
+    for (const calls of [
+      [],
+      [transfer(MERCHANT), transfer(MERCHANT)],
+      [{ ...transfer(MERCHANT), value: '1' }],
+      [{ ...transfer(MERCHANT), value: '0x1' }],
+      [{ ...transfer(MERCHANT), value: '-1' }],
+      [{ ...transfer(MERCHANT), value: '' }],
+      [{ ...transfer(MERCHANT), value: '0x' }],
+      [{ to: USDC, value: '0', data: dirtyPadding }],
+      [{ to: USDC, value: '0', data: nonHexData }],
+      [transfer(MERCHANT, 2_000_000n)],
+    ]) {
+      await expect(checkQuotePayee(paymaster(calls), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+    const native = (calls: { to: string; value: string; data: string }[]) =>
+      evmQuote({
+        instructions: { ...evmQuote().instructions, token: 'native' } as CheckoutQuote['instructions'],
+        gasless: { paymaster: { calls } },
+      });
+    await expect(
+      checkQuotePayee(native([{ to: MERCHANT, value: '1000000', data: '0x' }]), { verify }),
+    ).resolves.toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    await expect(checkQuotePayee(native([{ to: MERCHANT, value: '0xf4240', data: '' }]), { verify })).resolves.toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    for (const calls of [
+      [{ to: MERCHANT, value: '999999', data: '0x' }],
+      [{ to: MERCHANT, value: '1000000', data: '0x1234' }],
+    ]) {
+      await expect(checkQuotePayee(native(calls), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+  });
+
+  it('validates amount, spl-token, and reference query parameters on Solana Pay links and rejects duplicates', async () => {
+    const payee = { record: { ...RECORD, chains: [SOLANA], address: SOL_MERCHANT }, signature: 'sig' };
+    const mint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+    const verify = vi.fn(async () => true);
+    // Valid native and SPL links (including trailing zeros and optional label/message)
+    await expect(
+      checkQuotePayee(solanaQuote(`solana:${SOL_MERCHANT}?amount=0.000001000&reference=ref&label=Acme`, payee), {
+        verify,
+      }),
+    ).resolves.toEqual({ status: 'verified', signed: true });
+    await expect(
+      checkQuotePayee(
+        solanaQuote(`solana:${SOL_MERCHANT}?amount=1&spl-token=${mint}&reference=ref`, payee, mint, 6, '1000000'),
+        { verify },
+      ),
+    ).resolves.toEqual({ status: 'verified', signed: true });
+
+    for (const badNative of [
+      `solana:${SOL_MERCHANT}`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&reference=ref#frag`,
+      `solana:${SOL_MERCHANT}?reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=999&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&amount=999&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=1e-6&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=-0.000001&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.0000000001&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&spl-token=${mint}&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.000001`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&reference=wrong`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&reference=ref&reference=ref2`,
+    ]) {
+      await expect(checkQuotePayee(solanaQuote(badNative, payee), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+
+    for (const badSpl of [
+      `solana:${SOL_MERCHANT}?amount=1&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=1&spl-token=${mint.toLowerCase()}&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=1&spl-token=${mint}&spl-token=${SOL_MERCHANT}&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=2&spl-token=${mint}&reference=ref`,
+    ]) {
+      await expect(checkQuotePayee(solanaQuote(badSpl, payee, mint, 6, '1000000'), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
   });
 
   // A swap in Quasar's database can carry a record its own wallet signed: only the merchant's pinned addresses stop it

@@ -873,6 +873,9 @@ function rejectionsOf(signals: Pick<CheckoutStatusEvent, 'rejectedTxKeys' | 'rej
 const payeeKeyOf = (quote: CheckoutQuote) =>
   JSON.stringify([
     quote.payer ?? null,
+    quote.amountToSend ?? null,
+    quote.decimals ?? null,
+    quote.symbol ?? null,
     quote.instructions,
     quote.gasless ?? null,
     quote.payee === undefined ? 'legacy' : quote.payee,
