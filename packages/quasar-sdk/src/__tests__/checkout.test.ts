@@ -4852,4 +4852,39 @@ describe('createCheckoutStore: the payee of each quote', () => {
     expect(verify).toHaveBeenCalledTimes(2);
     checkout.getState().destroy();
   });
+
+  it('re-checks the payee when quote.invoiceAddress is added or changes', async () => {
+    const verify = vi.fn(async () => true);
+    const verifyInvoiceAddress = vi.fn(async () => false);
+    fetchMock.mockResolvedValueOnce(json(view({ quote: quote() as never })));
+    const checkout = checkoutWith({ verify, verifyInvoiceAddress });
+    await checkout.getState().load();
+    await vi.waitFor(() => expect(checkout.getState().payeeCheck).toMatchObject({ status: 'verified' }));
+    expect(verifyInvoiceAddress).not.toHaveBeenCalled();
+
+    const metaRecord = {
+      version: 2 as const,
+      type: 'meta-address' as const,
+      app: 'app_1',
+      chains: ['eip155:8453'],
+      address: MERCHANT,
+      metaAddress: `st:eth:0x${'02'.repeat(33)}${'03'.repeat(33)}`,
+      issuedAt: '2026-11-16T00:00:00.000Z',
+    };
+    const withInvoiceAddress = {
+      ...checkout.getState().quote!,
+      invoiceAddress: {
+        record: metaRecord,
+        signature: '0xsig',
+        index: '0',
+        ephemeralPrivateKey: '0xda798b43f121542887649d6397efa7663f2f6c124efd4684d799773ae1c5e928',
+      },
+    };
+    checkout.setState({ quote: withInvoiceAddress as never });
+    await vi.waitFor(() => expect(verifyInvoiceAddress).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(checkout.getState().payeeCheck).toMatchObject({ status: 'refused', reason: 'payee_unverified' }),
+    );
+    checkout.getState().destroy();
+  });
 });
