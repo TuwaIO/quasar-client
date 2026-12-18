@@ -64,7 +64,8 @@ export class QuasarSDKError extends Error {
     super(message);
     this.name = 'QuasarSDKError';
     this.status = status;
-    this.originalError = originalError;
+    // Strip authentication headers from retained fetch errors so serializers and error trackers cannot leak secrets
+    this.originalError = scrubOriginalError(originalError);
     this.code = refusal.code;
     this.issues = refusal.issues;
     this.details = refusal.details;
@@ -117,6 +118,103 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
 }
 
 const FLAT_ENVELOPE_KEYS = new Set(['statusCode', 'error', 'message', 'code', 'issues']);
+
+/** Lowercase header names carrying credentials that must never remain on a retained `originalError`. */
+const SENSITIVE_HEADERS: ReadonlySet<string> = new Set([
+  'x-tuwa-secret-key',
+  'x-internal-secret',
+  'authorization',
+  'x-webhook-secret',
+  'cookie',
+]);
+
+/** Keys on an `Error` that may hold request headers or nested errors containing them. */
+const HEADER_BEARING_KEYS: ReadonlySet<PropertyKey> = new Set(['options', 'request', 'headers', 'cause']);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function scrubHeaders(headers: unknown): unknown {
+  if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+    const clean = new Headers();
+    headers.forEach((value, key) => {
+      if (!SENSITIVE_HEADERS.has(key.toLowerCase())) clean.append(key, value);
+    });
+    return clean;
+  }
+  if (Array.isArray(headers)) {
+    return headers.filter(
+      (entry) =>
+        !(Array.isArray(entry) && typeof entry[0] === 'string' && SENSITIVE_HEADERS.has(entry[0].toLowerCase())),
+    );
+  }
+  if (isRecord(headers)) {
+    const clean: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(headers)) {
+      if (!SENSITIVE_HEADERS.has(key.toLowerCase())) clean[key] = value;
+    }
+    return clean;
+  }
+  return headers;
+}
+
+function scrubRequest(request: unknown): unknown {
+  if (typeof Request !== 'undefined' && request instanceof Request) {
+    return new Request(request.url, {
+      method: request.method,
+      headers: scrubHeaders(request.headers) as Headers,
+    });
+  }
+  if (isRecord(request) && 'headers' in request) {
+    return { ...request, headers: scrubHeaders(request.headers) };
+  }
+  return request;
+}
+
+function scrubOptions(options: unknown): unknown {
+  if (isRecord(options) && 'headers' in options) {
+    return { ...options, headers: scrubHeaders(options.headers) };
+  }
+  return options;
+}
+
+/**
+ * Returns a copy of `error` with sensitive request headers stripped from `options`, `request`, `headers`, and nested
+ * `cause` values. Cloning preserves `Error` / `FetchError` prototype, status metadata, and enumerability even when
+ * `ofetch` defines `options` and `request` as non-configurable getters or when callers pass frozen objects.
+ */
+function scrubOriginalError<T>(error: T, seen = new WeakMap<object, unknown>()): T {
+  if (!(error instanceof Error)) return error;
+  const cached = seen.get(error);
+  if (cached !== undefined) return cached as T;
+  const keys = Reflect.ownKeys(error);
+  if (!keys.some((key) => HEADER_BEARING_KEYS.has(key))) return error;
+
+  const clone = new Error(error.message);
+  const proto = Object.getPrototypeOf(error) as object | null;
+  if (proto && proto !== Error.prototype) Object.setPrototypeOf(clone, proto);
+  if (error.stack !== undefined) clone.stack = error.stack;
+  seen.set(error, clone);
+
+  for (const key of keys) {
+    if (key === 'message' || key === 'stack') continue;
+    const descriptor = Object.getOwnPropertyDescriptor(error, key);
+    if (!descriptor) continue;
+    const raw = (error as unknown as Record<PropertyKey, unknown>)[key];
+    let value: unknown = raw;
+    if (key === 'options') value = scrubOptions(raw);
+    else if (key === 'request') value = scrubRequest(raw);
+    else if (key === 'headers') value = scrubHeaders(raw);
+    else if (key === 'cause') value = scrubOriginalError(raw, seen);
+    Object.defineProperty(clone, key, {
+      value,
+      enumerable: descriptor.enumerable ?? false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return clone as unknown as T;
+}
 
 /** Extracts `code`, `issues`, and any remaining refusal fields from a flat JSON error body. */
 function flatDetailsOf(data: Record<string, unknown> | undefined): {

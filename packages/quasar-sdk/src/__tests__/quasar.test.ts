@@ -1,6 +1,7 @@
+import { createFetchError } from 'ofetch';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Quasar } from '../index';
+import { Quasar, QuasarSDKError } from '../index';
 import { TransactionStatus, TransactionTracker } from '../pulsar';
 import { preFlightTxCheck } from '../react';
 
@@ -146,6 +147,112 @@ describe('Quasar SDK', () => {
 
       await expect(preFlightTxCheck('https://api.tuwa.io')).resolves.toBeUndefined();
       expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('QuasarSDKError header scrubbing', () => {
+    const SECRET = 'sk_test_secret_value_123';
+    const INTERNAL = 'int_secret_value_456';
+    const BEARER = 'Bearer tok_secret_789';
+    const WEBHOOK = 'whsec_secret_000';
+    const COOKIE = 'session=cookie_secret_999';
+
+    it('strips x-tuwa-secret-key and x-internal-secret from ofetch errors thrown by Quasar client', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () =>
+          new Response(JSON.stringify({ error: 'boom' }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          }),
+      );
+      const quasar = new Quasar({ secretKey: SECRET, internalSecret: INTERNAL, baseUrl: 'https://api.example' });
+      const caught = await quasar.pulsar.getHistory().catch((error: unknown) => error);
+      expect(caught).toBeInstanceOf(QuasarSDKError);
+      const sdkError = caught as QuasarSDKError;
+      expect(sdkError.status).toBe(500);
+      expect(sdkError.originalError).toBeInstanceOf(Error);
+      expect(sdkError.originalError.name).toBe('FetchError');
+      const original = sdkError.originalError as unknown as {
+        statusCode?: number;
+        options?: { headers?: Headers };
+      };
+      expect(original.statusCode).toBe(500);
+      expect(original.options?.headers?.get('x-tuwa-secret-key')).toBeNull();
+      expect(original.options?.headers?.get('x-internal-secret')).toBeNull();
+      expect(original.options?.headers?.get('content-type')).toBe('application/json');
+      expect(JSON.stringify(sdkError)).not.toContain(SECRET);
+      expect(JSON.stringify(sdkError)).not.toContain(INTERNAL);
+    });
+
+    it('strips all sensitive headers from options, request, plain-object, tuple-array, and cause while preserving error metadata', () => {
+      const request = new Request('https://api.example/v1/test', {
+        method: 'POST',
+        body: 'payload',
+        headers: {
+          'X-Tuwa-Secret-Key': SECRET,
+          Authorization: BEARER,
+          Cookie: COOKIE,
+          'x-trace-id': 'trace-1',
+        },
+      });
+      const optionsHeaders = new Headers({
+        'x-tuwa-secret-key': SECRET,
+        'x-internal-secret': INTERNAL,
+        authorization: BEARER,
+        'x-webhook-secret': WEBHOOK,
+        cookie: COOKIE,
+        'content-type': 'application/json',
+      });
+      const response = new Response(JSON.stringify({ error: 'denied' }), { status: 403 });
+      const fetchError = createFetchError({
+        request,
+        options: { headers: optionsHeaders },
+        response,
+      });
+      const wrapped = new QuasarSDKError('failed', 403, fetchError);
+      expect(wrapped.originalError).toBeInstanceOf(Error);
+      expect(wrapped.originalError.name).toBe('FetchError');
+      expect(wrapped.originalError.message).toBe(fetchError.message);
+      const original = wrapped.originalError as unknown as {
+        status?: number;
+        statusCode?: number;
+        options: { headers: Headers };
+        request: Request;
+      };
+      expect(original.status).toBe(403);
+      expect(original.statusCode).toBe(403);
+      for (const name of ['x-tuwa-secret-key', 'x-internal-secret', 'authorization', 'x-webhook-secret', 'cookie']) {
+        expect(original.options.headers.get(name)).toBeNull();
+        expect(original.request.headers.get(name)).toBeNull();
+      }
+      expect(original.options.headers.get('content-type')).toBe('application/json');
+      expect(original.request.headers.get('x-trace-id')).toBe('trace-1');
+      expect(original.request.url).toBe('https://api.example/v1/test');
+      expect(original.request.method).toBe('POST');
+
+      // Plain-object and tuple-array headers on a nested cause (including frozen options)
+      const plainCause = Object.assign(new Error('inner'), {
+        options: Object.freeze({
+          headers: { 'X-Webhook-Secret': WEBHOOK, Authorization: BEARER, 'x-keep': 'yes' },
+        }),
+      });
+      const tupleError = Object.assign(new Error('outer', { cause: plainCause }), {
+        options: {
+          headers: [
+            ['Cookie', COOKIE],
+            ['X-Internal-Secret', INTERNAL],
+            ['x-keep', 'ok'],
+          ],
+        },
+      });
+      const wrappedNested = new QuasarSDKError('outer', 502, tupleError);
+      const nestedOriginal = wrappedNested.originalError as unknown as {
+        options: { headers: [string, string][] };
+        cause: { options: { headers: Record<string, string> } };
+      };
+      expect(nestedOriginal.options.headers).toEqual([['x-keep', 'ok']]);
+      expect(nestedOriginal.cause.options.headers).toEqual({ 'x-keep': 'yes' });
+      expect(() => JSON.stringify(wrappedNested)).not.toThrow();
     });
   });
 });
