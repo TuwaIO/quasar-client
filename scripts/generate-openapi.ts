@@ -66,6 +66,21 @@ const secretKeyAuth = registry.registerComponent('securitySchemes', 'SecretKey',
     'Secret key of the Quasar app (`sk_live_...` for a live app, `sk_test_...` for a test app). Send it from your server only.',
 });
 
+const publicKeyAuth = registry.registerComponent('securitySchemes', 'PublicKey', {
+  type: 'apiKey',
+  in: 'header',
+  name: 'x-tuwa-public-key',
+  description: 'Public key of the Quasar app (`pk_live_...` for a live app, `pk_test_...` for a test app). Read-only.',
+});
+
+const webhookSecretAuth = registry.registerComponent('securitySchemes', 'WebhookSecret', {
+  type: 'apiKey',
+  in: 'header',
+  name: 'x-webhook-secret',
+  description:
+    'Signing secret of an active localhost webhook endpoint (`whsec_...`), used by the local webhook relay CLI.',
+});
+
 // ---------------------------------------------------------------------------
 // Schemas
 // ---------------------------------------------------------------------------
@@ -547,6 +562,43 @@ const AddressBlocksLimitedSchema = ErrorResponseSchema.extend({
 }).openapi('AddressBlocksLimited');
 registry.register('AddressBlocksLimited', AddressBlocksLimitedSchema);
 
+const RetryTrackingResponseSchema = z
+  .object({
+    success: z.literal(true),
+    txKey: z.string().openapi({ description: 'Key of the transaction scheduled for tracking retry.' }),
+    message: z.string().openapi({ example: 'Transaction tracking retry scheduled.' }),
+  })
+  .openapi('RetryTrackingResponse');
+registry.register('RetryTrackingResponse', RetryTrackingResponseSchema);
+
+const TestPingResponseSchema = z
+  .object({
+    success: z.literal(true),
+    message: z.string().openapi({ example: 'Engine Connection Verified' }),
+    timestamp: z.number().openapi({ description: 'Server Unix timestamp in milliseconds.' }),
+    engine: z.object({
+      authenticated: z.literal(true),
+      publicKey: z.string().nullable().openapi({ description: 'Public key header sent on the request, or `null`.' }),
+      remainingQuota: z.number().openapi({ description: 'Remaining quota units for the organization.' }),
+      credentialType: z
+        .string()
+        .nullable()
+        .openapi({ description: 'Authenticated credential kind (`public`, `secret`, or `internal`), or `null`.' }),
+      environment: z.string().nullable().openapi({ description: 'App environment (`live` or `test`), or `null`.' }),
+    }),
+  })
+  .openapi('TestPingResponse');
+registry.register('TestPingResponse', TestPingResponseSchema);
+
+const WebhookRelayReadyEventSchema = z
+  .object({
+    endpointId: z.string().openapi({ description: 'ID of the active localhost webhook endpoint.' }),
+    url: z.string().openapi({ description: 'Configured localhost forwarding URL of the endpoint.' }),
+    timestamp: z.number().openapi({ description: 'Unix timestamp in milliseconds when the stream opened.' }),
+  })
+  .openapi('WebhookRelayReadyEvent');
+registry.register('WebhookRelayReadyEvent', WebhookRelayReadyEventSchema);
+
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
@@ -605,6 +657,63 @@ registry.registerPath({
     429: {
       description:
         "Too many requests per second, or a daily limit of Quasar Cloud (`node_daily_limit`, with `Retry-After`, `reason`, `hours` and `retryAfterSeconds`): `reason` is `organization_daily_limit` when the request does not fit in the organization's own limit, and `node_daily_limit` when it does not fit in the limit such organizations share. Neither applies once the organization has bought quota or TUWA has approved it.",
+      content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
+    },
+  },
+});
+
+// Exposes the live tracking retry endpoint so integrators can re-enqueue failed or stuck transactions.
+registry.registerPath({
+  method: 'post',
+  path: `${PULSAR_SYNC_ENDPOINT}/retry/{txKey}`,
+  summary: 'Retry transaction tracking',
+  description:
+    'Re-enqueues a failed transaction, a `Replaced` transaction without a known replacement hash, or a pending transaction stuck for at least 45 minutes. Costs the same quota as a sync once accepted (10 units on a live app, 5 on a test app); a refused call costs nothing. Rate-limited to once per minute per transaction.',
+  tags: ['Pulsar'],
+  security: [{ [secretKeyAuth.name]: [] }],
+  request: {
+    params: z.object({
+      txKey: z
+        .string()
+        .min(1)
+        .max(256)
+        .openapi({ description: 'Unique key (`txKey`) of the transaction to re-track.' }),
+    }),
+  },
+  responses: {
+    201: {
+      description: 'Tracking retry scheduled.',
+      content: { 'application/json': { schema: RetryTrackingResponseSchema } },
+    },
+    400: {
+      description: '`invalid_request`: missing `txKey`.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    401: {
+      description: 'Missing or invalid key.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    402: {
+      description: '`quota_exhausted`: the quota of the organization is used up past the sync allowance.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    403: {
+      description:
+        'Public key (read-only), disabled app, app being deleted, IP address or origin not allowed, or `data_processing_required`.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    404: {
+      description: '`transaction_not_found`: this app has no transaction with this `txKey`.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    409: {
+      description:
+        '`retry_not_possible`: the transaction is still being tracked (pending less than 45 minutes) or already reached a final `Success` or resolved `Replaced` status.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    429: {
+      description:
+        '`retry_too_soon` (retried less than a minute ago), too many requests per second, or `node_daily_limit`.',
       content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
     },
   },
@@ -831,6 +940,65 @@ registry.registerPath({
     },
     503: {
       description: 'The primary database or Redis does not respond.',
+    },
+  },
+});
+
+// Verifies API key connectivity and returns credential kind, environment, and remaining quota.
+registry.registerPath({
+  method: 'get',
+  path: '/v1/engine/test-ping',
+  summary: 'Verify API key connectivity',
+  description:
+    'Confirms that a public or secret key reaches the engine and returns its credential type, app environment, and remaining organization quota. Uses 0.01 quota units per call.',
+  tags: ['Monitoring'],
+  security: [{ [secretKeyAuth.name]: [] }, { [publicKeyAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Authenticated engine connection details.',
+      content: { 'application/json': { schema: TestPingResponseSchema } },
+    },
+    401: {
+      description: '`missing_api_key` or `invalid_api_key`.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    402: {
+      description: '`quota_exhausted`: the quota of the organization is used up.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    403: {
+      description: 'Disabled app, app being deleted, or IP address or origin not allowed by the app settings.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    429: {
+      description: 'Too many requests per second or daily limit.',
+      content: { 'application/json': { schema: RateLimitErrorResponseSchema } },
+    },
+  },
+});
+
+// Documents the SSE local webhook relay stream consumed by `quasar-sdk listen`.
+registry.registerPath({
+  method: 'get',
+  path: '/v1/engine/webhooks/listen',
+  summary: 'Stream localhost webhooks over SSE',
+  description:
+    'Server-Sent Events stream for the local webhook relay (`npx @tuwaio/quasar-sdk listen`). Authenticates with the signing secret of an active `localhost` webhook endpoint in the `x-webhook-secret` header (never in the URL). Emits an initial `ready` event, forwarded webhook deliveries, periodic heartbeats, and a `revoked` event if the secret is rolled or the endpoint is disabled. Streams close after 1 hour at most; at most 3 concurrent listeners per endpoint.',
+  tags: ['Webhooks'],
+  security: [{ [webhookSecretAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Server-Sent Events stream (`ready`, webhook delivery, and `revoked` events).',
+      content: { 'text/event-stream': { schema: WebhookRelayReadyEventSchema } },
+    },
+    401: {
+      description: 'Missing, malformed (must start with `whsec_`), invalid, or inactive localhost signing secret.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
+    },
+    429: {
+      description:
+        '`rate_limited`: more than 10 invalid signing secret attempts from one address in 10 minutes, or the endpoint already has 3 active listeners.',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
     },
   },
 });

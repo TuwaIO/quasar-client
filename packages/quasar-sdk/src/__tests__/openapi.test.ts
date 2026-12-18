@@ -36,4 +36,49 @@ describe('generated Quasar OpenAPI specification', () => {
     expect(spec.info?.description).toContain('PAYMENTS_MODE=on');
     expect(spec.info?.description).toContain('PAYMENTS_MODE=admin');
   });
+
+  // All live integration and checkout /v1/ routes served by the Quasar engine must appear in the OpenAPI spec.
+  it('documents the live sync retry, test-ping, webhook relay listen, and checkout RPC routes', () => {
+    const paths = spec.paths ?? {};
+
+    const retryOp = paths['/v1/engine/pulsar/sync/retry/{txKey}']?.post as
+      { responses?: Record<string, unknown>; parameters?: Array<{ name?: string; in?: string }> } | undefined;
+    expect(retryOp).toBeDefined();
+    expect(retryOp?.parameters).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'txKey', in: 'path' })]),
+    );
+    expect(retryOp?.responses).toHaveProperty('201');
+    expect(retryOp?.responses).toHaveProperty('404');
+    expect(retryOp?.responses).toHaveProperty('409');
+    expect(retryOp?.responses).toHaveProperty('429');
+
+    const pingOp = paths['/v1/engine/test-ping']?.get as
+      { responses?: Record<string, unknown>; security?: Array<Record<string, unknown>> } | undefined;
+    expect(pingOp).toBeDefined();
+    expect(pingOp?.security).toEqual(expect.arrayContaining([{ SecretKey: [] }, { PublicKey: [] }]));
+    expect(pingOp?.responses).toHaveProperty('200');
+
+    const listenOp = paths['/v1/engine/webhooks/listen']?.get as
+      | {
+          responses?: Record<string, { content?: Record<string, unknown> }>;
+          security?: Array<Record<string, unknown>>;
+        }
+      | undefined;
+    expect(listenOp).toBeDefined();
+    expect(listenOp?.security).toEqual(expect.arrayContaining([{ WebhookSecret: [] }]));
+    expect(listenOp?.responses?.['200']?.content).toHaveProperty('text/event-stream');
+
+    const rpcOp = paths['/v1/payments/checkout/{token}/rpc/{chain}']?.post as
+      { responses?: Record<string, unknown>; parameters?: Array<{ name?: string; in?: string }> } | undefined;
+    expect(rpcOp).toBeDefined();
+    expect(rpcOp?.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'token', in: 'path' }),
+        expect.objectContaining({ name: 'chain', in: 'path' }),
+      ]),
+    );
+    expect(rpcOp?.responses).toHaveProperty('200');
+    expect(rpcOp?.responses).toHaveProperty('413');
+    expect(rpcOp?.responses).toHaveProperty('502');
+  });
 });
