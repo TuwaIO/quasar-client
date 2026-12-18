@@ -13,6 +13,38 @@ describe('walletErrorKind', () => {
     expect(walletErrorKind(new Error('Transaction cancelled by user'))).toBe('declined');
   });
 
+  it('recognizes Solana, WalletConnect, Ledger, ACTION_REJECTED, shortMessage, raw, and nested causes as declined', () => {
+    expect(walletErrorKind({ code: 4001 })).toBe('declined');
+    expect(walletErrorKind({ code: '4001' })).toBe('declined');
+    expect(walletErrorKind({ code: 'ACTION_REJECTED' })).toBe('declined');
+    expect(walletErrorKind(new Error('Approval Denied'))).toBe('declined');
+    expect(walletErrorKind(new Error('Wallet error', { cause: new Error('Approval Denied') }))).toBe('declined');
+    expect(walletErrorKind(new Error('Request was rejected'))).toBe('declined');
+    expect(walletErrorKind({ code: 5000 })).toBe('declined');
+    expect(walletErrorKind({ code: '5000' })).toBe('declined');
+    expect(walletErrorKind({ code: 27013 })).toBe('declined');
+    expect(walletErrorKind({ statusCode: 27013 })).toBe('declined');
+    expect(walletErrorKind(new Error('User refused to sign'))).toBe('declined');
+    expect(walletErrorKind(new Error('MetaMask: Denied message signature'))).toBe('declined');
+    expect(walletErrorKind(Object.assign(new Error('generic'), { shortMessage: 'User rejected the request.' }))).toBe(
+      'declined',
+    );
+    expect(
+      walletErrorKind(Object.assign(new Error('generic'), { details: 'User denied transaction signature.' })),
+    ).toBe('declined');
+    expect(walletErrorKind({ message: 'generic', raw: { code: 4001 } })).toBe('declined');
+    expect(
+      walletErrorKind(
+        new Error('outer', {
+          cause: Object.assign(new Error('switch'), {
+            name: 'SwitchChainError',
+            cause: Object.assign(new Error('x'), { name: 'UserRejectedRequestError' }),
+          }),
+        }),
+      ),
+    ).toBe('declined');
+  });
+
   // A wallet that does not know the request says so, instead of "something went wrong"
   it.each([4200, -32601, -32004])('knows a wallet that does not support the request (%i)', (code) => {
     expect(walletErrorKind({ code, message: 'Method not supported' })).toBe('unsupported');

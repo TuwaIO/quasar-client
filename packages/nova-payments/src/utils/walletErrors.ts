@@ -45,10 +45,13 @@ export class PaymentWalletError extends Error {
   }
 }
 
-// EIP-1193 `userRejectedRequest`
-const USER_REJECTED = 4001;
+// Wallet rejection codes: EIP-1193 4001, WalletConnect v2 5000, Ledger 27013 (0x6985), and ACTION_REJECTED
+const DECLINED_CODES: ReadonlySet<unknown> = new Set([4001, '4001', 'ACTION_REJECTED', 5000, '5000', 27013, '27013']);
+// Ledger hardware rejections also report statusCode 27013 (0x6985)
+const LEDGER_REJECTED_STATUS: ReadonlySet<unknown> = new Set([27013, '27013']);
 const DECLINED_MESSAGE =
-  /user (rejected|denied|declined|cancell?ed)|(rejected|denied|declined|cancell?ed) by (the )?user/i;
+  /user (rejected|denied|declined|refused|cancell?ed)|(rejected|denied|declined|refused|cancell?ed) by (the )?user|approval denied|request (was )?rejected|denied (message|transaction) signature/i;
+const DECLINED_TEXT_FIELDS = ['message', 'shortMessage', 'details'] as const;
 // wagmi's errors: the chain is not in the wagmi config of the adapter, or that config has no connection of the wallet
 const CHAIN_NOT_CONFIGURED = 'ChainNotConfiguredError';
 const CONNECTOR_NOT_CONNECTED = 'ConnectorNotConnectedError';
@@ -72,6 +75,28 @@ const field = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
 
 /**
+ * Walks `errorChain` and follows `raw` wrappers (such as `TuwaErrorState`) with a cycle guard so nested wallet errors
+ * are inspected without looping.
+ */
+function expandErrorChain(error: unknown): unknown[] {
+  const seen = new Set<unknown>();
+  const out: unknown[] = [];
+  const queue: unknown[] = [error];
+  while (queue.length > 0 && out.length < 32) {
+    const start = queue.shift();
+    for (const item of errorChain(start)) {
+      if (seen.has(item)) continue;
+      seen.add(item);
+      out.push(item);
+      if (out.length >= 32) break;
+      const raw = field(item, 'raw');
+      if (raw !== undefined && !seen.has(raw)) queue.push(raw);
+    }
+  }
+  return out;
+}
+
+/**
  * Why a wallet request failed, from the error the wallet library threw and the causes it wraps, whichever of them names
  * it: EIP-1193 code `4001` and viem's `UserRejectedRequestError`, and the "user rejected" messages of Wallet Standard
  * wallets, are `declined`. A request the wallet already has waiting (code `-32002`) is `alreadyPending`, also inside a
@@ -91,17 +116,23 @@ const field = (value: unknown, key: string): unknown =>
  * @returns The kind.
  */
 export function walletErrorKind(error: unknown): PaymentWalletErrorKind {
-  const chain = errorChain(error);
+  const chain = expandErrorChain(error);
   const named = (test: (item: unknown) => boolean) => chain.find(test);
   const given = named((item) => item instanceof PaymentWalletError);
   if (given) return (given as PaymentWalletError).kind;
   const declined = (item: unknown) => {
-    const message = field(item, 'message');
-    return (
-      field(item, 'code') === USER_REJECTED ||
+    if (
+      DECLINED_CODES.has(field(item, 'code')) ||
+      LEDGER_REJECTED_STATUS.has(field(item, 'statusCode')) ||
       field(item, 'name') === 'UserRejectedRequestError' ||
-      (typeof message === 'string' && DECLINED_MESSAGE.test(message))
-    );
+      field(item, 'originalType') === 'UserRejectedRequestError'
+    ) {
+      return true;
+    }
+    return DECLINED_TEXT_FIELDS.some((key) => {
+      const text = field(item, key);
+      return typeof text === 'string' && DECLINED_MESSAGE.test(text);
+    });
   };
   if (named(declined)) return 'declined';
   if (named((item) => field(item, 'code') === ALREADY_PENDING)) return 'alreadyPending';
