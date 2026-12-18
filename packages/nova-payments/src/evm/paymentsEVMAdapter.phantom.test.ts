@@ -255,9 +255,31 @@ describe('the confirmation of the wallet after a switch the wallet answered', ()
 describe('the payment step on a network the wallet did not switch to', () => {
   const typedData = {
     domain: { name: 'USDC', version: '2', chainId: baseSepolia.id, verifyingContract: TOKEN },
-    types: { TransferWithAuthorization: [{ name: 'from', type: 'address' }] },
+    types: {
+      EIP712Domain: [
+        { name: 'name', type: 'string' },
+        { name: 'version', type: 'string' },
+        { name: 'chainId', type: 'uint256' },
+        { name: 'verifyingContract', type: 'address' },
+      ],
+      TransferWithAuthorization: [
+        { name: 'from', type: 'address' },
+        { name: 'to', type: 'address' },
+        { name: 'value', type: 'uint256' },
+        { name: 'validAfter', type: 'uint256' },
+        { name: 'validBefore', type: 'uint256' },
+        { name: 'nonce', type: 'bytes32' },
+      ],
+    },
     primaryType: 'TransferWithAuthorization',
-    message: { from: ACCOUNT },
+    message: {
+      from: ACCOUNT,
+      to: TOKEN,
+      value: '1000000',
+      validAfter: '0',
+      validBefore: '1900000000',
+      nonce: `0x${'11'.repeat(32)}`,
+    },
   } as never;
   const SENDS: [string, (adapter: PaymentsAdapter) => Promise<unknown>][] = [
     [

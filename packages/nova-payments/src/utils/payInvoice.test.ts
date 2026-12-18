@@ -25,7 +25,34 @@ const instructions = {
   decimals: 6,
   symbol: 'USDC',
 };
-const typedData = { domain: {}, types: {}, primaryType: 'TransferWithAuthorization', message: {} };
+const typedData = {
+  domain: { name: 'USD Coin', version: '2', chainId: 8453, verifyingContract: instructions.token },
+  types: {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    TransferWithAuthorization: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
+    ],
+  },
+  primaryType: 'TransferWithAuthorization',
+  message: {
+    from: ACCOUNT,
+    to: instructions.to,
+    value: instructions.amount,
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'11'.repeat(32)}`,
+  },
+};
 const calls = [{ to: '0x3', value: '0', data: '0x' }];
 const quote = {
   payer: `eip155:8453:${ACCOUNT}`,
@@ -292,5 +319,32 @@ describe('payInvoice', () => {
     expect(adapter.signTransferAuthorization).not.toHaveBeenCalled();
     expect(adapter.sendSponsoredCalls).not.toHaveBeenCalled();
     expect(actions.submit).not.toHaveBeenCalled();
+  });
+
+  // Re-validates the typed data against the quote and connected wallet right before signing, even if payeeCheck was bypassed
+  it('refuses to sign a relay authorization that fails strict EIP-712 validation', async () => {
+    const { actions, adapter } = fakes();
+    const badPayloads = [
+      { ...typedData, primaryType: 'Permit' },
+      { ...typedData, domain: { ...typedData.domain, chainId: 1 } },
+      { ...typedData, domain: { ...typedData.domain, verifyingContract: ACCOUNT } },
+      { ...typedData, message: { ...typedData.message, to: ACCOUNT } },
+      { ...typedData, message: { ...typedData.message, value: '999999999' } },
+      { ...typedData, message: { ...typedData.message, from: instructions.to } },
+    ];
+    for (const bad of badPayloads) {
+      const badQuote = { ...quote, gasless: { relay: { typedData: bad } } } as unknown as CheckoutQuote;
+      await expect(
+        payInvoice({
+          adapter,
+          store: { getState: () => ({ ...actions, ...verified(badQuote) }) },
+          quote: badQuote,
+          wallet,
+          path: 'relay',
+          paymasterUrl: null,
+        }),
+      ).rejects.toEqual(expect.objectContaining({ kind: 'unsupported' }));
+    }
+    expect(adapter.signTransferAuthorization).not.toHaveBeenCalled();
   });
 });

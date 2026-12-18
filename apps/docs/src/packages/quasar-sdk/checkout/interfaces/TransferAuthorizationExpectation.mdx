@@ -1,0 +1,59 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Interfaces/TransferAuthorizationExpectation" />
+
+# TransferAuthorizationExpectation
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:312](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L312)
+
+Expected bindings for validating an EIP-3009 `TransferWithAuthorization` typed-data payload.
+
+## Properties
+
+### chainId?
+
+> `optional` **chainId?**: `number`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:314](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L314)
+
+Expected EVM chain ID in `domain.chainId`.
+
+***
+
+### from?
+
+> `optional` **from?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:318](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L318)
+
+Expected payer address in `message.from`.
+
+***
+
+### to?
+
+> `optional` **to?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:320](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L320)
+
+Expected recipient address in `message.to`.
+
+***
+
+### value?
+
+> `optional` **value?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:322](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L322)
+
+Expected transfer amount in token base units in `message.value`.
+
+***
+
+### verifyingContract?
+
+> `optional` **verifyingContract?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:316](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L316)
+
+Expected ERC-20 token contract address in `domain.verifyingContract`.

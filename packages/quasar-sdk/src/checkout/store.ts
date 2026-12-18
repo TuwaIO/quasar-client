@@ -871,7 +871,12 @@ function rejectionsOf(signals: Pick<CheckoutStatusEvent, 'rejectedTxKeys' | 'rej
 
 /** What the check of a quote's payee reads: a quote equal in all of it gets the same verdict. */
 const payeeKeyOf = (quote: CheckoutQuote) =>
-  JSON.stringify([quote.instructions, quote.gasless ?? null, quote.payee === undefined ? 'legacy' : quote.payee]);
+  JSON.stringify([
+    quote.payer ?? null,
+    quote.instructions,
+    quote.gasless ?? null,
+    quote.payee === undefined ? 'legacy' : quote.payee,
+  ]);
 
 /** Whether a locked quote can still be paid. */
 const quoteValid = (quote: CheckoutQuote | null, now: number): quote is CheckoutQuote =>

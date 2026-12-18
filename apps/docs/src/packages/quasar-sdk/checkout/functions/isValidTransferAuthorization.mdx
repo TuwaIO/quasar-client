@@ -1,0 +1,36 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Functions/isValidTransferAuthorization" />
+
+# isValidTransferAuthorization()
+
+> **isValidTransferAuthorization**(`typedData`, `expected?`): `typedData is TransferAuthorizationTypedData`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:337](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L337)
+
+Checks that an EIP-712 payload is strictly a `TransferWithAuthorization` (EIP-3009) with the canonical
+`EIP712Domain` and `TransferWithAuthorization` schemas, no extra types or fields, well-typed values, and exact
+matches against every expected binding.
+
+A wallet signs the entire typed-data structure: checking only `message.to` allows substituting another primary type
+(such as `Permit` with an ignored `to` field), altering the chain or token domain, or inflating the signed amount.
+
+## Parameters
+
+### typedData
+
+`unknown`
+
+The EIP-712 typed-data object to inspect.
+
+### expected?
+
+[`TransferAuthorizationExpectation`](?path=/docs/packages-quasar-sdk-checkout-interfaces-transferauthorizationexpectation--docs) = `{}`
+
+Optional bindings (chain ID, token contract, payer, recipient, base-unit amount) to require.
+
+## Returns
+
+`typedData is TransferAuthorizationTypedData`
+
+`true` when the payload matches the strict schema and every provided binding; `false` otherwise.

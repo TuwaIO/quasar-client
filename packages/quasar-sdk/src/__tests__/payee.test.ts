@@ -26,6 +26,48 @@ const RECORD: PayoutRecord = {
   issuedAt: '2026-11-15T01:30:00.000Z',
 };
 
+/** A valid EIP-3009 `TransferWithAuthorization` payload matching the default EVM quote. */
+const validRelayTypedData = (overrides?: {
+  domain?: Record<string, unknown>;
+  types?: Record<string, { name: string; type: string }[]>;
+  primaryType?: string;
+  message?: Record<string, string>;
+}) => ({
+  domain: {
+    name: 'USD Coin',
+    version: '2',
+    chainId: 8453,
+    verifyingContract: USDC,
+    ...overrides?.domain,
+  },
+  types: overrides?.types ?? {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    TransferWithAuthorization: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
+    ],
+  },
+  primaryType: overrides?.primaryType ?? 'TransferWithAuthorization',
+  message: {
+    from: OTHER,
+    to: MERCHANT,
+    value: '1000000',
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'ab'.repeat(32)}`,
+    ...overrides?.message,
+  },
+});
+
 /** An ERC-20 `transfer(to, amount)` call of USDC. */
 const transfer = (to: string, amount = 1_000_000n) => ({
   to: USDC,
@@ -136,7 +178,7 @@ describe('checkQuotePayee', () => {
     const relay = (to: string) =>
       evmQuote({
         gasless: {
-          relay: { typedData: { domain: {}, types: {}, primaryType: 'TransferWithAuthorization', message: { to } } },
+          relay: { typedData: validRelayTypedData({ message: { to } }) },
         },
       });
     await expect(checkQuotePayee(relay(MERCHANT), { verify })).resolves.toMatchObject({ status: 'verified' });
@@ -161,6 +203,91 @@ describe('checkQuotePayee', () => {
         reason: 'payee_mismatch',
       });
     }
+  });
+
+  // A wallet signs the full EIP-712 typed data, not only message.to: substituted Permit types or altered domain/fields must be refused
+  it('refuses a relay authorization with unexpected primaryType, types, domain, amount, payer, or validity fields', async () => {
+    const verify = vi.fn(async () => true);
+    const base = validRelayTypedData();
+    const cases = [
+      validRelayTypedData({
+        primaryType: 'Permit',
+        domain: { chainId: 1, verifyingContract: OTHER },
+        types: {
+          EIP712Domain: base.types.EIP712Domain,
+          Permit: [
+            { name: 'holder', type: 'address' },
+            { name: 'spender', type: 'address' },
+            { name: 'value', type: 'uint256' },
+            { name: 'nonce', type: 'uint256' },
+            { name: 'deadline', type: 'uint256' },
+          ],
+        },
+        message: { holder: OTHER, spender: OTHER, value: String((1n << 256n) - 1n), to: MERCHANT },
+      }),
+      validRelayTypedData({
+        types: {
+          ...base.types,
+          Permit: [{ name: 'spender', type: 'address' }],
+        },
+      }),
+      validRelayTypedData({
+        types: { TransferWithAuthorization: base.types.TransferWithAuthorization },
+      }),
+      validRelayTypedData({
+        types: {
+          EIP712Domain: base.types.EIP712Domain.slice(0, 2),
+          TransferWithAuthorization: base.types.TransferWithAuthorization,
+        },
+      }),
+      validRelayTypedData({
+        types: {
+          EIP712Domain: base.types.EIP712Domain,
+          TransferWithAuthorization: base.types.TransferWithAuthorization.slice(0, 5),
+        },
+      }),
+      validRelayTypedData({ domain: { chainId: 1 } }),
+      validRelayTypedData({ domain: { chainId: '8453.5' } }),
+      validRelayTypedData({ domain: { chainId: true } }),
+      validRelayTypedData({ domain: { verifyingContract: OTHER } }),
+      validRelayTypedData({ domain: { name: '' } }),
+      validRelayTypedData({ domain: { version: '' } }),
+      validRelayTypedData({ domain: { salt: `0x${'00'.repeat(32)}` } }),
+      validRelayTypedData({ message: { value: '2000000' } }),
+      validRelayTypedData({ message: { value: String(1n << 256n) } }),
+      validRelayTypedData({ message: { from: MERCHANT } }),
+      validRelayTypedData({ message: { spender: OTHER } }),
+      validRelayTypedData({ message: { validAfter: '-1' } }),
+      validRelayTypedData({ message: { validBefore: '0' } }),
+      validRelayTypedData({ message: { validAfter: '100', validBefore: '100' } }),
+      validRelayTypedData({ message: { nonce: '0x1234' } }),
+      validRelayTypedData({ message: { nonce: 'not-hex' } }),
+    ];
+    for (const typedData of cases) {
+      await expect(checkQuotePayee(evmQuote({ gasless: { relay: { typedData } } }), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+    // Native transfers cannot carry an EIP-3009 authorization
+    const nativeQuote = evmQuote({
+      instructions: { ...evmQuote().instructions, token: 'native' } as CheckoutQuote['instructions'],
+      gasless: { relay: { typedData: validRelayTypedData() } },
+    });
+    await expect(checkQuotePayee(nativeQuote, { verify })).resolves.toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+    // A quote with no bound payer still requires valid message.from syntax
+    await expect(
+      checkQuotePayee(evmQuote({ payer: null, gasless: { relay: { typedData: validRelayTypedData() } } }), { verify }),
+    ).resolves.toEqual({ status: 'verified', signed: true });
+    await expect(
+      checkQuotePayee(
+        evmQuote({ payer: null, gasless: { relay: { typedData: validRelayTypedData({ message: { from: '0x1' } }) } } }),
+        { verify },
+      ),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
   });
 
   it('refuses a Solana Pay link to another recipient than the instructions', async () => {

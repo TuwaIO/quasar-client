@@ -3,7 +3,7 @@
  * Quasar.
  */
 
-import type { CheckoutQuote, CheckoutState } from '@tuwaio/quasar-sdk/checkout';
+import { type CheckoutQuote, type CheckoutState, isValidTransferAuthorization } from '@tuwaio/quasar-sdk/checkout';
 
 import type { PaymentsAdapter } from '../adapters/types';
 import type { CheckoutWallet } from './methods';
@@ -83,6 +83,20 @@ export async function payInvoice({
   if (path === 'relay') {
     const typedData = quote.gasless?.relay?.typedData;
     if (!typedData || !adapter.signTransferAuthorization) throw unsupported('A gasless signature');
+    // Re-check the full EIP-712 payload against the quote and connected payer right before asking the wallet to sign
+    if (
+      quote.instructions.family !== 'eip155' ||
+      quote.instructions.token === 'native' ||
+      !isValidTransferAuthorization(typedData, {
+        chainId: quote.instructions.chainId,
+        verifyingContract: quote.instructions.token,
+        to: quote.instructions.to,
+        value: quote.instructions.amount,
+        from: account,
+      })
+    ) {
+      throw new PaymentWalletError('unsupported', 'The gasless authorization does not match the quote');
+    }
     const signature = await adapter.signTransferAuthorization({ typedData, account });
     onWalletDone?.();
     const { relayFromPage, relay } = store.getState();

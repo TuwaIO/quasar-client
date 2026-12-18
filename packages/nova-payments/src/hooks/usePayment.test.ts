@@ -25,10 +25,48 @@ const wallet: CheckoutWallet = {
   name: 'MetaMask',
   connection: null,
 };
+const MERCHANT = '0x2222222222222222222222222222222222222222';
+const TOKEN = '0x3333333333333333333333333333333333333333';
 const quote = {
-  instructions: { family: 'eip155', chainId: 8453, to: '0x2', token: '0x3', amount: '1', decimals: 6, symbol: 'USDC' },
+  instructions: {
+    family: 'eip155',
+    chainId: 8453,
+    to: MERCHANT,
+    token: TOKEN,
+    amount: '1',
+    decimals: 6,
+    symbol: 'USDC',
+  },
   gasless: null,
 } as unknown as CheckoutQuote;
+const relayTypedData = {
+  domain: { name: 'USD Coin', version: '2', chainId: 8453, verifyingContract: TOKEN },
+  types: {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    TransferWithAuthorization: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
+    ],
+  },
+  primaryType: 'TransferWithAuthorization',
+  message: {
+    from: ACCOUNT,
+    to: MERCHANT,
+    value: '1',
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'11'.repeat(32)}`,
+  },
+};
 
 /** A promise to settle from the test. */
 function deferred<T>() {
@@ -128,7 +166,7 @@ describe('usePayment', () => {
   it('asks for no gasless signature while a transaction waits in the wallet', async () => {
     const { transfer, adapter, renderHook, props } = setup();
     adapter.signTransferAuthorization = vi.fn(async () => '0xsigned');
-    const relayQuote = { ...quote, gasless: { relay: { typedData: {} } } } as unknown as CheckoutQuote;
+    const relayQuote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
     const first = renderHook().pay();
     renderHook().dismiss();
     props.path = 'relay';
@@ -145,7 +183,7 @@ describe('usePayment', () => {
     const signature = deferred<string>();
     adapter.signTransferAuthorization = vi.fn(() => signature.promise);
     props.path = 'relay';
-    props.quote = { ...quote, gasless: { relay: { typedData: {} } } } as unknown as CheckoutQuote;
+    props.quote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
     const first = renderHook().pay();
     renderHook().dismiss();
     props.path = 'transfer';
@@ -161,7 +199,7 @@ describe('usePayment', () => {
     const signature = deferred<string>();
     adapter.signTransferAuthorization = vi.fn(() => signature.promise);
     props.path = 'relay';
-    props.quote = { ...quote, gasless: { relay: { typedData: {} } } } as unknown as CheckoutQuote;
+    props.quote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
     const first = renderHook().pay();
     renderHook().dismiss();
     const second = renderHook().pay();

@@ -280,24 +280,48 @@ export function simulatedCheckoutApi({
           : {}),
         instructions,
         gasless:
-          !solana && gasless && method.gasless === 'auto' && !underpaid
+          instructions.family === 'eip155' && gasless && method.gasless === 'auto' && !underpaid
             ? {
-                relay: {
-                  typedData: {
-                    domain: {},
-                    types: {},
-                    primaryType: 'TransferWithAuthorization',
-                    // The authorization pays the merchant's wallet, as the instructions do
-                    message: {
-                      from: payer?.split(':')[2] ?? '',
-                      to: MERCHANT_EVM,
-                      value: amount,
-                      validAfter: '0',
-                      validBefore: String(Math.floor(Date.now() / 1000) + current.quoteTtlSeconds),
-                      nonce: `0x${'00'.repeat(32)}`,
-                    },
-                  },
-                },
+                ...(instructions.token !== 'native' && payer?.split(':')[2]
+                  ? {
+                      relay: {
+                        typedData: {
+                          domain: {
+                            name: method.symbol,
+                            version: '2',
+                            chainId: instructions.chainId,
+                            verifyingContract: instructions.token,
+                          },
+                          types: {
+                            EIP712Domain: [
+                              { name: 'name', type: 'string' },
+                              { name: 'version', type: 'string' },
+                              { name: 'chainId', type: 'uint256' },
+                              { name: 'verifyingContract', type: 'address' },
+                            ],
+                            TransferWithAuthorization: [
+                              { name: 'from', type: 'address' },
+                              { name: 'to', type: 'address' },
+                              { name: 'value', type: 'uint256' },
+                              { name: 'validAfter', type: 'uint256' },
+                              { name: 'validBefore', type: 'uint256' },
+                              { name: 'nonce', type: 'bytes32' },
+                            ],
+                          },
+                          primaryType: 'TransferWithAuthorization',
+                          // The authorization pays the merchant's wallet, as the instructions do
+                          message: {
+                            from: payer.split(':')[2],
+                            to: MERCHANT_EVM,
+                            value: amount,
+                            validAfter: '0',
+                            validBefore: String(Math.floor(Date.now() / 1000) + current.quoteTtlSeconds),
+                            nonce: `0x${'00'.repeat(32)}`,
+                          },
+                        },
+                      },
+                    }
+                  : {}),
                 paymaster: { calls: [sponsoredCall(instructions.token, send)] },
               }
             : null,

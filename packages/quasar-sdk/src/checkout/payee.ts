@@ -11,7 +11,7 @@
  * addresses then name the payout wallet that signed the record, since the address itself is new for every invoice.
  */
 
-import type { CheckoutQuote } from './types';
+import type { CheckoutQuote, TransferAuthorizationTypedData } from './types';
 
 /**
  * A receiving wallet's signed word that it takes the payments of a Quasar app on the networks it names. Every field is
@@ -245,6 +245,153 @@ export function metaAddressRecordText(record: MetaAddressRecord): string {
 /** Whether two addresses of a family are one: EVM addresses without regard to case, Solana addresses exactly. */
 const sameAddress = (evm: boolean, a: string, b: string) => (evm ? a.toLowerCase() === b.toLowerCase() : a === b);
 
+/** 20-byte EVM address in hexadecimal form. */
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
+/** 32-byte hexadecimal value (EIP-3009 nonce). */
+const BYTES32_HEX = /^0x[0-9a-fA-F]{64}$/;
+
+/** Unsigned base-10 integer string. */
+const UINT_DECIMAL = /^\d+$/;
+
+/** Maximum value of an unsigned 256-bit integer. */
+const MAX_UINT256 = (1n << 256n) - 1n;
+
+/** Exact EIP-712 domain field list emitted for EIP-3009 authorizations. */
+const EIP712_DOMAIN_FIELDS = [
+  { name: 'name', type: 'string' },
+  { name: 'version', type: 'string' },
+  { name: 'chainId', type: 'uint256' },
+  { name: 'verifyingContract', type: 'address' },
+] as const;
+
+/** Exact EIP-712 primary type field list for EIP-3009 `TransferWithAuthorization`. */
+const TRANSFER_WITH_AUTHORIZATION_FIELDS = [
+  { name: 'from', type: 'address' },
+  { name: 'to', type: 'address' },
+  { name: 'value', type: 'uint256' },
+  { name: 'validAfter', type: 'uint256' },
+  { name: 'validBefore', type: 'uint256' },
+  { name: 'nonce', type: 'bytes32' },
+] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean => {
+  const actual = Object.keys(value);
+  return actual.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+};
+
+const matchesTypedFields = (value: unknown, expected: readonly { name: string; type: string }[]): boolean =>
+  Array.isArray(value) &&
+  value.length === expected.length &&
+  expected.every((field, index) => {
+    const entry = value[index];
+    return (
+      isRecord(entry) && hasExactKeys(entry, ['name', 'type']) && entry.name === field.name && entry.type === field.type
+    );
+  });
+
+const parseUint256Decimal = (value: unknown): bigint | null => {
+  if (typeof value !== 'string' || !UINT_DECIMAL.test(value)) return null;
+  const parsed = BigInt(value);
+  return parsed <= MAX_UINT256 ? parsed : null;
+};
+
+const parseChainId = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : null;
+  if (typeof value === 'string' && UINT_DECIMAL.test(value)) {
+    const parsed = BigInt(value);
+    return parsed > 0n && parsed <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(parsed) : null;
+  }
+  return null;
+};
+
+/** Expected bindings for validating an EIP-3009 `TransferWithAuthorization` typed-data payload. */
+export interface TransferAuthorizationExpectation {
+  /** Expected EVM chain ID in `domain.chainId`. */
+  chainId?: number;
+  /** Expected ERC-20 token contract address in `domain.verifyingContract`. */
+  verifyingContract?: string;
+  /** Expected payer address in `message.from`. */
+  from?: string;
+  /** Expected recipient address in `message.to`. */
+  to?: string;
+  /** Expected transfer amount in token base units in `message.value`. */
+  value?: string;
+}
+
+/**
+ * Checks that an EIP-712 payload is strictly a `TransferWithAuthorization` (EIP-3009) with the canonical
+ * `EIP712Domain` and `TransferWithAuthorization` schemas, no extra types or fields, well-typed values, and exact
+ * matches against every expected binding.
+ *
+ * A wallet signs the entire typed-data structure: checking only `message.to` allows substituting another primary type
+ * (such as `Permit` with an ignored `to` field), altering the chain or token domain, or inflating the signed amount.
+ *
+ * @param typedData - The EIP-712 typed-data object to inspect.
+ * @param expected - Optional bindings (chain ID, token contract, payer, recipient, base-unit amount) to require.
+ * @returns `true` when the payload matches the strict schema and every provided binding; `false` otherwise.
+ */
+export function isValidTransferAuthorization(
+  typedData: unknown,
+  expected: TransferAuthorizationExpectation = {},
+): typedData is TransferAuthorizationTypedData {
+  if (!isRecord(typedData)) return false;
+  if (typedData.primaryType !== 'TransferWithAuthorization') return false;
+
+  const { types, domain, message } = typedData;
+  if (!isRecord(types) || !hasExactKeys(types, ['EIP712Domain', 'TransferWithAuthorization'])) return false;
+  if (!matchesTypedFields(types.EIP712Domain, EIP712_DOMAIN_FIELDS)) return false;
+  if (!matchesTypedFields(types.TransferWithAuthorization, TRANSFER_WITH_AUTHORIZATION_FIELDS)) return false;
+
+  if (!isRecord(domain) || !hasExactKeys(domain, ['name', 'version', 'chainId', 'verifyingContract'])) return false;
+  if (typeof domain.name !== 'string' || domain.name.length === 0) return false;
+  if (typeof domain.version !== 'string' || domain.version.length === 0) return false;
+  const chainId = parseChainId(domain.chainId);
+  if (chainId === null) return false;
+  if (expected.chainId !== undefined && chainId !== expected.chainId) return false;
+  if (typeof domain.verifyingContract !== 'string' || !EVM_ADDRESS.test(domain.verifyingContract)) return false;
+  if (
+    expected.verifyingContract !== undefined &&
+    !sameAddress(true, domain.verifyingContract, expected.verifyingContract)
+  ) {
+    return false;
+  }
+
+  if (!isRecord(message) || !hasExactKeys(message, ['from', 'to', 'value', 'validAfter', 'validBefore', 'nonce'])) {
+    return false;
+  }
+  if (typeof message.from !== 'string' || !EVM_ADDRESS.test(message.from)) return false;
+  if (expected.from !== undefined && !sameAddress(true, message.from, expected.from)) return false;
+  if (typeof message.to !== 'string' || !EVM_ADDRESS.test(message.to)) return false;
+  if (expected.to !== undefined && !sameAddress(true, message.to, expected.to)) return false;
+
+  const value = parseUint256Decimal(message.value);
+  const validAfter = parseUint256Decimal(message.validAfter);
+  const validBefore = parseUint256Decimal(message.validBefore);
+  if (value === null || validAfter === null || validBefore === null || validBefore <= validAfter) return false;
+  if (expected.value !== undefined) {
+    const expectedValue = parseUint256Decimal(expected.value);
+    if (expectedValue === null || value !== expectedValue) return false;
+  }
+  if (typeof message.nonce !== 'string' || !BYTES32_HEX.test(message.nonce)) return false;
+
+  return true;
+}
+
+/** Extracts an EVM address from a bound quote payer (CAIP-10 or raw address); `undefined` if unbound, `null` if invalid. */
+function evmAddressOfPayer(payer: string | null | undefined): string | null | undefined {
+  if (payer === null || payer === undefined) return undefined;
+  if (EVM_ADDRESS.test(payer)) return payer;
+  if (payer.startsWith('eip155:')) {
+    const parts = payer.split(':');
+    return parts.length === 3 && EVM_ADDRESS.test(parts[2]) ? parts[2] : null;
+  }
+  return null;
+}
+
 /** The selector of ERC-20 `transfer(address,uint256)`. */
 const ERC20_TRANSFER = '0xa9059cbb';
 
@@ -273,8 +420,25 @@ function otherPlaces(quote: CheckoutQuote): (string | null)[] {
   const { instructions } = quote;
   if (instructions.family === 'solana') return [solanaPayRecipient(instructions.solanaPayUrl)];
   const places: (string | null)[] = [];
-  const authorization = quote.gasless?.relay?.typedData.message;
-  if (authorization) places.push(typeof authorization.to === 'string' ? authorization.to : null);
+  const relay = quote.gasless?.relay;
+  if (relay !== undefined) {
+    const boundPayer = evmAddressOfPayer(quote.payer);
+    if (
+      instructions.token !== 'native' &&
+      boundPayer !== null &&
+      isValidTransferAuthorization(relay?.typedData, {
+        chainId: instructions.chainId,
+        verifyingContract: instructions.token,
+        to: instructions.to,
+        value: instructions.amount,
+        from: boundPayer,
+      })
+    ) {
+      places.push(relay.typedData.message.to);
+    } else {
+      places.push(null);
+    }
+  }
   for (const call of quote.gasless?.paymaster?.calls ?? []) places.push(callRecipient(call, instructions.token));
   return places;
 }

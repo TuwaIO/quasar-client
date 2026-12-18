@@ -185,9 +185,31 @@ describe('paymentsEVMAdapter', () => {
     wagmi.getConnectorClient.mockResolvedValue({ request });
     const typedData: TransferAuthorizationTypedData = {
       domain: { name: 'USDC', version: '2', chainId: 84532, verifyingContract: USDC },
-      types: { EIP712Domain: [{ name: 'name', type: 'string' }] },
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        TransferWithAuthorization: [
+          { name: 'from', type: 'address' },
+          { name: 'to', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'validAfter', type: 'uint256' },
+          { name: 'validBefore', type: 'uint256' },
+          { name: 'nonce', type: 'bytes32' },
+        ],
+      },
       primaryType: 'TransferWithAuthorization',
-      message: { from: ACCOUNT, to: MERCHANT, value: '89540000' },
+      message: {
+        from: ACCOUNT,
+        to: MERCHANT,
+        value: '89540000',
+        validAfter: '0',
+        validBefore: '1900000000',
+        nonce: `0x${'22'.repeat(32)}`,
+      },
     };
     await expect(paymentsEVMAdapter(config).signTransferAuthorization!({ typedData, account: ACCOUNT })).resolves.toBe(
       '0xsignature',
@@ -197,6 +219,52 @@ describe('paymentsEVMAdapter', () => {
       method: 'eth_signTypedData_v4',
       params: [ACCOUNT, JSON.stringify(typedData)],
     });
+  });
+
+  it('refuses to sign an invalid or mismatched EIP-712 transfer authorization', async () => {
+    const request = vi.fn(async () => '0xsignature');
+    wagmi.getConnectorClient.mockResolvedValue({ request });
+    const valid: TransferAuthorizationTypedData = {
+      domain: { name: 'USDC', version: '2', chainId: 84532, verifyingContract: USDC },
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        TransferWithAuthorization: [
+          { name: 'from', type: 'address' },
+          { name: 'to', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'validAfter', type: 'uint256' },
+          { name: 'validBefore', type: 'uint256' },
+          { name: 'nonce', type: 'bytes32' },
+        ],
+      },
+      primaryType: 'TransferWithAuthorization',
+      message: {
+        from: ACCOUNT,
+        to: MERCHANT,
+        value: '89540000',
+        validAfter: '0',
+        validBefore: '1900000000',
+        nonce: `0x${'22'.repeat(32)}`,
+      },
+    };
+    const invalidCases: TransferAuthorizationTypedData[] = [
+      { ...valid, primaryType: 'Permit' },
+      { ...valid, types: { ...valid.types, Permit: [{ name: 'spender', type: 'address' }] } },
+      { ...valid, message: { ...valid.message, from: MERCHANT } },
+      { ...valid, message: { ...valid.message, nonce: '0x1234' } },
+      { ...valid, domain: { ...valid.domain, chainId: 0 } },
+    ];
+    for (const typedData of invalidCases) {
+      await expect(
+        paymentsEVMAdapter(config).signTransferAuthorization!({ typedData, account: ACCOUNT }),
+      ).rejects.toMatchObject({ kind: 'unsupported' });
+    }
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('sends the sponsored calls with the paymaster, says when the wallet accepted them, and returns their transaction', async () => {
