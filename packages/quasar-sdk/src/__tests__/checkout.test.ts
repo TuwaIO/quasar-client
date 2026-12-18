@@ -1167,6 +1167,45 @@ describe('createCheckoutStore', () => {
       expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', paymentOnTheWay: false, error: null });
       checkout.getState().destroy();
     });
+
+    it('moves to unconfirmed instead of awaitingPayment when relay or authorizeRelay hits a network error', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockRejectedValueOnce(new Error('network timeout'));
+      const checkout1 = store();
+      await checkout1.getState().load();
+      expect(await checkout1.getState().relay(signature)).toBe(false);
+      expect(checkout1.getState().phase).toBe('unconfirmed');
+      checkout1.getState().destroy();
+
+      fetchMock.mockReset();
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockRejectedValueOnce(new Error('network timeout'));
+      const checkout2 = store();
+      await checkout2.getState().load();
+      const send = vi.fn(async () => '0xuserop');
+      expect(await checkout2.getState().relayFromPage(signature, send)).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+      expect(checkout2.getState().phase).toBe('unconfirmed');
+      checkout2.getState().destroy();
+    });
+
+    it('does not roll back a settled invoice when send throws after payment settled', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockResolvedValueOnce(json(authorized));
+      const checkout = store();
+      await checkout.getState().load();
+
+      const send = vi.fn(async () => {
+        FakeEventSource.instances.at(-1)!.emit('status', signal('paid', 5));
+        throw new Error('late rpc error');
+      });
+      await expect(checkout.getState().relayFromPage(signature, send)).rejects.toThrow('late rpc error');
+      expect(checkout.getState().phase).toBe('paid');
+      checkout.getState().destroy();
+    });
   });
 
   it('keeps what the page says about a payment when the page, not the buyer, chooses a method', async () => {

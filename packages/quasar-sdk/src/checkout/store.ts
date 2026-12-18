@@ -2495,7 +2495,10 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           handOver([relayed.userOpHash, relayed.txHash], relayed.txHash ?? null);
           return true;
         } catch (error) {
-          fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
+          // A network or server failure may mean Quasar already broadcast the authorization: hold in unconfirmed
+          const uncertain =
+            retryable(error) && !(error instanceof QuasarSDKError && error.code === 'sponsorship_limit');
+          fail(error, uncertain ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
       },
@@ -2513,15 +2516,24 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             update({ phase });
             return get().relay(signature);
           }
-          fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
+          // Hold in unconfirmed when the server answer is uncertain; explicit sponsorship_limit means nothing was sent
+          const uncertain =
+            retryable(error) && !(error instanceof QuasarSDKError && error.code === 'sponsorship_limit');
+          fail(error, uncertain ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
         let userOpHash: string;
         try {
           userOpHash = await send(authorized);
         } catch (error) {
-          // Nothing left the page: the buyer may try again, and Quasar answers the same call
-          update({ phase });
+          // Never roll back a settled or closed outcome if the invoice finished while send() was in flight
+          const status = get().invoiceStatus;
+          if (status && (SETTLED.has(status) || CLOSED.has(status))) {
+            if (UNDER_WAY.has(get().phase)) update({ phase: phaseOfStatus(status) });
+          } else {
+            // Nothing left the page: the buyer may try again, and Quasar answers the same call
+            update({ phase: phase === 'submitting' ? 'awaitingPayment' : phase });
+          }
           throw error;
         }
         handOver([userOpHash], null);
