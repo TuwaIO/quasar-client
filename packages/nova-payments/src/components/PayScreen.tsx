@@ -34,6 +34,7 @@ import { payeeStatus } from '../utils/payee';
 import { isConfirmationError, isSmartWallet, needsPayerProof, payerProofErrorText } from '../utils/payerProof';
 import { phantomNetworkHint } from '../utils/phantomNetwork';
 import { problemText } from '../utils/problemText';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { solanaNetworkHint } from '../utils/solanaNetwork';
 import { CapsLabel } from './CapsLabel';
 import { focusRing, label, mono, pendingNote, screenHeading, smallAction, smallPrimaryAction } from './classes';
@@ -203,6 +204,7 @@ export function PayScreen() {
   }
 
   const merchant = checkout.merchant.name;
+  const fundingUrl = safeHttpUrl(checkout.merchant.fundingUrl);
   const network = networkName(chainId);
   const token = (amount: string) => `${formatTokenAmount(amount, quote.decimals, locale)} ${quote.instructions.symbol}`;
   const amounts = quoteAmounts(quote);
@@ -526,11 +528,11 @@ export function PayScreen() {
                   ))}
                 </div>
               )}
-              {checkout.merchant.fundingUrl && (
+              {fundingUrl && (
                 <span>
                   {formatLabel(labels.pay.topUp, { symbol: quote.instructions.symbol })}{' '}
                   <a
-                    href={checkout.merchant.fundingUrl}
+                    href={fundingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn('novapay:text-[var(--tuwa-text-accent)] novapay:underline', focusRing)}

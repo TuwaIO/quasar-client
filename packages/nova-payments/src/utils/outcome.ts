@@ -11,6 +11,7 @@ import type { OutOfGas } from '../adapters/types';
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { isMovedMoneyFailure, isPaidElsewhere, type UnconfirmedFollowUp, unconfirmedFollowUp } from './checkout';
 import { joinSentences } from './format';
+import { safeHttpUrl } from './safeHttpUrl';
 
 /**
  * Where "Contact <seller>" leads: an email to the seller's support address about the invoice, else the seller's site.
@@ -26,7 +27,8 @@ export function contactHref(
   subject: string,
 ): string | null {
   if (merchant.supportEmail) return `mailto:${merchant.supportEmail}?subject=${encodeURIComponent(subject)}`;
-  return merchant.website ?? null;
+  // Enforce http(s) on the client so an untrusted website field cannot render a javascript: or data: link
+  return safeHttpUrl(merchant.website);
 }
 
 /**

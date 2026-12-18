@@ -7,6 +7,7 @@ import { useAutoReturn } from '../hooks/useOutcomeEffects';
 import { usePaymentFacts } from '../hooks/usePaymentFacts';
 import { formatLabel } from '../i18n';
 import { formatFiat, minorToDecimal } from '../utils/format';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { CapsLabel } from './CapsLabel';
 import { focusRing, mono, primaryAction, smallAction } from './classes';
 import { checkoutClassName } from './customization';
@@ -152,7 +153,7 @@ export function PaidScreen() {
   const merchant = checkout?.merchant.name ?? '';
   // A modal belongs to the page under it, the seller's: it closes rather than loads that page again, unless the app
   // asks for the return (autoReturnSeconds)
-  const successUrl = display === 'modal' && autoReturnSeconds === 0 ? null : (checkout?.invoice.successUrl ?? null);
+  const successUrl = display === 'modal' && autoReturnSeconds === 0 ? null : safeHttpUrl(checkout?.invoice.successUrl);
   // The return belongs to the moment of payment, not to a receipt opened from its link long after
   const countdown = useAutoReturn({ url: successUrl, seconds: openedPaid ? 0 : autoReturnSeconds, now });
   // The first action of the footer goes on from "Close" of the confirm step

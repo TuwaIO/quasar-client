@@ -10,6 +10,7 @@ import { shortAddress } from '../utils/format';
 import { canPayWithQr, methodFamily, networkName, payerFor, priceAdjustment } from '../utils/methods';
 import { isMobileWithoutInjectedWallet } from '../utils/mobileWallet';
 import { methodErrorText } from '../utils/outcome';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { CapsLabel } from './CapsLabel';
 import { chip, chipTone, focusRing, mono } from './classes';
 import { checkoutClassName } from './customization';
@@ -82,15 +83,19 @@ function AgreeLine({
       {text}
     </a>
   );
+  const safeTerms = safeHttpUrl(terms);
+  const safeRefundPolicy = safeHttpUrl(refundPolicy);
   const parts =
-    terms && refundPolicy
+    safeTerms && safeRefundPolicy
       ? formatLabelParts(labels.method.agreeBoth, {
-          terms: link(terms, labels.summary.terms),
-          refundPolicy: link(refundPolicy, labels.summary.refundPolicy),
+          terms: link(safeTerms, labels.summary.terms),
+          refundPolicy: link(safeRefundPolicy, labels.summary.refundPolicy),
         })
-      : terms || refundPolicy
+      : safeTerms || safeRefundPolicy
         ? formatLabelParts(labels.method.agreeOne, {
-            link: terms ? link(terms, labels.summary.terms) : link(refundPolicy as string, labels.summary.refundPolicy),
+            link: safeTerms
+              ? link(safeTerms, labels.summary.terms)
+              : link(safeRefundPolicy as string, labels.summary.refundPolicy),
           })
         : null;
   if (!parts) return null;
