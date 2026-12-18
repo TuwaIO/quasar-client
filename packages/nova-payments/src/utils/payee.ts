@@ -10,7 +10,6 @@ import {
   type PayeeCheck,
   type PayeeRefusal,
   type PayeeVerifier,
-  payoutAddressesOf,
   withPayoutAddresses,
 } from '@tuwaio/quasar-sdk/checkout';
 
@@ -85,9 +84,9 @@ export function verifyInvoiceAddressWith(
 }
 
 /**
- * The payment page a phone opens (the QR code of an EVM method), with the merchant's pinned payout addresses: a link
- * that carries none gets those of the checkout, so the checkout on the phone refuses the same addresses as this one. A
- * link with pins of its own (from the server SDK) stays as it is.
+ * The payment page a phone opens (the QR code of an EVM method), with the merchant's pinned payout addresses: when the
+ * checkout has pins, any existing `payout` fragment entry on the link is replaced so the checkout on the phone always
+ * enforces the same addresses as this one.
  *
  * @param payUrl - The payment page of the invoice, if the app has it.
  * @param payoutAddresses - The merchant's pinned payout addresses of the checkout (`payoutAddresses`).
@@ -97,6 +96,7 @@ export function handOffPayUrl(
   payUrl: string | null | undefined,
   payoutAddresses: readonly string[] | undefined,
 ): string | null | undefined {
-  if (!payUrl || !payoutAddresses?.length || payoutAddressesOf(payUrl)) return payUrl;
+  if (!payUrl || !payoutAddresses?.length) return payUrl;
+  // Always replace any existing #payout= fragment parameter so an untrusted link cannot keep its own pins across hand-off
   return withPayoutAddresses(payUrl, payoutAddresses);
 }

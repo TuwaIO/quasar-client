@@ -171,8 +171,14 @@ export const PAYOUT_LINK_KEY = 'payout';
  */
 export function withPayoutAddresses(payUrl: string, addresses: readonly string[]): string {
   if (addresses.length === 0) return payUrl;
+  const at = payUrl.indexOf('#');
+  const base = at === -1 ? payUrl : payUrl.slice(0, at);
+  const params = new URLSearchParams(at === -1 ? '' : payUrl.slice(at + 1));
+  // Remove any pre-existing payout entries instead of appending so an earlier fragment entry cannot override the pins
+  params.delete(PAYOUT_LINK_KEY);
+  const rest = params.toString();
   const pins = `${PAYOUT_LINK_KEY}=${addresses.map((address) => encodeURIComponent(address)).join(',')}`;
-  return payUrl.includes('#') ? `${payUrl}&${pins}` : `${payUrl}#${pins}`;
+  return `${base}#${rest ? `${rest}&${pins}` : pins}`;
 }
 
 /**
@@ -180,16 +186,29 @@ export function withPayoutAddresses(payUrl: string, addresses: readonly string[]
  *
  * @param hashOrUrl - The fragment (`location.hash`, with or without `#`) or the whole link.
  * @returns The addresses, or `undefined` when the link pins none.
+ * @throws {Error} When the fragment contains multiple conflicting `payout` parameters.
  */
 export function payoutAddressesOf(hashOrUrl: string): string[] | undefined {
   const at = hashOrUrl.indexOf('#');
   const fragment = at === -1 ? hashOrUrl : hashOrUrl.slice(at + 1);
-  const addresses = new URLSearchParams(fragment)
-    .get(PAYOUT_LINK_KEY)
-    ?.split(',')
-    .map((address) => address.trim())
-    .filter(Boolean);
-  return addresses?.length ? addresses : undefined;
+  const values = new URLSearchParams(fragment).getAll(PAYOUT_LINK_KEY);
+  if (values.length === 0) return undefined;
+  const parsed = values.map((value) =>
+    value
+      .split(',')
+      .map((address) => address.trim())
+      .filter(Boolean),
+  );
+  if (parsed.length > 1) {
+    // Fail closed on conflicting duplicates instead of taking the first entry or dropping pinning
+    const canonicalOf = (list: string[]) =>
+      list.map((address) => (EVM_ADDRESS.test(address) ? address.toLowerCase() : address)).join(',');
+    const expected = canonicalOf(parsed[0]);
+    if (parsed.some((list) => canonicalOf(list) !== expected)) {
+      throw new Error('Conflicting payout address parameters in payment link fragment');
+    }
+  }
+  return parsed[0].length ? parsed[0] : undefined;
 }
 
 /** The first line of the signed text. */

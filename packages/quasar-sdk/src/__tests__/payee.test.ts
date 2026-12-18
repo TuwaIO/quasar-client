@@ -364,6 +364,36 @@ describe('the pinned payout addresses of a payment link', () => {
     expect(payoutAddressesOf('#payout=')).toBeUndefined();
     expect(payoutAddressesOf('')).toBeUndefined();
   });
+
+  // Appending a second payout parameter lets an earlier fragment entry win in URLSearchParams.get
+  it('replaces any existing payout parameter instead of appending and preserves other fragment params', () => {
+    expect(withPayoutAddresses(`https://app.example/pay/tok_1#payout=${OTHER}`, [MERCHANT])).toBe(
+      `https://app.example/pay/tok_1#payout=${MERCHANT}`,
+    );
+    expect(
+      withPayoutAddresses(`https://app.example/pay/tok_1#payout=${OTHER}&lang=uk&payout=${OTHER}`, [MERCHANT]),
+    ).toBe(`https://app.example/pay/tok_1#lang=uk&payout=${MERCHANT}`);
+    expect(withPayoutAddresses(`https://app.example/pay/tok_1#%70ayout=${OTHER}`, [MERCHANT])).toBe(
+      `https://app.example/pay/tok_1#payout=${MERCHANT}`,
+    );
+    expect(withPayoutAddresses('https://app.example/pay/tok_1#', [MERCHANT])).toBe(
+      `https://app.example/pay/tok_1#payout=${MERCHANT}`,
+    );
+    expect(payoutAddressesOf(withPayoutAddresses(`https://app.example/pay/tok_1#payout=${OTHER}`, [MERCHANT]))).toEqual(
+      [MERCHANT],
+    );
+  });
+
+  // Conflicting duplicate payout parameters must fail closed instead of picking the first or dropping pinning
+  it('throws when a fragment contains conflicting payout parameters and allows identical duplicates', () => {
+    expect(() => payoutAddressesOf(`#payout=${OTHER}&payout=${MERCHANT}`)).toThrow(/conflicting/i);
+    expect(() => payoutAddressesOf(`#payout=&payout=${MERCHANT}`)).toThrow(/conflicting/i);
+    expect(payoutAddressesOf(`#payout=${MERCHANT}&payout=${MERCHANT.toLowerCase()}`)).toEqual([MERCHANT]);
+    expect(payoutAddressesOf(`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT}`)).toEqual([SOL_MERCHANT]);
+    expect(() => payoutAddressesOf(`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT.toLowerCase()}`)).toThrow(
+      /conflicting/i,
+    );
+  });
 });
 
 describe("an invoice's own address", () => {
