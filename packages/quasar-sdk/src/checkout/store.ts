@@ -879,6 +879,8 @@ const payeeKeyOf = (quote: CheckoutQuote) =>
     quote.instructions,
     quote.gasless ?? null,
     quote.payee === undefined ? 'legacy' : quote.payee,
+    // Include invoiceAddress so adding or changing a stealth-address proof always triggers re-verification
+    quote.invoiceAddress === undefined ? 'legacy' : quote.invoiceAddress,
   ]);
 
 /** Whether a locked quote can still be paid. */
@@ -1200,6 +1202,8 @@ const statusOfView = (view: CheckoutView): CheckoutStatusEvent => ({
   paymentCountsUntil: view.invoice.paymentCountsUntil,
   unresolvedPayments: view.invoice.unresolvedPayments,
   onTimeTxKeys: view.invoice.onTimeTxKeys,
+  // Polling reads must forward unverified arrivals so the buyer is warned not to pay twice
+  unverifiedArrivals: view.invoice.unverifiedArrivals,
 });
 
 function errorOf(error: unknown): CheckoutError {
@@ -1306,6 +1310,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
    * prompt the buyer closed may never answer), whose late answer only records the wallet's proof.
    */
   let proofAttempt = 0;
+  /** Monotonic counters so stale async quote or load completions never overwrite newer state. */
+  let quoteAttempt = 0;
+  let loadAttempt = 0;
   /** The wallet the latest attempt asks to sign, while it is under way; `null` otherwise. */
   let signingPayer: string | null = null;
   /** The confirmations this page got ({@link CheckoutState.confirmPayer}), on top of Quasar's `payerProofs`. */
@@ -2197,9 +2204,12 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
       logoUrl: null,
 
       load: async () => {
+        const attempt = ++loadAttempt;
         update({ phase: 'loading', error: null });
         try {
           const view = await api.view();
+          // Drop stale or post-destroy reads before committing state or starting late tracking / polling
+          if (destroyed || attempt !== loadAttempt) return;
           const { invoice } = view;
           const rejections = rejectionsOf(invoice);
           if (rejections) knownRejected = rejections.flatMap(({ keys }) => keys);
@@ -2267,6 +2277,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           watch();
           resendKept(view);
         } catch (error) {
+          if (destroyed || attempt !== loadAttempt) return;
           update({ phase: 'error', error: errorOf(error) });
         }
       },
@@ -2340,6 +2351,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           });
           return null;
         }
+        const attempt = ++quoteAttempt;
         update({ phase: 'quoting', error: null });
         const settledMeanwhile = () => {
           const status = get().invoiceStatus;
@@ -2357,11 +2369,12 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             ...(payer ? { payer } : {}),
             ...(checkout?.consent && consentGiven && !rest ? { consentGiven: true } : {}),
           });
+          if (destroyed || attempt !== quoteAttempt) return null;
           // The invoice settled meanwhile: its outcome stands, and nothing follows it any more
           if (settledMeanwhile()) return outcomeStands();
           // The buyer changed wallets or the method meanwhile: this price is locked for the last ones, whose page is gone
           if (get().payer !== payer || get().methodId !== methodId) {
-            update({ phase: rest ? 'underpaid' : 'selectMethod' });
+            if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
             return null;
           }
           const skew = Date.now() - Date.parse(quote.lockedAt ?? '');
@@ -2376,11 +2389,20 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (error instanceof QuasarSDKError && error.code === 'payer_proof_required' && payer) {
             proofDemanded.add(payer);
           }
+          if (destroyed || attempt !== quoteAttempt) return null;
           if (settledMeanwhile()) return outcomeStands();
+          // Ignore errors from a quote whose payer or method was already switched away from
+          if (get().payer !== payer || get().methodId !== methodId) {
+            if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
+            return null;
+          }
           const refusal = errorOf(error);
           // Quasar follows a payment of the invoice this page did not hand over: so does the page, and it says how it ended
           if (refusal.code === 'payment_on_its_way') adopt();
           await askedNow(error);
+          if (destroyed || attempt !== quoteAttempt || get().payer !== payer || get().methodId !== methodId) {
+            return null;
+          }
           // The rest has no methods to go back to, and its outcome says why, what the payment step has no text for
           if (rest && !LEAVES_REST.has(refusal.code)) update({ error: refusal, phase: 'underpaid' });
           else fail(error, phase === 'quoting' ? 'selectMethod' : phase);
@@ -2433,6 +2455,11 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (request.proven) {
             end({ payer: request.payer, chainId: request.chainId });
             return true;
+          }
+          // Never open a wallet signature prompt after destroy, replacement, or switching away from this payer
+          if (destroyed || attempt !== proofAttempt || get().payer !== payer) {
+            end(null);
+            return false;
           }
           let signature: string;
           try {
@@ -2501,7 +2528,10 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           handOver([relayed.userOpHash, relayed.txHash], relayed.txHash ?? null);
           return true;
         } catch (error) {
-          fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
+          // A network or server failure may mean Quasar already broadcast the authorization: hold in unconfirmed
+          const uncertain =
+            retryable(error) && !(error instanceof QuasarSDKError && error.code === 'sponsorship_limit');
+          fail(error, uncertain ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
       },
@@ -2519,15 +2549,24 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             update({ phase });
             return get().relay(signature);
           }
-          fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
+          // Hold in unconfirmed when the server answer is uncertain; explicit sponsorship_limit means nothing was sent
+          const uncertain =
+            retryable(error) && !(error instanceof QuasarSDKError && error.code === 'sponsorship_limit');
+          fail(error, uncertain ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
         let userOpHash: string;
         try {
           userOpHash = await send(authorized);
         } catch (error) {
-          // Nothing left the page: the buyer may try again, and Quasar answers the same call
-          update({ phase });
+          // Never roll back a settled or closed outcome if the invoice finished while send() was in flight
+          const status = get().invoiceStatus;
+          if (status && (SETTLED.has(status) || CLOSED.has(status))) {
+            if (UNDER_WAY.has(get().phase)) update({ phase: phaseOfStatus(status) });
+          } else {
+            // Nothing left the page: the buyer may try again, and Quasar answers the same call
+            update({ phase: phase === 'submitting' ? 'awaitingPayment' : phase });
+          }
           throw error;
         }
         handOver([userOpHash], null);

@@ -75,11 +75,11 @@ function useAlternatives(methods: CheckoutMethod[], quote: CheckoutQuote | null,
       : null,
     () =>
       Promise.all(
-        others.map((method) =>
-          adapter!
-            .getBalance({ chainId: method.chainId, account: wallet!.address, token: methodToken(method) })
-            .catch(() => 0n),
-        ),
+        others.map((method) => {
+          const token = methodToken(method);
+          if (!token) return Promise.resolve(0n);
+          return adapter!.getBalance({ chainId: method.chainId, account: wallet!.address, token }).catch(() => 0n);
+        }),
       ),
   );
   return balances

@@ -184,7 +184,8 @@ describe('the amount and its copy button', () => {
       invoiceAddress: '0xd03a000000000000000000000000000000001ba8',
       instructions: {
         family: 'eip155',
-        chainId: 'eip155:84532',
+        chainId: 84532,
+        token: 'native',
         symbol: 'ETH',
         to: '0xd03a000000000000000000000000000000001ba8',
       },

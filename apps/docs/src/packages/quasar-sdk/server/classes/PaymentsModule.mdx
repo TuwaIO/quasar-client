@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentsModule
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L94)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:105](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L105)
 
 The Payments API (`/v1/payments`) of a Payments app, available as `quasar.payments` on a [Quasar](?path=/docs/packages-quasar-sdk-server-classes-quasar--docs) client.
 Quasar issues numbered invoices with PDF (and, when on, e-invoice) documents, checks the on-chain payment, records
@@ -35,7 +35,7 @@ const { invoice, payUrl } = await quasar.payments.createInvoice(
 
 > **acceptPayment**(`invoiceId`, `params`): `Promise`\<[`Invoice`](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:287](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L287)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:298](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L298)
 
 Accepts the payment of an invoice that needs review (`POST /v1/payments/invoices/:id/accept`): the invoice becomes
 paid and the buyer gets a receipt. The money is already in your wallet: accepting moves none. A transfer Quasar
@@ -111,7 +111,7 @@ The invoice.
 
 > **cancelInvoice**(`invoiceId`, `params?`): `Promise`\<[`Invoice`](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:242](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L242)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:253](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L253)
 
 Cancels an open invoice (`POST /v1/payments/invoices/:id/cancel`): it stops being payable; its number stays
 taken. A payment that arrives later needs your review. An underpaid invoice is closed as expired: refund what
@@ -150,7 +150,7 @@ The invoice.
 
 > **closeShortRefund**(`refundId`): `Promise`\<[`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:447](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L447)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:458](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L458)
 
 Closes a refund that arrived short without sending the rest (`POST /v1/payments/refunds/:id/close-short`): the
 refund stays `failed` with `failureReason` `amount_short_closed`, records `deliveredCryptoAmount` and
@@ -185,7 +185,7 @@ The closed refund (`status` `failed`, `failureReason` `amount_short_closed`).
 
 > **correctInvoice**(`invoiceId`, `params`): `Promise`\<[`InvoiceCorrection`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicecorrection--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:311](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L311)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:322](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L322)
 
 Corrects the buyer details of an open or paid invoice (`POST /v1/payments/invoices/:id/correct`): a credit note
 for it and a new invoice with the corrected details. A paid invoice's payment carries over to the new one.
@@ -223,7 +223,7 @@ The new invoice (with its checkout while it is open) and the one it replaces.
 
 > **createInvoice**(`params`, `options?`): `Promise`\<[`InvoiceWithCheckout`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicewithcheckout--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:143](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L143)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:154](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L154)
 
 Issues an invoice (`POST /v1/payments/invoices`): numbered, with its PDF and, when the app has e-invoices on and
 the buyer details allow, its UBL, which follow within a second or two; the `invoice.issued` webhook follows.
@@ -263,7 +263,7 @@ The invoice, its checkout token and its payment page (also in the invoice view w
 
 > **getCreditNote**(`invoiceId`, `ref`, `format?`): `Promise`\<[`PaymentDocument`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentdocument--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:587](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L587)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:602](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L602)
 
 Downloads a credit note of an invoice (`GET /v1/payments/invoices/:id/documents/credit-note/:ref`).
 
@@ -303,7 +303,7 @@ The bytes, media type and file name.
 
 > **getDocument**(`invoiceId`, `kind`): `Promise`\<[`PaymentDocument`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentdocument--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:574](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L574)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:585](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L585)
 
 Downloads a stored document of an invoice byte for byte as issued
 (`GET /v1/payments/invoices/:id/documents/:kind`).
@@ -339,7 +339,7 @@ The bytes, media type and file name.
 
 > **getEvents**(`invoiceId`, `params?`): `Promise`\<[`InvoiceLedger`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceledger--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:352](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L352)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:363](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L363)
 
 Reads a page of an invoice ledger, oldest first (`GET /v1/payments/invoices/:id/events`): up to 100 steps, with
 how many the ledger has, who created the invoice and when its quote was locked and its receipt issued. Every
@@ -376,7 +376,7 @@ One page; pass `nextCursor` as `cursor` for the next.
 
 > **getInvoice**(`invoiceId`): `Promise`\<[`InvoiceDetails`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:163](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L163)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:174](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L174)
 
 Reads an invoice with its five newest refunds, every refund still under way, and how many refunds and credit
 notes it has (`GET /v1/payments/invoices/:id`). The full lists are [PaymentsModule.listInvoiceRefunds](#listinvoicerefunds) and
@@ -408,7 +408,7 @@ The invoice.
 
 > **getRefund**(`refundId`): `Promise`\<[`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:461](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L461)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:472](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L472)
 
 Reads a refund (`GET /v1/payments/refunds/:id`).
 
@@ -436,7 +436,7 @@ The refund.
 
 > **listInvoiceDocuments**(`invoiceId`, `params?`): `Promise`\<[`PaymentsList`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentslist--docs)\<[`InvoiceDocumentRef`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedocumentref--docs)\>\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:198](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L198)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:209](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L209)
 
 Lists the documents issued for an invoice, newest first (`GET /v1/payments/invoices/:id/documents`): the invoice,
 its receipt and its credit notes, as PDF and UBL. Download them with [PaymentsModule.getDocument](#getdocument) and
@@ -473,7 +473,7 @@ One page; pass `nextCursor` as `cursor` for the next.
 
 > **listInvoiceRefunds**(`invoiceId`, `params?`): `Promise`\<[`PaymentsList`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentslist--docs)\<[`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)\>\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:180](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L180)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:191](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L191)
 
 Lists the refunds of an invoice, newest first (`GET /v1/payments/invoices/:id/refunds`).
 
@@ -508,7 +508,7 @@ One page; pass `nextCursor` as `cursor` for the next.
 
 > **listInvoices**(`params?`): `Promise`\<[`PaymentsList`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentslist--docs)\<[`Invoice`](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs)\>\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:215](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L215)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:226](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L226)
 
 Lists invoices, newest first (`GET /v1/payments/invoices`).
 
@@ -536,7 +536,7 @@ One page; pass `nextCursor` as `cursor` for the next.
 
 > **listMethods**(): `Promise`\<\{ `data`: [`PaymentMethod`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentmethod--docs)[]; `object`: `"list"`; \}\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:610](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L610)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:625](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L625)
 
 Lists the app's active payment methods, in their order (`GET /v1/payments/methods`).
 
@@ -556,7 +556,7 @@ A timeout or a network error.
 
 > **listUnmatchedTransfers**(`params?`): `Promise`\<[`UnmatchedTransfer`](?path=/docs/packages-quasar-sdk-server-interfaces-unmatchedtransfer--docs)[]\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:498](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L498)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:509](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L509)
 
 Lists unmatched transfers, newest first (`GET /v1/payments/unmatched-transfers`, or
 `GET /v1/payments/invoices/:id/unmatched-transfers` with `invoice`): transfers that reached your invoices without
@@ -586,7 +586,7 @@ a timeout or a network error.
 
 > **listUnmatchedTransfersPage**(`params?`): `Promise`\<[`UnmatchedTransferPage`](?path=/docs/packages-quasar-sdk-server-interfaces-unmatchedtransferpage--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:519](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L519)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:530](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L530)
 
 Lists the app's unmatched transfers a page at a time, newest first (`GET /v1/payments/unmatched-transfers`).
 
@@ -615,7 +615,7 @@ The page and the cursor of the next one (`null` on the last).
 
 > **previewRefund**(`invoiceId`, `params?`): `Promise`\<[`RefundPreview`](?path=/docs/packages-quasar-sdk-server-interfaces-refundpreview--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:367](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L367)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:378](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L378)
 
 Shows what a refund would send, without asking for it (`POST /v1/payments/invoices/:id/refunds/preview`).
 
@@ -649,7 +649,7 @@ What [PaymentsModule.refund](#refund) would be refused with, a timeout or a netw
 
 > **quote**(`params`): `Promise`\<[`PaymentQuote`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentquote--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:600](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L600)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:615](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L615)
 
 Prices an amount in a payment method now (`POST /v1/payments/quotes`); nothing is locked.
 
@@ -678,7 +678,7 @@ The price.
 
 > **refund**(`invoiceId`, `params?`, `options?`): `Promise`\<[`RefundStart`](?path=/docs/packages-quasar-sdk-server-interfaces-refundstart--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:404](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L404)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:415](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L415)
 
 Asks for a refund of a paid invoice or one that needs review (`POST /v1/payments/invoices/:id/refunds`). Send the
 returned amount from your wallet to `instructions.to`, then pass the transaction to
@@ -739,7 +739,7 @@ The refund and what to send where.
 
 > **refundUnmatchedTransfer**(`unmatchedTransferId`, `params?`): `Promise`\<[`RefundStart`](?path=/docs/packages-quasar-sdk-server-interfaces-refundstart--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:550](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L550)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:561](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L561)
 
 Asks for the refund of an unmatched transfer, the whole of it to the wallet that sent it
 (`POST /v1/payments/unmatched-transfers/:id/refund`): send it from your wallet, then hand the transaction over with
@@ -787,7 +787,7 @@ The refund and what to send where.
 
 > **replacePayLink**(`invoiceId`): `Promise`\<[`InvoiceWithCheckout`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicewithcheckout--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:332](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L332)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:343](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L343)
 
 Gives an invoice a new checkout token and payment page (`POST /v1/payments/invoices/:id/checkout`), in any status
 and up to 10 times, for example when its link leaked. The earlier link stops working, also in the emails already
@@ -821,7 +821,7 @@ The invoice with its new token and page.
 
 > **submitRefund**(`refundId`, `params`): `Promise`\<[`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:482](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L482)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:493](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L493)
 
 Hands Quasar the refund transaction (`POST /v1/payments/refunds/:id/submit`); once it is final, the refund is
 confirmed and `refund.confirmed` sent. A credit note comes with a confirmed refund of the invoice's payment, one
@@ -864,7 +864,7 @@ The refund, `submitted`.
 
 > **withdrawRefund**(`refundId`): `Promise`\<[`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs)\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:426](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L426)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:437](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L437)
 
 Takes back a refund still waiting for its transaction (`POST /v1/payments/refunds/:id/withdraw`): it keeps its
 amount until it goes out, and nothing else ends it. A refund continued later is priced again at the rate of then. Call

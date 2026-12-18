@@ -189,6 +189,8 @@ export function buildListenRequest(params: { apiUrl: string; secret: string; sig
         'Cache-Control': 'no-cache',
         'x-webhook-secret': params.secret,
       },
+      // Refuse redirects so custom x-webhook-secret is never forwarded to another origin
+      redirect: 'error',
       signal: params.signal,
     },
   };
@@ -355,6 +357,7 @@ export async function handleSseMessage(event: string, rawData: string, forwardTo
       const timeStr = new Date().toLocaleTimeString();
 
       try {
+        // Bound forwarding wait so a stalled local endpoint never blocks the SSE read loop indefinitely
         const res = await fetch(forwardTo, {
           method: 'POST',
           headers: {
@@ -364,6 +367,7 @@ export async function handleSseMessage(event: string, rawData: string, forwardTo
             'x-quasar-delivery-id': deliveryId,
           },
           body: JSON.stringify(forwardedData),
+          signal: AbortSignal.timeout(30_000),
         });
 
         const duration = Date.now() - startTime;

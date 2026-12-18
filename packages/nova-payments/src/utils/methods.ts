@@ -227,9 +227,12 @@ export function networkName(chainId: string): string {
  * The token of a method as a chain reads its balance, from its CAIP-19 asset.
  *
  * @param method - The payment method.
- * @returns The token contract or mint, or `native` for the coin of the chain (a `slip44` asset, or none).
+ * @returns The token contract or mint, `native` for the coin of the chain (a `slip44` asset, or `null` asset ID), or `null` when `assetId` is not a recognized CAIP-19 asset.
  */
-export function methodToken(method: CheckoutMethod): string {
-  const asset = method.assetId ? parseCaip19AssetId(method.assetId) : undefined;
-  return !asset || asset.assetNamespace === 'slip44' ? 'native' : asset.assetReference;
+export function methodToken(method: CheckoutMethod): string | null {
+  if (method.assetId == null) return 'native';
+  const asset = parseCaip19AssetId(method.assetId);
+  // Never fall back to native when a non-null CAIP-19 assetId cannot be parsed
+  if (!asset) return null;
+  return asset.assetNamespace === 'slip44' ? 'native' : asset.assetReference;
 }

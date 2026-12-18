@@ -90,6 +90,7 @@ EMPTY_LINE=
         'Cache-Control': 'no-cache',
         'x-webhook-secret': 'whsec_abc+/=',
       });
+      expect(init.redirect).toBe('error');
     });
   });
 
@@ -139,6 +140,7 @@ EMPTY_LINE=
             txKey: '0xabc',
             status: 'Success',
           }),
+          signal: expect.any(AbortSignal),
         }),
       );
     });

@@ -35,14 +35,16 @@ export function refundRecipient(
  * coin of the chain.
  *
  * @param instructions - What Quasar asks to send.
- * @returns The transfer, or `null` without a recipient or on a chain no adapter pays on.
+ * @returns The transfer, or `null` without a recipient, with an unrecognized CAIP-19 asset, or on a chain no adapter pays on.
  */
 export function refundTransfer(instructions: RefundInstructions): PaymentInstructions | null {
   if (!instructions.to) return null;
   const asset = parseCaip19AssetId(instructions.assetId);
+  // Never default an unrecognized CAIP-19 asset to the chain's native coin: a token amount could be sent as native gas currency
+  if (!asset) return null;
   const transfer = {
     to: instructions.to,
-    token: !asset || asset.assetNamespace === 'slip44' ? 'native' : asset.assetReference,
+    token: asset.assetNamespace === 'slip44' ? 'native' : asset.assetReference,
     amount: instructions.amount,
     decimals: instructions.decimals,
     symbol: instructions.symbol,
