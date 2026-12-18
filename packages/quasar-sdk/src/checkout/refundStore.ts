@@ -272,9 +272,16 @@ export function keptRefundHandOver(
 /** Statuses that say nothing about the transaction: the session, a limit or a wait. It may still be taken. */
 const NOT_ABOUT_THE_TRANSACTION = new Set([401, 403, 408, 425, 429]);
 
+/** Refusal codes where the sent transaction may already have landed or remain open: never drop it. */
+const KEEP_SENT_TRANSACTION_CODES: ReadonlySet<string> = new Set(['refund_may_have_landed', 'refund_operation_open']);
+
 /** Whether Quasar refused a transaction for good, so that handing it over again cannot help. */
-const refusedForGood = ({ status }: CheckoutError) =>
-  status !== undefined && status >= 400 && status < 500 && !NOT_ABOUT_THE_TRANSACTION.has(status);
+const refusedForGood = ({ status, code }: CheckoutError) =>
+  status !== undefined &&
+  status >= 400 &&
+  status < 500 &&
+  !NOT_ABOUT_THE_TRANSACTION.has(status) &&
+  !(code && KEEP_SENT_TRANSACTION_CODES.has(code));
 
 /**
  * The phase of a refund that ended. One taken back (`withdrawn`) has the phase of a failed one, and `refund.status` tells
@@ -396,6 +403,8 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
 export function createRefundStore(options: RefundStoreOptions): RefundStore {
   const pollMs = options.pollMs ?? 5_000;
   let poll: ReturnType<typeof setTimeout> | null = null;
+  /** Generation counter so a superseded `start()` call never commits over a newer `start()`, `resume()`, or `reset()`. */
+  let startAttempt = 0;
   // The browser's, not the tab's: a tab closed before Quasar answered took its `sessionStorage` along, and the refund window
   // opened again in a new tab asked the wallet to send the refund a second time
   const storage = options.handOverStorage !== undefined ? options.handOverStorage : browserLocalStorage();
@@ -490,6 +499,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       },
 
       start: async (invoiceId, params = {}) => {
+        const attempt = ++startAttempt;
         stop();
         set({
           phase: 'requesting',
@@ -506,6 +516,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         if (kept) {
           try {
             const refund = answerOf<Refund>(await options.get(kept.refundId));
+            if (attempt !== startAttempt) return false;
             if (refund.status === 'requested') {
               const { txHash, from, instructions } = kept;
               set({
@@ -524,6 +535,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
               return true;
             }
           } catch (error) {
+            if (attempt !== startAttempt) return false;
             const told = errorOf(error);
             if (told.status !== 404) {
               set({ phase: 'idle', error: told });
@@ -534,15 +546,18 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         }
         try {
           const { refund, instructions } = answerOf<RefundStart>(await options.request(invoiceId, params));
+          if (attempt !== startAttempt) return false;
           set({ phase: 'awaitingTransfer', question: null, refund, askedWith: params, instructions });
           return true;
         } catch (error) {
+          if (attempt !== startAttempt) return false;
           set({ phase: 'idle', ...refusal(error, invoiceId, params) });
           return false;
         }
       },
 
       resume: (refund, instructions, askedWith) => {
+        startAttempt++;
         stop();
         const kept = keptTransactions().find((entry) => entry.refundId === refund.id);
         const same = get().refund?.id === refund.id;
@@ -585,12 +600,16 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
             // A transaction already went out for it, which Quasar does not know yet: a wallet asked now sends a second one
             return !get().sentTransaction;
           }
-          forgetTransaction(asked.id);
           if (refund.status === 'submitted') {
+            forgetTransaction(asked.id);
             set({ phase: 'confirming', refund, error: null, sentTransaction: null });
             follow(asked.id);
-          } else {
+          } else if (refund.status === 'confirmed' || refund.status === 'failed' || refund.status === 'withdrawn') {
+            forgetTransaction(asked.id);
             set({ phase: phaseOfEnded(refund.status), refund, error: null, sentTransaction: null });
+          } else {
+            // Preserve sentTransaction and avoid marking an unrecognized future status as terminal failure
+            set({ refund });
           }
           return false;
         } catch (error) {
@@ -643,6 +662,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       dropQuestion: () => set({ question: null, error: null }),
 
       reset: () => {
+        startAttempt++;
         stop();
         set({
           phase: 'idle',
