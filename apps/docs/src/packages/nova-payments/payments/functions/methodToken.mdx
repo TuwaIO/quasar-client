@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # methodToken()
 
-> **methodToken**(`method`): `string`
+> **methodToken**(`method`): `string` \| `null`
 
 Defined in: [nova-payments/src/utils/methods.ts:232](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/methods.ts#L232)
 
@@ -20,6 +20,6 @@ The payment method.
 
 ## Returns
 
-`string`
+`string` \| `null`
 
-The token contract or mint, or `native` for the coin of the chain (a `slip44` asset, or none).
+The token contract or mint, `native` for the coin of the chain (a `slip44` asset, or `null` asset ID), or `null` when `assetId` is not a recognized CAIP-19 asset.
