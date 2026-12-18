@@ -1,0 +1,84 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import YAML from 'yaml';
+
+const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+const TSX_BIN = join(REPO_ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx');
+
+let tempDir: string;
+let rawYaml: string;
+let spec: { info?: { description?: string }; paths?: Record<string, Record<string, unknown>> };
+
+beforeAll(() => {
+  tempDir = mkdtempSync(join(tmpdir(), 'quasar-openapi-test-'));
+  const outputPath = join(tempDir, 'quasar-openapi.yaml');
+  execFileSync(TSX_BIN, [join(REPO_ROOT, 'scripts', 'generate-openapi.ts'), outputPath], {
+    cwd: REPO_ROOT,
+    stdio: 'pipe',
+  });
+  rawYaml = readFileSync(outputPath, 'utf8');
+  spec = YAML.parse(rawYaml);
+});
+
+afterAll(() => {
+  if (tempDir) rmSync(tempDir, { recursive: true, force: true });
+});
+
+describe('generated Quasar OpenAPI specification', () => {
+  // Quasar ignores the former PAYMENTS_ENABLED flag and reads PAYMENTS_MODE (on | admin | off).
+  it('documents PAYMENTS_MODE instead of the ignored PAYMENTS_ENABLED variable', () => {
+    expect(rawYaml.includes('PAYMENTS_ENABLED')).toBe(false);
+    expect(spec.info?.description).toContain('PAYMENTS_MODE=on');
+    expect(spec.info?.description).toContain('PAYMENTS_MODE=admin');
+  });
+
+  // All live integration and checkout /v1/ routes served by the Quasar engine must appear in the OpenAPI spec.
+  it('documents the live sync retry, test-ping, webhook relay listen, and checkout RPC routes', () => {
+    const paths = spec.paths ?? {};
+
+    const retryOp = paths['/v1/engine/pulsar/sync/retry/{txKey}']?.post as
+      { responses?: Record<string, unknown>; parameters?: Array<{ name?: string; in?: string }> } | undefined;
+    expect(retryOp).toBeDefined();
+    expect(retryOp?.parameters).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'txKey', in: 'path' })]),
+    );
+    expect(retryOp?.responses).toHaveProperty('201');
+    expect(retryOp?.responses).toHaveProperty('404');
+    expect(retryOp?.responses).toHaveProperty('409');
+    expect(retryOp?.responses).toHaveProperty('429');
+
+    const pingOp = paths['/v1/engine/test-ping']?.get as
+      { responses?: Record<string, unknown>; security?: Array<Record<string, unknown>> } | undefined;
+    expect(pingOp).toBeDefined();
+    expect(pingOp?.security).toEqual(expect.arrayContaining([{ SecretKey: [] }, { PublicKey: [] }]));
+    expect(pingOp?.responses).toHaveProperty('200');
+
+    const listenOp = paths['/v1/engine/webhooks/listen']?.get as
+      | {
+          responses?: Record<string, { content?: Record<string, unknown> }>;
+          security?: Array<Record<string, unknown>>;
+        }
+      | undefined;
+    expect(listenOp).toBeDefined();
+    expect(listenOp?.security).toEqual(expect.arrayContaining([{ WebhookSecret: [] }]));
+    expect(listenOp?.responses?.['200']?.content).toHaveProperty('text/event-stream');
+
+    const rpcOp = paths['/v1/payments/checkout/{token}/rpc/{chain}']?.post as
+      { responses?: Record<string, unknown>; parameters?: Array<{ name?: string; in?: string }> } | undefined;
+    expect(rpcOp).toBeDefined();
+    expect(rpcOp?.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'token', in: 'path' }),
+        expect.objectContaining({ name: 'chain', in: 'path' }),
+      ]),
+    );
+    expect(rpcOp?.responses).toHaveProperty('200');
+    expect(rpcOp?.responses).toHaveProperty('413');
+    expect(rpcOp?.responses).toHaveProperty('502');
+  });
+});
