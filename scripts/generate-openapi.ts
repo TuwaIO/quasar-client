@@ -847,8 +847,9 @@ const document = generator.generateDocument({
   info: {
     title: 'Quasar API',
     version: '1.0.0',
+    // Self-hosted servers enable Payments via PAYMENTS_MODE (on | admin); the former PAYMENTS_ENABLED flag is ignored.
     description:
-      "The endpoints of the Quasar API that `@tuwaio/quasar-sdk` calls: syncing Pulsar transactions (EVM and Solana), which Quasar then tracks on the server, and reading their history; and, for a Payments app, invoices and refunds paid in crypto straight to your wallets, with the checkout that the buyer's browser calls with a checkout token. Quasar Cloud serves it at `https://api.tuwa.io`; a self-hosted Quasar server serves the same endpoints at its own URL (Payments where it runs with `PAYMENTS_ENABLED=true`).",
+      "The endpoints of the Quasar API that `@tuwaio/quasar-sdk` calls: syncing Pulsar transactions (EVM and Solana), which Quasar then tracks on the server, and reading their history; and, for a Payments app, invoices and refunds paid in crypto straight to your wallets, with the checkout that the buyer's browser calls with a checkout token. Quasar Cloud serves it at `https://api.tuwa.io`; a self-hosted Quasar server serves the same endpoints at its own URL (Payments where it runs with `PAYMENTS_MODE=on` or `PAYMENTS_MODE=admin`).",
     contact: {
       name: 'TUWA Team',
       url: 'https://github.com/TuwaIO',
