@@ -1192,6 +1192,8 @@ const statusOfView = (view: CheckoutView): CheckoutStatusEvent => ({
   paymentCountsUntil: view.invoice.paymentCountsUntil,
   unresolvedPayments: view.invoice.unresolvedPayments,
   onTimeTxKeys: view.invoice.onTimeTxKeys,
+  // Polling reads must forward unverified arrivals so the buyer is warned not to pay twice
+  unverifiedArrivals: view.invoice.unverifiedArrivals,
 });
 
 function errorOf(error: unknown): CheckoutError {

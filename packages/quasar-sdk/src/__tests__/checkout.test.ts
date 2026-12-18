@@ -1666,6 +1666,45 @@ describe('createCheckoutStore: reloads, late hand-overs and transfers that do no
     });
   });
 
+  it('reports payment_unconfirmed in polling mode when unverifiedArrivals appears on a poll read', async () => {
+    vi.useFakeTimers();
+    const arrival = {
+      chainId: 'eip155:84532',
+      amount: '603408156521420',
+      blockNumber: '100',
+      at: '2026-11-22T06:35:00.000Z',
+    };
+    const baseInvoice = view().invoice;
+    const api = {
+      view: vi
+        .fn()
+        .mockResolvedValueOnce(view({ invoice: { ...baseInvoice, pendingPayments: 0, unresolvedPayments: 0 } }))
+        .mockResolvedValueOnce(
+          view({
+            invoice: { ...baseInvoice, pendingPayments: 0, unresolvedPayments: 0, unverifiedArrivals: [arrival] },
+          }),
+        ),
+      quote: vi.fn(),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      url: (p: string) => `${BASE}/${p}`,
+    };
+    const checkout = createCheckoutStore({ token: 'tok_1', api, EventSource: null, pollMs: 1_000 });
+    await checkout.getState().load();
+    expect(checkout.getState().phase).toBe('selectMethod');
+    expect(checkout.getState().error).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(checkout.getState()).toMatchObject({
+      phase: 'unconfirmed',
+      error: { code: 'payment_unconfirmed', reason: 'payment_unverified' },
+    });
+    checkout.getState().destroy();
+  });
+
   it('reopens on the wallet check when a stuck payment stopped counting without a rejection', async () => {
     answer({ pendingPayments: 0, unresolvedPayments: 1, rejectedPayments: [rejection('0xold', 'reverted', true)] });
     const checkout = store();
