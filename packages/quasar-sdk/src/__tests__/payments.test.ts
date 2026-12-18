@@ -488,6 +488,16 @@ describe('quasar.payments', () => {
     ]);
   });
 
+  it('rejects dot and empty path segments and unknown document kinds before sending requests', async () => {
+    await expect(quasar.payments.getDocument('inv_1', '../../../../engine/pulsar/history' as never)).rejects.toThrow();
+    await expect(quasar.payments.getDocument('inv_1', '..' as never)).rejects.toThrow();
+    await expect(quasar.payments.listInvoiceRefunds('..')).rejects.toThrow();
+    await expect(quasar.payments.getInvoice('.')).rejects.toThrow();
+    await expect(quasar.payments.getInvoice('')).rejects.toThrow();
+    await expect(quasar.payments.getCreditNote('inv_1', '..')).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('prices an amount in a method and lists the active methods', async () => {
     fetchMock
       .mockResolvedValueOnce(json({ object: 'quote', cryptoAmount: '49000000' }))

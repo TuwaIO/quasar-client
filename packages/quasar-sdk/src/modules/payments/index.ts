@@ -36,8 +36,19 @@ import type {
   UnmatchedTransferPage,
 } from './types';
 
-/** A path segment: IDs are encoded, so one never names another path. */
-const segment = (id: string) => encodeURIComponent(id);
+/** Valid values for {@link PaymentDocumentKind}. */
+const DOCUMENT_KINDS: ReadonlySet<string> = new Set<PaymentDocumentKind>(['invoice', 'receipt', 'invoice.xml']);
+
+/**
+ * A path segment: IDs are encoded, and empty or dot segments (`.` / `..`) are rejected because `encodeURIComponent`
+ * leaves dots unencoded and allows path traversal within `baseUrl`.
+ */
+const segment = (id: string): string => {
+  if (!id || id === '.' || id === '..') {
+    throw new Error(`[Quasar SDK] Invalid path segment: "${id}".`);
+  }
+  return encodeURIComponent(id);
+};
 
 /** A date as the API takes it: ISO 8601. */
 const iso = (value: Date | string | undefined) => (value instanceof Date ? value.toISOString() : value);
@@ -572,7 +583,11 @@ export class PaymentsModule {
    *   is still being issued; ask again in a few seconds), a timeout or a network error.
    */
   async getDocument(invoiceId: string, kind: PaymentDocumentKind): Promise<PaymentDocument> {
-    return this.client.requestFile(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/documents/${kind}`);
+    // Reject unrecognized kinds at runtime before interpolation so untyped callers cannot traverse out of documents
+    if (!DOCUMENT_KINDS.has(kind)) {
+      throw new Error(`[Quasar SDK] Invalid document kind: "${String(kind)}".`);
+    }
+    return this.client.requestFile(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/documents/${segment(kind)}`);
   }
 
   /**
