@@ -3591,12 +3591,14 @@ describe('createCheckoutStore: the paying wallet confirms the invoice, unmatched
     checkout.getState().selectMethod('ap_evm');
     checkout.getState().setPayer(PAYER);
     let answerFirst: (signature: string) => void = () => undefined;
-    const first = checkout.getState().confirmPayer(
+    const firstSign = vi.fn(
       () =>
         new Promise<string>((resolve) => {
           answerFirst = resolve;
         }),
     );
+    const first = checkout.getState().confirmPayer(firstSign);
+    await vi.waitFor(() => expect(firstSign).toHaveBeenCalled());
     let declineSecond: (reason: Error) => void = () => undefined;
     const secondSign = vi.fn(
       () =>
@@ -4525,6 +4527,131 @@ describe('createCheckoutStore: a page left open', () => {
     expect(await quoting).toBeNull();
     expect(checkout.getState()).toMatchObject({ phase: 'selectMethod', quote: null });
     checkout.getState().destroy();
+  });
+
+  it('ignores a stale quote rejection after switching method and locking a newer quote', async () => {
+    const method2 = { ...view().methods[0], id: 'ap_2', symbol: 'ETH', name: 'ETH on Base' };
+    answerReadsWith(view({ methods: [view().methods[0], method2] }));
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.getState().selectMethod('ap_1');
+    checkout.getState().setPayer(QUOTE.payer);
+
+    let failFirst!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (failFirst = resolve)));
+    const firstQuote = checkout.getState().requestQuote();
+
+    checkout.getState().selectMethod('ap_2');
+    const secondQuoteData = { ...QUOTE, methodId: 'ap_2', symbol: 'ETH' };
+    fetchMock.mockImplementationOnce(async () => json(secondQuoteData));
+    expect(await checkout.getState().requestQuote()).toMatchObject({ methodId: 'ap_2' });
+    expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', error: null });
+
+    failFirst(json({ error: { code: 'price_unavailable', message: 'No fresh price' } }, 503));
+    expect(await firstQuote).toBeNull();
+    expect(checkout.getState()).toMatchObject({
+      phase: 'awaitingPayment',
+      error: null,
+      quote: { methodId: 'ap_2' },
+    });
+    checkout.getState().destroy();
+  });
+
+  it('does not prompt sign in confirmPayer if payer changed, attempt was abandoned, or store was destroyed', async () => {
+    const messagePayload = {
+      object: 'payer_proof_message' as const,
+      proven: false,
+      payer: QUOTE.payer,
+      chainId: 'eip155:8453',
+      domain: 'quasar.example',
+      nonce: 'nonce_1',
+      issuedAt: '2026-10-10T12:00:00.000Z',
+      expiresAt: '2099-10-10T12:15:00.000Z',
+      message: 'Confirm invoice',
+    };
+    const makeApi = (resolveLater: (fn: (v: typeof messagePayload) => void) => void) => ({
+      view: vi.fn(async () =>
+        view({
+          methods: [{ ...view().methods[0], payerProof: 'before_quote' }],
+        }),
+      ),
+      quote: vi.fn(),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      payerProofMessage: vi.fn(() => new Promise<typeof messagePayload>((resolve) => resolveLater(resolve))),
+      payerProof: vi.fn(),
+      url: (p: string) => `${BASE}/${p}`,
+    });
+
+    // Payer switched before message arrived
+    let deliver1!: (v: typeof messagePayload) => void;
+    const checkout1 = createCheckoutStore({
+      token: 'tok_1',
+      api: makeApi((r) => (deliver1 = r)),
+      EventSource: null,
+    });
+    await checkout1.getState().load();
+    checkout1.getState().selectMethod('ap_1');
+    checkout1.getState().setPayer(QUOTE.payer);
+    const sign1 = vi.fn(async () => '0xsig');
+    const p1 = checkout1.getState().confirmPayer(sign1);
+    checkout1.getState().setPayer('eip155:8453:0x2222222222222222222222222222222222222222');
+    deliver1(messagePayload);
+    expect(await p1).toBe(false);
+    expect(sign1).not.toHaveBeenCalled();
+    checkout1.getState().destroy();
+
+    // Destroyed before message arrived
+    let deliver2!: (v: typeof messagePayload) => void;
+    const checkout2 = createCheckoutStore({
+      token: 'tok_1',
+      api: makeApi((r) => (deliver2 = r)),
+      EventSource: null,
+    });
+    await checkout2.getState().load();
+    checkout2.getState().selectMethod('ap_1');
+    checkout2.getState().setPayer(QUOTE.payer);
+    const sign2 = vi.fn(async () => '0xsig');
+    const p2 = checkout2.getState().confirmPayer(sign2);
+    checkout2.getState().destroy();
+    deliver2(messagePayload);
+    expect(await p2).toBe(false);
+    expect(sign2).not.toHaveBeenCalled();
+  });
+
+  it('does not commit state or start late tracking when load resolves after destroy', async () => {
+    let deliverView!: (v: CheckoutView) => void;
+    const api = {
+      view: vi.fn(() => new Promise<CheckoutView>((resolve) => (deliverView = resolve))),
+      quote: vi.fn(),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      url: (p: string) => `${BASE}/${p}`,
+    };
+    const checkout = createCheckoutStore({ token: 'tok_1', api, EventSource: null, pollMs: 1_000 });
+    const loading = checkout.getState().load();
+    checkout.getState().destroy();
+    deliverView(
+      view({
+        invoice: {
+          ...view().invoice,
+          status: 'expired',
+          dueAt: '2026-10-28T11:59:00.000Z',
+          pendingPayments: 1,
+        },
+      }),
+    );
+    await loading;
+    expect(checkout.getState().checkout).toBeNull();
+    expect(checkout.getState().followingUntil).toBeNull();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.view).toHaveBeenCalledTimes(1);
   });
 
   it('follows an underpaid invoice closed early from now on, not from its old due date', async () => {
