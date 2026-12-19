@@ -46,13 +46,15 @@ export const CLI_VERSION = pkg.version || '0.0.0';
  * @returns Plain single-line text safe for terminal output.
  */
 export function sanitizeForTerminal(value: string): string {
-  return value
-    // eslint-disable-next-line no-control-regex
-    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-    // eslint-disable-next-line no-control-regex
-    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+  return (
+    value
+      // eslint-disable-next-line no-control-regex
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1f\x7f-\x9f]/g, '')
+  );
 }
 
 /**
@@ -376,11 +378,7 @@ async function runListen(options: { secret: string; forwardTo: string; apiUrl: s
  * @param forwardTo - Local URL to post the delivery to.
  * @returns `'revoked'` when the server revoked the relay stream so the caller exits without reconnecting, otherwise `undefined`.
  */
-export async function handleSseMessage(
-  event: string,
-  rawData: string,
-  forwardTo: string,
-): Promise<'revoked' | void> {
+export async function handleSseMessage(event: string, rawData: string, forwardTo: string): Promise<'revoked' | void> {
   // Ignore keepalive pings and greetings
   if (event === 'ping' || rawData === ':keepalive' || rawData.startsWith(':')) {
     return;

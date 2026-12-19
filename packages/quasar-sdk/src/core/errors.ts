@@ -123,19 +123,50 @@ const FLAT_ENVELOPE_KEYS = new Set(['statusCode', 'error', 'message', 'code', 'i
 const SENSITIVE_HEADERS: ReadonlySet<string> = new Set([
   'x-tuwa-secret-key',
   'x-internal-secret',
+  'x-api-key',
   'authorization',
+  'proxy-authorization',
   'x-webhook-secret',
   'cookie',
 ]);
 
-/** Keys on an `Error` that may hold request headers or nested errors containing them. */
-const HEADER_BEARING_KEYS: ReadonlySet<PropertyKey> = new Set(['options', 'request', 'headers', 'cause']);
+/** Keys on an error or plain record that may hold request headers or nested errors containing them. */
+const HEADER_BEARING_KEYS: ReadonlySet<PropertyKey> = new Set(['options', 'request', 'headers', 'cause', 'errors']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isErrorLike = (value: unknown): value is Error =>
+  value instanceof Error ||
+  (typeof value === 'object' && value !== null && Object.prototype.toString.call(value) === '[object Error]');
+
+const isHeadersLike = (value: unknown): value is Headers =>
+  (typeof Headers !== 'undefined' && value instanceof Headers) ||
+  (typeof value === 'object' &&
+    value !== null &&
+    Object.prototype.toString.call(value) === '[object Headers]' &&
+    typeof (value as Headers).forEach === 'function');
+
+const isRequestLike = (value: unknown): value is Request =>
+  (typeof Request !== 'undefined' && value instanceof Request) ||
+  (typeof value === 'object' && value !== null && Object.prototype.toString.call(value) === '[object Request]');
+
+function stripUrlCredentials(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password) {
+      parsed.username = '';
+      parsed.password = '';
+      return parsed.toString();
+    }
+  } catch {
+    // Keep unparseable URL strings as-is; Request reconstruction fallback handles them without throwing
+  }
+  return url;
+}
+
 function scrubHeaders(headers: unknown): unknown {
-  if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+  if (isHeadersLike(headers)) {
     const clean = new Headers();
     headers.forEach((value, key) => {
       if (!SENSITIVE_HEADERS.has(key.toLowerCase())) clean.append(key, value);
@@ -159,14 +190,25 @@ function scrubHeaders(headers: unknown): unknown {
 }
 
 function scrubRequest(request: unknown): unknown {
-  if (typeof Request !== 'undefined' && request instanceof Request) {
-    return new Request(request.url, {
-      method: request.method,
-      headers: scrubHeaders(request.headers) as Headers,
-    });
+  if (isRequestLike(request)) {
+    const headers = scrubHeaders(request.headers) as Headers;
+    // Strip userinfo credentials and guard Request construction so URLs with credentials never throw TypeError
+    const url = typeof request.url === 'string' ? stripUrlCredentials(request.url) : '';
+    try {
+      return new Request(url, {
+        method: request.method,
+        headers,
+      });
+    } catch {
+      return { url, method: request.method, headers };
+    }
   }
-  if (isRecord(request) && 'headers' in request) {
-    return { ...request, headers: scrubHeaders(request.headers) };
+  if (isRecord(request) && ('headers' in request || 'url' in request)) {
+    return {
+      ...request,
+      ...('url' in request && typeof request.url === 'string' ? { url: stripUrlCredentials(request.url) } : {}),
+      ...('headers' in request ? { headers: scrubHeaders(request.headers) } : {}),
+    };
   }
   return request;
 }
@@ -178,36 +220,63 @@ function scrubOptions(options: unknown): unknown {
   return options;
 }
 
+function scrubErrorArray(items: unknown[], seen: WeakMap<object, unknown>): unknown[] {
+  const cached = seen.get(items);
+  if (cached !== undefined) return cached as unknown[];
+  const clean: unknown[] = [];
+  seen.set(items, clean);
+  for (const item of items) clean.push(scrubOriginalError(item, seen));
+  return clean;
+}
+
+function scrubProperty(key: PropertyKey, raw: unknown, seen: WeakMap<object, unknown>): unknown {
+  if (key === 'options') return scrubOptions(raw);
+  if (key === 'request') return scrubRequest(raw);
+  if (key === 'headers') return scrubHeaders(raw);
+  if (key === 'cause') return scrubOriginalError(raw, seen);
+  if (key === 'errors') return Array.isArray(raw) ? scrubErrorArray(raw, seen) : scrubOriginalError(raw, seen);
+  return raw;
+}
+
 /**
- * Returns a copy of `error` with sensitive request headers stripped from `options`, `request`, `headers`, and nested
- * `cause` values. Cloning preserves `Error` / `FetchError` prototype, status metadata, and enumerability even when
- * `ofetch` defines `options` and `request` as non-configurable getters or when callers pass frozen objects.
+ * Returns a copy of `error` with sensitive request headers stripped from `options`, `request`, `headers`, nested
+ * `cause`, and `AggregateError.errors` values. Handles same-realm and cross-realm `Error` instances as well as plain
+ * records, tracking cycles in `seen`. Cloning preserves `Error` / `FetchError` prototype, status metadata, and
+ * enumerability even when `ofetch` defines `options` and `request` as non-configurable getters or callers freeze them.
  */
 function scrubOriginalError<T>(error: T, seen = new WeakMap<object, unknown>()): T {
-  if (!(error instanceof Error)) return error;
+  if (typeof error !== 'object' || error === null) return error;
   const cached = seen.get(error);
   if (cached !== undefined) return cached as T;
+
+  if (isHeadersLike(error)) return scrubHeaders(error) as T;
+  if (isRequestLike(error)) return scrubRequest(error) as T;
+  if (Array.isArray(error)) return scrubErrorArray(error, seen) as unknown as T;
+
   const keys = Reflect.ownKeys(error);
   if (!keys.some((key) => HEADER_BEARING_KEYS.has(key))) return error;
 
-  const clone = new Error(error.message);
+  const errorLike = isErrorLike(error);
   const proto = Object.getPrototypeOf(error) as object | null;
-  if (proto && proto !== Error.prototype) Object.setPrototypeOf(clone, proto);
-  if (error.stack !== undefined) clone.stack = error.stack;
+  let clone: object;
+  if (errorLike) {
+    const message = typeof error.message === 'string' ? error.message : String(error.message ?? '');
+    const clonedError = new Error(message);
+    if (proto && proto !== Error.prototype) Object.setPrototypeOf(clonedError, proto);
+    if (typeof error.stack === 'string') clonedError.stack = error.stack;
+    clone = clonedError;
+  } else {
+    clone = Object.create(proto) as object;
+  }
   seen.set(error, clone);
 
   for (const key of keys) {
-    if (key === 'message' || key === 'stack') continue;
+    if (errorLike && (key === 'message' || key === 'stack')) continue;
     const descriptor = Object.getOwnPropertyDescriptor(error, key);
     if (!descriptor) continue;
     const raw = (error as unknown as Record<PropertyKey, unknown>)[key];
-    let value: unknown = raw;
-    if (key === 'options') value = scrubOptions(raw);
-    else if (key === 'request') value = scrubRequest(raw);
-    else if (key === 'headers') value = scrubHeaders(raw);
-    else if (key === 'cause') value = scrubOriginalError(raw, seen);
     Object.defineProperty(clone, key, {
-      value,
+      value: scrubProperty(key, raw, seen),
       enumerable: descriptor.enumerable ?? false,
       writable: true,
       configurable: true,

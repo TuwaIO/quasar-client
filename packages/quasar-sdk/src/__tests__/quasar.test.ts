@@ -1,7 +1,9 @@
+import { runInNewContext } from 'node:vm';
+
 import { createFetchError } from 'ofetch';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Quasar, QuasarSDKError } from '../index';
+import { pulsarSyncHashEndpoint, Quasar, QuasarSDKError } from '../index';
 import { TransactionStatus, TransactionTracker } from '../pulsar';
 import { preFlightTxCheck } from '../react';
 
@@ -253,6 +255,86 @@ describe('Quasar SDK', () => {
       expect(nestedOriginal.options.headers).toEqual([['x-keep', 'ok']]);
       expect(nestedOriginal.cause.options.headers).toEqual({ 'x-keep': 'yes' });
       expect(() => JSON.stringify(wrappedNested)).not.toThrow();
+    });
+
+    it('strips x-api-key and proxy-authorization, scrubs plain records, cross-realm Errors, AggregateError.errors with cycles, and guards credentialed Request URLs', () => {
+      const API_KEY = 'apikey_secret_111';
+      const PROXY_AUTH = 'Basic cHJveHk6c2VjcmV0';
+
+      // Plain record with sensitive headers and self-cycle
+      const plainRecord: Record<string, unknown> = {
+        message: 'plain error',
+        options: {
+          headers: {
+            'X-Api-Key': API_KEY,
+            'Proxy-Authorization': PROXY_AUTH,
+            'x-keep': 'plain',
+          },
+        },
+        headers: [
+          ['x-api-key', API_KEY],
+          ['proxy-authorization', PROXY_AUTH],
+          ['x-keep', 'tuple'],
+        ],
+      };
+      plainRecord.cause = plainRecord;
+      const wrappedPlain = new QuasarSDKError('plain', 500, plainRecord as unknown as Error);
+      const scrubbedPlain = wrappedPlain.originalError as unknown as {
+        options: { headers: Record<string, string> };
+        headers: [string, string][];
+        cause: unknown;
+      };
+      expect(scrubbedPlain.options.headers).toEqual({ 'x-keep': 'plain' });
+      expect(scrubbedPlain.headers).toEqual([['x-keep', 'tuple']]);
+      expect(scrubbedPlain.cause).toBe(scrubbedPlain);
+
+      // Cross-realm Error from another VM context
+      const crossRealmError = runInNewContext(
+        `Object.assign(new Error('cross-realm'), { options: { headers: { 'x-api-key': '${API_KEY}', 'proxy-authorization': '${PROXY_AUTH}', 'x-safe': '1' } } })`,
+      ) as Error;
+      expect(crossRealmError instanceof Error).toBe(false);
+      const wrappedCrossRealm = new QuasarSDKError('cross', 502, crossRealmError);
+      const scrubbedCross = wrappedCrossRealm.originalError as unknown as {
+        options: { headers: Record<string, string> };
+      };
+      expect(scrubbedCross.options.headers).toEqual({ 'x-safe': '1' });
+
+      // AggregateError.errors array with cyclic reference
+      const innerA = Object.assign(new Error('a'), {
+        headers: new Headers({ 'x-api-key': API_KEY, 'proxy-authorization': PROXY_AUTH, 'x-ok': 'yes' }),
+      });
+      const agg = new AggregateError([innerA], 'all failed');
+      (agg.errors as unknown[]).push(agg);
+      const wrappedAgg = new QuasarSDKError('agg', 500, agg);
+      const scrubbedAgg = wrappedAgg.originalError as unknown as { errors: unknown[] };
+      expect((scrubbedAgg.errors[0] as { headers: Headers }).headers.get('x-api-key')).toBeNull();
+      expect((scrubbedAgg.errors[0] as { headers: Headers }).headers.get('proxy-authorization')).toBeNull();
+      expect((scrubbedAgg.errors[0] as { headers: Headers }).headers.get('x-ok')).toBe('yes');
+      expect(scrubbedAgg.errors[1]).toBe(scrubbedAgg);
+
+      // Request instance whose url getter returns credentials (new Request(url) throws TypeError in fetch spec)
+      const baseReq = new Request('https://api.example/v1/test', {
+        method: 'POST',
+        headers: { 'x-api-key': API_KEY, 'x-trace': 'ok' },
+      });
+      Object.defineProperty(baseReq, 'url', { value: 'https://alice:topsecret@api.example/v1/test' });
+      const reqErr = Object.assign(new Error('cred-url'), { request: baseReq });
+      const wrappedReq = new QuasarSDKError('cred', 500, reqErr);
+      const scrubbedReq = (
+        wrappedReq.originalError as unknown as { request: Request | { url: string; headers: Headers } }
+      ).request;
+      expect(scrubbedReq.url).not.toContain('topsecret');
+      expect(scrubbedReq.headers.get('x-api-key')).toBeNull();
+      expect(scrubbedReq.headers.get('x-trace')).toBe('ok');
+    });
+  });
+
+  describe('pulsarSyncHashEndpoint', () => {
+    it('rejects empty, non-string, and dot segments while encoding valid batch keys', () => {
+      for (const bad of ['', '.', '..', null, undefined, 123] as unknown as string[]) {
+        expect(() => pulsarSyncHashEndpoint(bad)).toThrow(/Invalid transaction key/);
+      }
+      expect(pulsarSyncHashEndpoint('0xabc/1')).toBe('/v1/engine/pulsar/sync/0xabc%2F1/hash');
     });
   });
 });
