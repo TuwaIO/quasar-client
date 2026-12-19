@@ -14,92 +14,10 @@ import {
   storeLocale,
 } from '../i18n/locale';
 
-// ─── Shared Constants ────────────────────────────────────────────────────────
-
-const STORAGE_KEY = 'tuwa-storybook-theme';
-const CHANNEL_EVENT = 'tuwa/set-theme';
-
-// ─── ThemeSwitcher (the switch of @tuwaio/docs-ui 0.10; its styles are in manager-head.html) ────────────────
+import { createStorybookThemeController, REQUEST_THEME_EVENT, SET_THEME_EVENT } from './theme';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 const cls = (...names) => names.filter(Boolean).join(' ');
-
-// The pixels of a 7 × 7 grid: a crescent moon with two stars that twinkle, and a sun with a round disc and eight rays
-// prettier-ignore
-const MOON = [
-  [2, 0], [3, 0], [4, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [0, 3], [1, 3], [2, 3],
-  [0, 4], [1, 4], [2, 4], [1, 5], [2, 5], [3, 5], [2, 6], [3, 6], [4, 6], [6, 0, 'twinkle'], [5, 3, 'twinkle'],
-];
-// prettier-ignore
-const SUN = [
-  [2, 2, 'tl'], [3, 2], [4, 2, 'tr'], [2, 3], [3, 3], [4, 3], [2, 4, 'bl'], [3, 4], [4, 4, 'br'],
-  [3, 0], [5, 1], [6, 3], [5, 5], [3, 6], [1, 5], [0, 3], [1, 1],
-];
-// In the order of their angle around the centre, so each pixel travels a short way to the other picture
-const byAngle = (pixels) =>
-  [...pixels].sort(([ax, ay], [bx, by]) => Math.atan2(ay - 3, ax - 3) - Math.atan2(by - 3, bx - 3));
-const MOON_PATH = byAngle(MOON);
-const SUN_PATH = byAngle(SUN);
-const PIXEL_COUNT = Math.max(MOON_PATH.length, SUN_PATH.length);
-
-const ThemeSwitcher = ({ isDark, onToggle, ariaLabel }) => {
-  // The first render places the knob without moving it; the moves of later toggles play
-  const [moved, setMoved] = React.useState(false);
-  const pixels = isDark ? MOON_PATH : SUN_PATH;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={isDark}
-      aria-label={ariaLabel}
-      onClick={() => {
-        setMoved(true);
-        onToggle();
-      }}
-      className={cls(
-        'tuwa-theme-switch tuwa-switch-appear',
-        isDark ? 'tuwa-theme-switch--dark' : 'tuwa-theme-switch--light',
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cls(
-          'tuwa-theme-switch__knob',
-          moved && (isDark ? 'tuwa-theme-switch__knob--to-dark' : 'tuwa-theme-switch__knob--to-light'),
-        )}
-      >
-        <span className="tuwa-theme-switch__glow tuwa-theme-switch__glow--top" />
-        <span className="tuwa-theme-switch__glow tuwa-theme-switch__glow--bottom" />
-        <span className="tuwa-theme-switch__pixels">
-          {Array.from({ length: PIXEL_COUNT }, (_, index) => {
-            const pixel = pixels[index];
-            const mark = pixel?.[2];
-            return (
-              <span
-                key={index}
-                className={cls(
-                  'tuwa-theme-switch__pixel',
-                  mark === 'twinkle' && 'tuwa-theme-switch__pixel--twinkle',
-                  mark && mark !== 'twinkle' && `tuwa-theme-switch__pixel--${mark}`,
-                )}
-                style={{
-                  '--x': pixel ? pixel[0] : 3,
-                  '--y': pixel ? pixel[1] : 3,
-                  '--delay': `${index * 14}ms`,
-                  '--twinkle-delay': `${(index % 4) * 600}ms`,
-                  opacity: pixel ? 1 : 0,
-                }}
-              />
-            );
-          })}
-        </span>
-        {/* A satellite around the moon, a planet around the sun, on a tilted orbit, for a moment after a change */}
-        <span className="tuwa-theme-switch__orbit">
-          <span className="tuwa-theme-switch__orbiter" />
-        </span>
-      </span>
-    </button>
-  );
-};
 
 // ─── Language (the active language of the manager) ───────────────────────────
 // One value for the whole manager: the language tool sets it, the theme tool reads its texts, and the preview iframe
@@ -671,86 +589,70 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   observer.observe(document.documentElement, { childList: true, subtree: true });
 }
 
-// ─── Resolve initial theme (sessionStorage > system preference) ──────────────
+// ─── Unified 3-state theme store (system > light/dark in Session Storage) ────
 
-function getInitialDark() {
-  if (typeof window === 'undefined') return false;
-  const stored = sessionStorage.getItem(STORAGE_KEY);
-  if (stored === 'dark') return true;
-  if (stored === 'light') return false;
-  // No stored preference — follow system
-  return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ?? false;
+let managerApi = null;
+
+function applyManagerTheme(resolvedTheme, preference) {
+  const nextTheme = resolvedTheme === 'dark' ? tuwaDarkTheme : tuwaTheme;
+  addons.setConfig({ theme: nextTheme });
+  if (managerApi?.setOptions) {
+    managerApi.setOptions({ theme: nextTheme });
+  }
+  syncBrandLogo(resolvedTheme === 'dark');
+  try {
+    addons.getChannel().emit(SET_THEME_EVENT, resolvedTheme, preference);
+  } catch {
+    // Channel not ready yet — preview reads the same Session Storage / OS preference on mount
+  }
 }
 
-const initialIsDark = getInitialDark();
+const themeController = createStorybookThemeController({
+  onThemeChange: (resolvedTheme, preference) => {
+    applyManagerTheme(resolvedTheme, preference);
+  },
+});
+
+const initialThemeState = themeController.getSnapshot();
 
 // Nothing is written to sessionStorage until the user switches the theme (Cookie Policy):
 // without a stored value, the preview iframe resolves the same system preference on its own mount
 if (typeof window !== 'undefined') {
-  syncBrandLogo(initialIsDark);
+  syncBrandLogo(initialThemeState.resolvedTheme === 'dark');
 }
 
 // ─── Set initial manager theme (runs once on module load) ────────────────────
 
 addons.setConfig({
-  theme: initialIsDark ? tuwaDarkTheme : tuwaTheme,
+  theme: initialThemeState.resolvedTheme === 'dark' ? tuwaDarkTheme : tuwaTheme,
 });
+
+const useManagerTheme = () =>
+  React.useSyncExternalStore(themeController.subscribe, themeController.getSnapshot, themeController.getSnapshot);
 
 // ─── Unified Theme Toggle ────────────────────────────────────────────────────
 
-const UnifiedThemeTool = ({ api }) => {
-  const [isDark, setIsDark] = React.useState(getInitialDark);
+const UnifiedThemeTool = () => {
+  const { resolvedTheme, preference, isSystem } = useManagerTheme();
   const labels = storybookLabels[useManagerLocale()];
 
-  // Broadcast to preview iframe whenever theme changes (including initial mount)
+  // Ensure preview receives the current theme once the toolbar mounts
   React.useEffect(() => {
-    syncBrandLogo(isDark);
+    syncBrandLogo(resolvedTheme === 'dark');
     try {
-      const channel = addons.getChannel();
-      channel.emit(CHANNEL_EVENT, isDark ? 'dark' : 'light');
+      addons.getChannel().emit(SET_THEME_EVENT, resolvedTheme, preference);
     } catch {
-      // Channel not ready yet — preview will read from sessionStorage
+      // Channel not ready yet — preview will request on mount
     }
-  }, [isDark]);
-
-  // Also listen for the preview requesting current theme (handshake)
-  React.useEffect(() => {
-    try {
-      const channel = addons.getChannel();
-      const handleRequest = () => {
-        channel.emit(CHANNEL_EVENT, isDark ? 'dark' : 'light');
-      };
-      channel.on('tuwa/request-theme', handleRequest);
-      return () => channel.off('tuwa/request-theme', handleRequest);
-    } catch {
-      // Channel not ready
-    }
-  }, [isDark]);
+  }, [resolvedTheme, preference]);
 
   const handleToggle = React.useCallback(() => {
-    setIsDark((prev) => {
-      const next = !prev;
-      const nextTheme = next ? tuwaDarkTheme : tuwaTheme;
-      // 1. Update manager UI
-      addons.setConfig({ theme: nextTheme });
-      if (api?.setOptions) {
-        api.setOptions({ theme: nextTheme });
-      }
-      // 2. Persist
-      sessionStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light');
-      // 3. Sync data attribute and brand logo image src
-      syncBrandLogo(next);
-      return next;
-    });
-  }, [api]);
+    themeController.toggle();
+  }, []);
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: '100%', padding: '0 8px' }}>
-      <ThemeSwitcher
-        isDark={isDark}
-        onToggle={handleToggle}
-        ariaLabel={isDark ? labels.switchToLight : labels.switchToDark}
-      />
+      <ThemeSwitcher theme={resolvedTheme} system={isSystem} onToggle={handleToggle} labels={labels.themeState} />
     </div>
   );
 };
@@ -759,6 +661,12 @@ const UnifiedThemeTool = ({ api }) => {
 
 // The language tool comes first, then the theme tool, as in the header of the TUWA documentation sites
 addons.register('tuwa/theme-tools', (api) => {
+  managerApi = api;
+  api.on(REQUEST_THEME_EVENT, () => {
+    const snap = themeController.getSnapshot();
+    api.emit(SET_THEME_EVENT, snap.resolvedTheme, snap.preference);
+  });
+
   addons.add('tuwa/locale-tools/select', {
     title: 'Language',
     type: types.TOOL,
@@ -769,7 +677,7 @@ addons.register('tuwa/theme-tools', (api) => {
     title: 'Theme',
     type: types.TOOL,
     match: ({ viewMode }) => !!(viewMode && viewMode.match(/^(story|docs)$/)),
-    render: () => <UnifiedThemeTool api={api} />,
+    render: () => <UnifiedThemeTool />,
   });
 });
 
@@ -792,24 +700,4 @@ addons.register('tuwa/locale-sync', (api) => {
     emitLocale();
     writeUrl();
   });
-});
-
-// ─── System preference change listener ───────────────────────────────────────
-
-addons.register('tuwa/system-theme-sync', (api) => {
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    media.addEventListener('change', (e) => {
-      const next = e.matches;
-      // Only update a theme the user has already chosen; never create the key here
-      if (sessionStorage.getItem(STORAGE_KEY)) sessionStorage.setItem(STORAGE_KEY, next ? 'dark' : 'light');
-      syncBrandLogo(next);
-      api.setOptions({ theme: next ? tuwaDarkTheme : tuwaTheme });
-      try {
-        addons.getChannel().emit(CHANNEL_EVENT, next ? 'dark' : 'light');
-      } catch {
-        // noop
-      }
-    });
-  }
 });

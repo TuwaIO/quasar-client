@@ -63,26 +63,42 @@
 
 <style>
   /*
-   * The theme and language switches of the TUWA documentation sites, ported from @tuwaio/docs-ui 0.10 (site.css), at
-   * their desktop size: the manager loads no docs-ui stylesheet, and its theme is html[data-tuwa-theme], not .dark
+   * The theme and language switches of the TUWA documentation sites, ported from @tuwaio/docs-ui
+   * (`1.0.0-feat-payments-alpha.9.90813e3`, site.css), at their desktop size: the manager loads no docs-ui stylesheet,
+   * and its theme is html[data-tuwa-theme], not .dark
    */
   html[data-tuwa-theme='light'] {
     --tuwa-border-primary: #d6d5d1;
+    --tuwa-border-strong: #a9a8a6;
     --tuwa-bg-primary: #faf9f7;
+    --tuwa-docs-raised: #faf9f7;
+    --tuwa-text-primary: #101014;
     --tuwa-text-accent: #b93b0a;
+    --tuwa-docs-lit: #f05a14;
     --tuwa-rounded-corners: 0px;
+    --tuwa-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   html[data-tuwa-theme='dark'] {
     --tuwa-border-primary: #2b2c30;
+    --tuwa-border-strong: #55565a;
     --tuwa-bg-primary: #121316;
+    --tuwa-docs-raised: #17181b;
+    --tuwa-text-primary: #f2f1ee;
     --tuwa-text-accent: #3ed2ec;
+    --tuwa-docs-lit: #8ef5ff;
     --tuwa-rounded-corners: 0px;
+    --tuwa-font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   /* The paper-and-ink look of Nova: square, drawn with lines of 1 px, no shadows or halos around the knobs.
      The light/dark switch (ThemeSwitcher), in the cosmic manner of TUWA and flat: the sizes of the switch before it (80 ×
      40 on a phone, 64 × 32 from md), a knob that slides with a spring and stretches on its way (the sun on the left, the
      moon on the right), pixel art that rebuilds itself, a twinkle, an orbit and a line in colour along an edge of the knob */
+  .tuwa-theme-switch-wrap {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
   .tuwa-theme-switch {
     --knob: 26px;
     --pixel-step: 2.5px;
@@ -119,6 +135,7 @@
   }
 
   .tuwa-theme-switch__knob {
+    box-sizing: border-box;
     position: absolute;
     top: 50%;
     left: 2px;
@@ -321,6 +338,118 @@
     }
   }
 
+  /* The framed 7 × 6 pixel desktop monitor badge in the bottom-right corner of the knob while following the OS theme:
+     sized for the desktop 64 × 32 toolbar switch so it sits cleanly inside Storybook's 40 px bar. */
+  .tuwa-theme-switch__system {
+    --badge-step: 1.5px;
+    --badge-pad: 1.5px;
+    position: absolute;
+    right: -6px;
+    bottom: -5px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: content-box;
+    width: calc(var(--badge-step) * 7);
+    height: calc(var(--badge-step) * 6);
+    padding: var(--badge-pad);
+    border: 1px solid var(--tuwa-border-primary);
+    border-radius: var(--tuwa-rounded-corners);
+    background: var(--tuwa-bg-primary);
+    color: var(--pixel);
+    pointer-events: none;
+    transition:
+      border-color 200ms ease,
+      background-color 300ms ease,
+      color 300ms ease;
+  }
+  .tuwa-theme-switch:hover .tuwa-theme-switch__system {
+    border-color: color-mix(in srgb, var(--glow) 50%, var(--tuwa-border-primary));
+  }
+  .tuwa-theme-switch__system-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .tuwa-theme-switch__system-pixel {
+    transition: fill 300ms ease;
+  }
+  .tuwa-theme-switch__system--enter .tuwa-theme-switch__system-pixel {
+    animation: tuwa-system-pixel-in 560ms cubic-bezier(0.34, 1.35, 0.64, 1) var(--delay) both;
+  }
+  .tuwa-theme-switch__system--leave {
+    animation: tuwa-system-fade-out 200ms ease both;
+  }
+  @keyframes tuwa-system-pixel-in {
+    from {
+      opacity: 0;
+      transform: translate(-5px, -5px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(0, 0);
+    }
+  }
+  @keyframes tuwa-system-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  /* Paper-and-ink tooltip portaled to document.body with fixed viewport-clamped coordinates so Storybook's
+     overflow-y: hidden toolbar never clips it, with an invisible hover bridge above it (WCAG 1.4.13). */
+  .tuwa-theme-switch__tooltip {
+    position: fixed;
+    z-index: 100000;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100vw - 16px);
+    padding: 5px 8px;
+    border: 1px solid var(--tuwa-border-strong, var(--tuwa-border-primary));
+    border-radius: var(--tuwa-rounded-corners);
+    background: var(--tuwa-docs-raised, var(--tuwa-bg-primary));
+    color: var(--tuwa-text-primary);
+    font-family: var(--tuwa-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-2px);
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease,
+      visibility 140ms ease;
+  }
+  .tuwa-theme-switch__tooltip::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 10px;
+  }
+  .tuwa-theme-switch__tooltip-dot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    background: var(--tuwa-docs-lit, var(--tuwa-text-accent));
+  }
+  .tuwa-theme-switch__tooltip--visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
   /* The language switch, a pair with the theme switch: the flag of the language on the same knob, a line in the colour
      of the flag along its lower edge, a small spring and a new flag coming in when the language changes */
   .tuwa-locale-switch__knob,
@@ -448,10 +577,18 @@
     .tuwa-theme-switch__knob--to-dark .tuwa-theme-switch__pixel--twinkle,
     .tuwa-theme-switch__knob--to-light .tuwa-theme-switch__pixel--twinkle,
     .tuwa-theme-switch__knob--to-dark .tuwa-theme-switch__orbiter,
-    .tuwa-theme-switch__knob--to-light .tuwa-theme-switch__orbiter {
+    .tuwa-theme-switch__knob--to-light .tuwa-theme-switch__orbiter,
+    .tuwa-theme-switch__system--enter .tuwa-theme-switch__system-pixel,
+    .tuwa-theme-switch__system--leave {
       animation: none;
     }
+    .tuwa-theme-switch__system--leave {
+      opacity: 0;
+    }
     .tuwa-theme-switch__pixel,
+    .tuwa-theme-switch__system,
+    .tuwa-theme-switch__system-pixel,
+    .tuwa-theme-switch__tooltip,
     .tuwa-theme-switch__glow {
       transition: none;
     }

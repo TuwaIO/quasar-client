@@ -4,7 +4,7 @@ import { DocsContainer } from '@storybook/addon-docs/blocks';
 import type { Preview } from '@storybook/react-vite';
 import { NovaIconsProvider } from '@tuwaio/nova-core';
 import { heroicons } from '@tuwaio/nova-core/heroicons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { addons } from 'storybook/preview-api';
 import { create } from 'storybook/theming/create';
 
@@ -14,29 +14,30 @@ import { PageTranslationContext } from '../i18n/pageTranslation';
 import { StoryLocaleRoot } from '../i18n/StoryLocaleRoot';
 import { useStorybookLocale } from '../i18n/useStorybookLocale';
 import { DocsFooter } from './DocsFooter';
-
-/** Shared constants — must match manager.jsx */
-const STORAGE_KEY = 'tuwa-storybook-theme';
-const CHANNEL_EVENT = 'tuwa/set-theme';
+import {
+  DARK_MEDIA_QUERY,
+  getSystemTheme,
+  normalizeThemePreference,
+  readStoredThemePreference,
+  REQUEST_THEME_EVENT,
+  type ResolvedTheme,
+  resolveTheme,
+  SET_THEME_EVENT,
+  type ThemePreference,
+} from './theme';
 
 /**
- * Resolves the initial theme from sessionStorage (written by the manager only after the user
- * switches the theme) or falls back to system preference.
+ * Resolves the initial theme from Session Storage (written by the manager only when an explicit
+ * theme is pinned) or falls back to the operating-system preference.
  */
-function getInitialTheme(): 'light' | 'dark' {
-  if (typeof window !== 'undefined') {
-    const stored = sessionStorage.getItem(STORAGE_KEY);
-    if (stored === 'dark') return 'dark';
-    if (stored === 'light') return 'light';
-    if (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) return 'dark';
-  }
-  return 'light';
+function getInitialTheme(): ResolvedTheme {
+  return resolveTheme(readStoredThemePreference(), getSystemTheme());
 }
 
 /**
  * Applies the theme to the iframe document root.
  */
-function applyTheme(theme: 'light' | 'dark') {
+function applyTheme(theme: ResolvedTheme) {
   if (typeof document === 'undefined') return;
   const html = document.documentElement;
   if (theme === 'dark') {
@@ -46,6 +47,56 @@ function applyTheme(theme: 'light' | 'dark') {
     html.classList.remove('dark');
     html.style.colorScheme = 'light';
   }
+}
+
+/**
+ * Keeps the preview iframe synchronized with the Storybook manager over the channel and, while in
+ * `'system'` mode, directly follows `prefers-color-scheme` changes even when opened standalone.
+ */
+function usePreviewTheme(): ResolvedTheme {
+  const [theme, setTheme] = useState<ResolvedTheme>(getInitialTheme);
+  const preferenceRef = useRef<ThemePreference>(readStoredThemePreference());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    let channel: ReturnType<typeof addons.getChannel> | null = null;
+    try {
+      channel = addons.getChannel();
+    } catch {
+      channel = null;
+    }
+
+    const handleThemeChange = (newTheme: string, nextPreference?: string) => {
+      if (nextPreference !== undefined) {
+        preferenceRef.current = normalizeThemePreference(nextPreference);
+      } else {
+        preferenceRef.current = readStoredThemePreference();
+      }
+      setTheme(newTheme === 'dark' ? 'dark' : 'light');
+    };
+
+    if (channel) {
+      channel.on(SET_THEME_EVENT, handleThemeChange);
+      channel.emit(REQUEST_THEME_EVENT);
+    }
+
+    const media = typeof window !== 'undefined' ? window.matchMedia?.(DARK_MEDIA_QUERY) : undefined;
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      if (preferenceRef.current !== 'system') return;
+      setTheme(event.matches ? 'dark' : 'light');
+    };
+    media?.addEventListener?.('change', handleMediaChange);
+
+    return () => {
+      channel?.off(SET_THEME_EVENT, handleThemeChange);
+      media?.removeEventListener?.('change', handleMediaChange);
+    };
+  }, []);
+
+  return theme;
 }
 
 // ─── Theme Definitions ────────────────────────────────────────────────────────
@@ -118,33 +169,9 @@ const tuwaDarkTheme = create({
 // pages) start with a note that they are in English; `LocalizedPage` of the hand-written pages hides it.
 
 const ThemedDocsContainer = ({ children, context }: any) => {
-  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
+  const theme = usePreviewTheme();
   const locale = useStorybookLocale();
   const [inSelectedLanguage, setInSelectedLanguage] = useState(false);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  useEffect(() => {
-    let channel: ReturnType<typeof addons.getChannel>;
-    try {
-      channel = addons.getChannel();
-    } catch {
-      return;
-    }
-
-    const handleThemeChange = (newTheme: string) => {
-      setTheme(newTheme === 'dark' ? 'dark' : 'light');
-    };
-
-    channel.on(CHANNEL_EVENT, handleThemeChange);
-    channel.emit('tuwa/request-theme');
-
-    return () => {
-      channel.off(CHANNEL_EVENT, handleThemeChange);
-    };
-  }, []);
 
   return (
     <DocsContainer context={context} theme={theme === 'dark' ? tuwaDarkTheme : tuwaTheme}>
@@ -165,32 +192,7 @@ const ThemedDocsContainer = ({ children, context }: any) => {
 // This decorator ensures the `.dark` class is set on <html> for standard stories.
 
 const ThemeInjector = ({ children }: { children: React.ReactNode }) => {
-  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  useEffect(() => {
-    let channel: ReturnType<typeof addons.getChannel>;
-    try {
-      channel = addons.getChannel();
-    } catch {
-      return;
-    }
-
-    const handleThemeChange = (newTheme: string) => {
-      setTheme(newTheme === 'dark' ? 'dark' : 'light');
-    };
-
-    channel.on(CHANNEL_EVENT, handleThemeChange);
-    channel.emit('tuwa/request-theme');
-
-    return () => {
-      channel.off(CHANNEL_EVENT, handleThemeChange);
-    };
-  }, []);
-
+  usePreviewTheme();
   return <>{children}</>;
 };
 

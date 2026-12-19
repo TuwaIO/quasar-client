@@ -1,11 +1,24 @@
 /**
  * @file The texts of the Storybook around the pages: the language and theme tools of the toolbar, the note on pages
  * that stay in English and the docs footer. The wording follows `docsLabels` of `@tuwaio/docs-ui`
- * (packages/docs-ui/src/docsLabels.ts in TuwaIO/docs), which the Storybook cannot import (it needs Next.js); keep the
- * two in step. Storybook's own interface (sidebar, controls, story names) stays in English.
+ * (`1.0.0-feat-payments-alpha.9.90813e3`, packages/docs-ui/src/docsLabels.ts in TuwaIO/docs), which the Storybook
+ * cannot import because it is not a dependency here; keep the two in step. Storybook's own interface (sidebar,
+ * controls, story names) stays in English.
  */
 
 import type { StorybookLocale } from './locale';
+
+/** Localized accessible names and tooltips for the four states of the theme switch. */
+export interface ThemeStateLabels {
+  /** Following the OS theme while resolved to dark. */
+  systemDark: string;
+  /** Following the OS theme while resolved to light. */
+  systemLight: string;
+  /** Manually pinned to dark. */
+  dark: string;
+  /** Manually pinned to light. */
+  light: string;
+}
 
 /** A language in the language tool of the toolbar. */
 export interface LocaleOption {
@@ -31,10 +44,8 @@ export type FooterPolicySlug = 'terms' | 'privacy' | 'cookie' | 'security' | 'dp
 export interface StorybookLabels {
   /** Accessible name of the language tool. */
   selectLanguage: string;
-  /** Accessible name of the theme tool while the light theme is on. */
-  switchToDark: string;
-  /** Accessible name of the theme tool while the dark theme is on. */
-  switchToLight: string;
+  /** Localized accessible names and tooltips for the four states of the theme tool. */
+  themeState: ThemeStateLabels;
   /**
    * The note above a docs page that has no translation: the package pages, the API reference and the component pages,
    * whose texts come from the source code.
@@ -61,8 +72,12 @@ export interface StorybookLabels {
 
 const en: StorybookLabels = {
   selectLanguage: 'Select language',
-  switchToDark: 'Switch to dark theme',
-  switchToLight: 'Switch to light theme',
+  themeState: {
+    systemDark: 'Theme: follows system (dark)',
+    systemLight: 'Theme: follows system (light)',
+    dark: 'Theme: dark',
+    light: 'Theme: light',
+  },
   englishOnly:
     'This page is in English only: package READMEs, the API reference and the component descriptions are generated from the source code and are not translated.',
   footer: {
@@ -85,8 +100,12 @@ const en: StorybookLabels = {
 
 const uk: StorybookLabels = {
   selectLanguage: 'Оберіть мову',
-  switchToDark: 'Увімкнути темну тему',
-  switchToLight: 'Увімкнути світлу тему',
+  themeState: {
+    systemDark: 'Тема: підхоплюється з системи (зараз темна)',
+    systemLight: 'Тема: підхоплюється з системи (зараз світла)',
+    dark: 'Тема: темна',
+    light: 'Тема: світла',
+  },
   englishOnly:
     'Ця сторінка доступна лише англійською: README пакетів, довідник API та описи компонентів генеруються з вихідного коду й не перекладаються.',
   footer: {
@@ -109,8 +128,12 @@ const uk: StorybookLabels = {
 
 const zhCN: StorybookLabels = {
   selectLanguage: '选择语言',
-  switchToDark: '切换到深色主题',
-  switchToLight: '切换到浅色主题',
+  themeState: {
+    systemDark: '主题：跟随系统设置（深色）',
+    systemLight: '主题：跟随系统设置（浅色）',
+    dark: '主题：深色',
+    light: '主题：浅色',
+  },
   englishOnly: '本页仅提供英文版：软件包 README、API 参考与组件说明均由源代码生成，不提供翻译。',
   footer: {
     linksAriaLabel: 'TUWA 官方链接',
