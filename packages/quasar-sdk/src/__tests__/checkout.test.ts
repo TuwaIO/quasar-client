@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
+
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { type CheckoutApi, createCheckoutStore } from '../checkout';
+import { type CheckoutApi, checkoutHandOverKey, createCheckoutStore } from '../checkout';
 import type { CheckoutInvoice, CheckoutRejectedPayment, CheckoutStatusEvent, CheckoutView } from '../checkout/types';
 
 // Node 26 has Web Storage of its own, which would carry the hand-overs of one test into the next
@@ -675,7 +677,13 @@ describe('createCheckoutStore', () => {
         replaces: '0xold',
       }),
     ).toBe(false);
-    expect(JSON.parse(items.get('quasar-sdk:checkoutHandOvers:tok_1') ?? '[]')).toEqual([
+    const expectedKey = `quasar-sdk:checkoutHandOvers:${createHash('sha256')
+      .update('quasar-sdk:checkoutHandOvers:tok_1')
+      .digest('hex')
+      .slice(0, 32)}`;
+    expect(checkoutHandOverKey('tok_1')).toBe(expectedKey);
+    expect([...items.keys()].some((k) => k.includes('tok_1'))).toBe(false);
+    expect(JSON.parse(items.get(expectedKey) ?? '[]')).toEqual([
       expect.objectContaining({ txKey: '0xnew2', replaces: '0xold' }),
     ]);
     checkout.getState().destroy();
@@ -1165,6 +1173,61 @@ describe('createCheckoutStore', () => {
       });
       await expect(checkout.getState().relayFromPage(signature, send)).rejects.toThrow('paymaster refused');
       expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', paymentOnTheWay: false, error: null });
+      checkout.getState().destroy();
+    });
+
+    it('moves to unconfirmed instead of awaitingPayment when relay or authorizeRelay hits a network error', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockRejectedValueOnce(new Error('network timeout'));
+      const checkout1 = store();
+      await checkout1.getState().load();
+      expect(await checkout1.getState().relay(signature)).toBe(false);
+      expect(checkout1.getState().phase).toBe('unconfirmed');
+      checkout1.getState().destroy();
+
+      fetchMock.mockReset();
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockRejectedValueOnce(new Error('network timeout'));
+      const checkout2 = store();
+      await checkout2.getState().load();
+      const send = vi.fn(async () => '0xuserop');
+      expect(await checkout2.getState().relayFromPage(signature, send)).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+      expect(checkout2.getState().phase).toBe('unconfirmed');
+      checkout2.getState().destroy();
+    });
+
+    it('does not roll back a settled invoice when send throws after payment settled', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockResolvedValueOnce(json(authorized));
+      const checkout = store();
+      await checkout.getState().load();
+
+      const send = vi.fn(async () => {
+        FakeEventSource.instances.at(-1)!.emit('status', signal('paid', 5));
+        throw new Error('late rpc error');
+      });
+      await expect(checkout.getState().relayFromPage(signature, send)).rejects.toThrow('late rpc error');
+      expect(checkout.getState().phase).toBe('paid');
+      checkout.getState().destroy();
+    });
+
+    it('does not clobber a concurrent phase transition when send throws after phase left submitting', async () => {
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockResolvedValueOnce(json(authorized));
+      const checkout = store();
+      await checkout.getState().load();
+
+      const send = vi.fn(async () => {
+        checkout.setState({ phase: 'unconfirmed' } as never);
+        throw new Error('late rpc error');
+      });
+      await expect(checkout.getState().relayFromPage(signature, send)).rejects.toThrow('late rpc error');
+      expect(checkout.getState().phase).toBe('unconfirmed');
       checkout.getState().destroy();
     });
   });
@@ -1666,6 +1729,45 @@ describe('createCheckoutStore: reloads, late hand-overs and transfers that do no
     });
   });
 
+  it('reports payment_unconfirmed in polling mode when unverifiedArrivals appears on a poll read', async () => {
+    vi.useFakeTimers();
+    const arrival = {
+      chainId: 'eip155:84532',
+      amount: '603408156521420',
+      blockNumber: '100',
+      at: '2026-11-22T06:35:00.000Z',
+    };
+    const baseInvoice = view().invoice;
+    const api = {
+      view: vi
+        .fn()
+        .mockResolvedValueOnce(view({ invoice: { ...baseInvoice, pendingPayments: 0, unresolvedPayments: 0 } }))
+        .mockResolvedValueOnce(
+          view({
+            invoice: { ...baseInvoice, pendingPayments: 0, unresolvedPayments: 0, unverifiedArrivals: [arrival] },
+          }),
+        ),
+      quote: vi.fn(),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      url: (p: string) => `${BASE}/${p}`,
+    };
+    const checkout = createCheckoutStore({ token: 'tok_1', api, EventSource: null, pollMs: 1_000 });
+    await checkout.getState().load();
+    expect(checkout.getState().phase).toBe('selectMethod');
+    expect(checkout.getState().error).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(checkout.getState()).toMatchObject({
+      phase: 'unconfirmed',
+      error: { code: 'payment_unconfirmed', reason: 'payment_unverified' },
+    });
+    checkout.getState().destroy();
+  });
+
   it('reopens on the wallet check when a stuck payment stopped counting without a rejection', async () => {
     answer({ pendingPayments: 0, unresolvedPayments: 1, rejectedPayments: [rejection('0xold', 'reverted', true)] });
     const checkout = store();
@@ -2127,7 +2229,8 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
     }
   }
 
-  const KEY = 'quasar-sdk:checkoutHandOvers:tok_1';
+  const KEY = checkoutHandOverKey('tok_1');
+  const KEY_OTHER = checkoutHandOverKey('tok_2');
 
   /** Answers reads of the checkout with `invoice` (and the quote), and `/submit` with `submit` when given. */
   const answer = (
@@ -2374,7 +2477,7 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
   it('forgets a hand-over Quasar refuses or already lists, and keeps the hand-overs of other checkouts', async () => {
     vi.useFakeTimers();
     const storage = new MemoryStorage();
-    storage.setItem('quasar-sdk:checkoutHandOvers:tok_2', JSON.stringify([{ txKey: '0xother', at: 1 }]));
+    storage.setItem(KEY_OTHER, JSON.stringify([{ txKey: '0xother', at: 1 }]));
     answer(
       { pendingPayments: 0, rejectedPayments: [] },
       { submit: async () => json({ error: { code: 'invalid_transaction', message: 'Not a transaction hash' } }, 400) },
@@ -2383,7 +2486,7 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
     await refused.getState().load();
     expect(await refused.getState().submit({ txKey: '0xfeed' })).toBe(false);
     expect(storage.getItem(KEY)).toBeNull();
-    expect(storage.getItem('quasar-sdk:checkoutHandOvers:tok_2')).not.toBeNull();
+    expect(storage.getItem(KEY_OTHER)).not.toBeNull();
     refused.getState().destroy();
 
     // Quasar lists the transaction already (it got the first hand-over, the answer was lost): not sent again
@@ -2400,6 +2503,22 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
     expect(paths().filter((path) => path.endsWith('/submit'))).toHaveLength(0);
     expect(storage.getItem(KEY)).toBeNull();
     listed.getState().destroy();
+
+    // Legacy raw-token storage keys are migrated into the hashed key and removed so raw capability tokens do not linger
+    const legacyKey = 'quasar-sdk:checkoutHandOvers:tok_1';
+    storage.setItem(legacyKey, JSON.stringify([{ txKey: '0xlegacy', at: Date.now() }]));
+    fetchMock.mockReset();
+    answer(
+      { pendingPayments: 0, rejectedPayments: [] },
+      { submit: async () => json({ txKey: '0xlegacy', status: 'open' }, 202) },
+    );
+    const migrated = storeWith(storage);
+    await migrated.getState().load();
+    expect(storage.getItem(legacyKey)).toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await sent(1)).toMatchObject({ path: '/v1/payments/checkout/tok_1/submit', body: { txKey: '0xlegacy' } });
+    expect(storage.getItem(KEY)).toBeNull();
+    migrated.getState().destroy();
 
     // Malformed or unreadable storage never breaks the checkout
     storage.setItem(KEY, '{not json');
@@ -3513,12 +3632,14 @@ describe('createCheckoutStore: the paying wallet confirms the invoice, unmatched
     checkout.getState().selectMethod('ap_evm');
     checkout.getState().setPayer(PAYER);
     let answerFirst: (signature: string) => void = () => undefined;
-    const first = checkout.getState().confirmPayer(
+    const firstSign = vi.fn(
       () =>
         new Promise<string>((resolve) => {
           answerFirst = resolve;
         }),
     );
+    const first = checkout.getState().confirmPayer(firstSign);
+    await vi.waitFor(() => expect(firstSign).toHaveBeenCalled());
     let declineSecond: (reason: Error) => void = () => undefined;
     const secondSign = vi.fn(
       () =>
@@ -4449,6 +4570,179 @@ describe('createCheckoutStore: a page left open', () => {
     checkout.getState().destroy();
   });
 
+  it('does not clobber a concurrent unconfirmed or underpaid phase when requestQuote resolves', async () => {
+    answerReadsWith(view());
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.setState({ methodId: 'ap_1', payer: QUOTE.payer } as never);
+
+    let resolveQuote!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (resolveQuote = resolve)));
+    const quoting = checkout.getState().requestQuote();
+    expect(checkout.getState().phase).toBe('quoting');
+
+    // Concurrent SSE/poll update moves phase to unconfirmed while quote is in flight
+    checkout.setState({ phase: 'unconfirmed' } as never);
+    resolveQuote(json(QUOTE));
+    expect(await quoting).toBeNull();
+    expect(checkout.getState().phase).toBe('unconfirmed');
+    checkout.getState().destroy();
+  });
+
+  it('re-checks settledMeanwhile after askedNow so an invoice settling during askedNow is not overwritten to underpaid', async () => {
+    const underpaidView = view({
+      invoice: { ...view().invoice, status: 'underpaid' },
+      quote: null,
+    });
+    fetchMock.mockResolvedValueOnce(json(underpaidView));
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.setState({ methodId: 'ap_1', payer: QUOTE.payer } as never);
+
+    // Quote fails with a code in ASKED_BY_AN_OLD_COPY ('buyer_required'), triggering await askedNow(error)
+    let resolveView!: (response: Response) => void;
+    fetchMock
+      .mockResolvedValueOnce(json({ error: { code: 'buyer_required', message: 'Buyer details required' } }, 409))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveView = resolve)));
+
+    const quoting = checkout.getState().requestQuote();
+    await vi.waitFor(() => expect(resolveView).toBeTypeOf('function'));
+
+    // While askedNow() is awaiting api.view(), SSE settles the invoice as paid
+    FakeEventSource.instances.at(-1)!.emit('status', signal('paid', 7));
+    expect(checkout.getState().phase).toBe('paid');
+
+    resolveView(json(underpaidView));
+    expect(await quoting).toBeNull();
+    expect(checkout.getState().phase).toBe('paid');
+    checkout.getState().destroy();
+  });
+
+  it('ignores a stale quote rejection after switching method and locking a newer quote', async () => {
+    const method2 = { ...view().methods[0], id: 'ap_2', symbol: 'ETH', name: 'ETH on Base' };
+    answerReadsWith(view({ methods: [view().methods[0], method2] }));
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.getState().selectMethod('ap_1');
+    checkout.getState().setPayer(QUOTE.payer);
+
+    let failFirst!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (failFirst = resolve)));
+    const firstQuote = checkout.getState().requestQuote();
+
+    checkout.getState().selectMethod('ap_2');
+    const secondQuoteData = { ...QUOTE, methodId: 'ap_2', symbol: 'ETH' };
+    fetchMock.mockImplementationOnce(async () => json(secondQuoteData));
+    expect(await checkout.getState().requestQuote()).toMatchObject({ methodId: 'ap_2' });
+    expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', error: null });
+
+    failFirst(json({ error: { code: 'price_unavailable', message: 'No fresh price' } }, 503));
+    expect(await firstQuote).toBeNull();
+    expect(checkout.getState()).toMatchObject({
+      phase: 'awaitingPayment',
+      error: null,
+      quote: { methodId: 'ap_2' },
+    });
+    checkout.getState().destroy();
+  });
+
+  it('does not prompt sign in confirmPayer if payer changed, attempt was abandoned, or store was destroyed', async () => {
+    const messagePayload = {
+      object: 'payer_proof_message' as const,
+      proven: false,
+      payer: QUOTE.payer,
+      chainId: 'eip155:8453',
+      domain: 'quasar.example',
+      nonce: 'nonce_1',
+      issuedAt: '2026-10-10T12:00:00.000Z',
+      expiresAt: '2099-10-10T12:15:00.000Z',
+      message: 'Confirm invoice',
+    };
+    const makeApi = (resolveLater: (fn: (v: typeof messagePayload) => void) => void) => ({
+      view: vi.fn(async () =>
+        view({
+          methods: [{ ...view().methods[0], payerProof: 'before_quote' }],
+        }),
+      ),
+      quote: vi.fn(),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      payerProofMessage: vi.fn(() => new Promise<typeof messagePayload>((resolve) => resolveLater(resolve))),
+      payerProof: vi.fn(),
+      url: (p: string) => `${BASE}/${p}`,
+    });
+
+    // Payer switched before message arrived
+    let deliver1!: (v: typeof messagePayload) => void;
+    const checkout1 = createCheckoutStore({
+      token: 'tok_1',
+      api: makeApi((r) => (deliver1 = r)),
+      EventSource: null,
+    });
+    await checkout1.getState().load();
+    checkout1.getState().selectMethod('ap_1');
+    checkout1.getState().setPayer(QUOTE.payer);
+    const sign1 = vi.fn(async () => '0xsig');
+    const p1 = checkout1.getState().confirmPayer(sign1);
+    checkout1.getState().setPayer('eip155:8453:0x2222222222222222222222222222222222222222');
+    deliver1(messagePayload);
+    expect(await p1).toBe(false);
+    expect(sign1).not.toHaveBeenCalled();
+    checkout1.getState().destroy();
+
+    // Destroyed before message arrived
+    let deliver2!: (v: typeof messagePayload) => void;
+    const checkout2 = createCheckoutStore({
+      token: 'tok_1',
+      api: makeApi((r) => (deliver2 = r)),
+      EventSource: null,
+    });
+    await checkout2.getState().load();
+    checkout2.getState().selectMethod('ap_1');
+    checkout2.getState().setPayer(QUOTE.payer);
+    const sign2 = vi.fn(async () => '0xsig');
+    const p2 = checkout2.getState().confirmPayer(sign2);
+    checkout2.getState().destroy();
+    deliver2(messagePayload);
+    expect(await p2).toBe(false);
+    expect(sign2).not.toHaveBeenCalled();
+  });
+
+  it('does not commit state or start late tracking when load resolves after destroy', async () => {
+    let deliverView!: (v: CheckoutView) => void;
+    const api = {
+      view: vi.fn(() => new Promise<CheckoutView>((resolve) => (deliverView = resolve))),
+      quote: vi.fn(),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      url: (p: string) => `${BASE}/${p}`,
+    };
+    const checkout = createCheckoutStore({ token: 'tok_1', api, EventSource: null, pollMs: 1_000 });
+    const loading = checkout.getState().load();
+    checkout.getState().destroy();
+    deliverView(
+      view({
+        invoice: {
+          ...view().invoice,
+          status: 'expired',
+          dueAt: '2026-10-28T11:59:00.000Z',
+          pendingPayments: 1,
+        },
+      }),
+    );
+    await loading;
+    expect(checkout.getState().checkout).toBeNull();
+    expect(checkout.getState().followingUntil).toBeNull();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.view).toHaveBeenCalledTimes(1);
+  });
+
   it('follows an underpaid invoice closed early from now on, not from its old due date', async () => {
     const dueAt = new Date(Date.now() + 10 * 24 * 3_600_000).toISOString();
     answerReadsWith(view({ invoice: { ...view().invoice, status: 'underpaid', dueAt } }));
@@ -4548,6 +4842,7 @@ describe('createCheckoutStore: the payee of each quote', () => {
   };
   const quote = (lockedAt = '2026-10-10T12:00:00.000Z', amount = QUOTE.instructions.amount) => ({
     ...QUOTE,
+    amountToSend: amount,
     lockedAt,
     instructions: { ...QUOTE.instructions, to: MERCHANT, amount },
     gasless: null,
@@ -4646,5 +4941,68 @@ describe('createCheckoutStore: the payee of each quote', () => {
     await vi.waitFor(() => expect(checkout.getState().payeeCheck).toMatchObject({ status: 'verified' }));
     expect(verify).toHaveBeenCalledTimes(2);
     checkout.getState().destroy();
+  });
+
+  it('re-checks the payee when quote.invoiceAddress is added or changes', async () => {
+    const verify = vi.fn(async () => true);
+    const verifyInvoiceAddress = vi.fn(async () => false);
+    fetchMock.mockResolvedValueOnce(json(view({ quote: quote() as never })));
+    const checkout = checkoutWith({ verify, verifyInvoiceAddress });
+    await checkout.getState().load();
+    await vi.waitFor(() => expect(checkout.getState().payeeCheck).toMatchObject({ status: 'verified' }));
+    expect(verifyInvoiceAddress).not.toHaveBeenCalled();
+
+    const metaRecord = {
+      version: 2 as const,
+      type: 'meta-address' as const,
+      app: 'app_1',
+      chains: ['eip155:8453'],
+      address: MERCHANT,
+      metaAddress: `st:eth:0x${'02'.repeat(33)}${'03'.repeat(33)}`,
+      issuedAt: '2026-11-16T00:00:00.000Z',
+    };
+    const withInvoiceAddress = {
+      ...checkout.getState().quote!,
+      invoiceAddress: {
+        record: metaRecord,
+        signature: '0xsig',
+        index: '0',
+        ephemeralPrivateKey: '0xda798b43f121542887649d6397efa7663f2f6c124efd4684d799773ae1c5e928',
+      },
+    };
+    checkout.setState({ quote: withInvoiceAddress as never });
+    await vi.waitFor(() => expect(verifyInvoiceAddress).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(checkout.getState().payeeCheck).toMatchObject({ status: 'refused', reason: 'payee_unverified' }),
+    );
+    checkout.getState().destroy();
+  });
+
+  it('fails closed cleanly in payeeCheck if checkQuotePayee unexpectedly rejects', async () => {
+    const throwingAddresses = new Proxy<string[]>([], {
+      get(_target, prop) {
+        if (prop === 'length') throw new Error('unexpected proxy failure');
+        return undefined;
+      },
+    });
+    fetchMock.mockResolvedValueOnce(json(view({ quote: quote() as never })));
+    const checkout = checkoutWith({ addresses: throwingAddresses });
+    await checkout.getState().load();
+    await vi.waitFor(() =>
+      expect(checkout.getState().payeeCheck).toMatchObject({ status: 'refused', reason: 'payee_unverified' }),
+    );
+    checkout.getState().destroy();
+  });
+
+  it('rejects empty, non-string, and dot segments in checkoutPath', async () => {
+    const { checkoutPath } = await import('../checkout/api');
+    for (const badToken of ['', '.', '..', null, undefined, 42] as unknown as string[]) {
+      expect(() => checkoutPath(badToken)).toThrow(/Invalid checkout token/);
+    }
+    for (const badRoute of ['.', '..', '../admin', 'quote/../admin', 'a/./b']) {
+      expect(() => checkoutPath('tok_1', badRoute)).toThrow(/Invalid checkout route/);
+    }
+    expect(checkoutPath('tok_1')).toBe('/v1/payments/checkout/tok_1');
+    expect(checkoutPath('tok_1', 'payer-proof/message')).toBe('/v1/payments/checkout/tok_1/payer-proof/message');
   });
 });

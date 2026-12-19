@@ -9,6 +9,23 @@ import type { QuasarConfig } from '../types';
 import { toQuasarSDKError } from './errors';
 
 /**
+ * Strips path separators and control characters from a `Content-Disposition` filename so callers writing it to disk
+ * with `path.join(dir, filename)` cannot traverse outside `dir`.
+ */
+function sanitizeFilename(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const base = raw
+    .replaceAll('\\', '/')
+    .split('/')
+    .pop()
+    // eslint-disable-next-line no-control-regex
+    ?.replace(/[\x00-\x1f\x7f]/g, '')
+    .trim();
+  if (!base || base === '.' || base === '..') return null;
+  return base;
+}
+
+/**
  * HTTP client shared by the modules of the {@link Quasar} client. Sends every request with the `x-tuwa-secret-key`
  * header (and `x-internal-secret` when configured) through `ofetch`.
  *
@@ -98,7 +115,7 @@ export class QuasarClient {
       return {
         bytes: new Uint8Array(response._data ?? new ArrayBuffer(0)),
         contentType: response.headers.get('content-type'),
-        filename: /filename="([^"]*)"/.exec(disposition)?.[1] ?? null,
+        filename: sanitizeFilename(/filename="([^"]*)"/.exec(disposition)?.[1]),
       };
     } catch (error) {
       throw toQuasarSDKError(error);

@@ -695,4 +695,98 @@ describe('useRefund', () => {
     expect(injectExternalPendingTxs).toHaveBeenCalledWith([{ txKey: '0xrefund', title: 'Refund of INV-2026-7' }]);
     store.getState().reset();
   });
+
+  it('does not prompt the wallet if dismiss is called while recheck is still in flight', async () => {
+    const { adapter, flow, get, store } = setup();
+    let resolveRecheck!: (value: never) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => (resolveRecheck = resolve)));
+    wallet = merchantWallet();
+    await flow().start({ mode: 'exact_received' });
+
+    const sending = flow().send();
+    flow().dismiss();
+    resolveRecheck(refund);
+    await sending;
+
+    expect(adapter.sendTransfer).not.toHaveBeenCalled();
+    store.getState().reset();
+  });
+
+  it('submits the transaction to the original refund even if the store switched to another refund while signing', async () => {
+    const { adapter, flow, request, submit, store } = setup();
+    const otherRefund = { ...(refund as object), id: 'rf_2', invoiceId: 'inv_2' } as never;
+    let resolveSend!: (hash: string) => void;
+    vi.mocked(adapter.sendTransfer).mockImplementationOnce(
+      () => new Promise<string>((resolve) => (resolveSend = resolve)),
+    );
+    wallet = merchantWallet();
+    await flow().start({ mode: 'exact_received' });
+
+    const sending = flow().send();
+    await vi.waitFor(() => expect(adapter.sendTransfer).toHaveBeenCalledOnce());
+
+    // Store switches to a different refund while the first wallet prompt is still open
+    request.mockResolvedValueOnce({ refund: otherRefund, instructions });
+    await store.getState().start('inv_2', {});
+    expect(store.getState().refund?.id).toBe('rf_2');
+
+    resolveSend('0xfirst_refund');
+    await sending;
+
+    expect(submit).toHaveBeenCalledWith('rf_1', { txHash: '0xfirst_refund', from: MERCHANT });
+    expect(store.getState().refund?.id).toBe('rf_2');
+    expect(store.getState().phase).toBe('awaitingTransfer');
+    store.getState().reset();
+  });
+
+  it('keeps the original refund hand-over in storage when submitting after a store switch hits a transient error', async () => {
+    const items = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    };
+    const { adapter } = setup();
+    let resolveSend!: (hash: string) => void;
+    vi.mocked(adapter.sendTransfer).mockImplementationOnce(
+      () => new Promise<string>((resolve) => (resolveSend = resolve)),
+    );
+    const otherRefund = { ...(refund as object), id: 'rf_2', invoiceId: 'inv_2' } as never;
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ refund, instructions })
+      .mockResolvedValueOnce({ refund: otherRefund, instructions });
+    const submit = vi.fn().mockRejectedValueOnce(new Error('network error'));
+    const store = createRefundStore({
+      request,
+      submit,
+      get: vi.fn(async () => refund),
+      handOverStorage: storage,
+      pollMs: 60_000,
+    });
+    wallet = merchantWallet();
+    const params = { store, invoiceId: 'inv_1', invoice: 'INV-7', labels: defaultLabels, locale: 'en' };
+    await (render(useRefund, params) as ReturnType<typeof useRefund>).start({ mode: 'exact_received' });
+
+    const sending = (render(useRefund, params) as ReturnType<typeof useRefund>).send();
+    await vi.waitFor(() => expect(adapter.sendTransfer).toHaveBeenCalledOnce());
+    await store.getState().start('inv_2', {});
+    resolveSend('0xfirst_refund');
+    await sending;
+
+    // A later start for inv_1 restores 0xfirst_refund instead of issuing a second refund
+    const freshRequest = vi.fn();
+    const reloaded = createRefundStore({
+      request: freshRequest,
+      submit: vi.fn(),
+      get: vi.fn(async () => refund),
+      handOverStorage: storage,
+      pollMs: 60_000,
+    });
+    expect(await reloaded.getState().start('inv_1', {})).toBe(true);
+    expect(freshRequest).not.toHaveBeenCalled();
+    expect(reloaded.getState().sentTransaction).toEqual({ txHash: '0xfirst_refund', from: MERCHANT });
+    store.getState().reset();
+    reloaded.getState().reset();
+  });
 });

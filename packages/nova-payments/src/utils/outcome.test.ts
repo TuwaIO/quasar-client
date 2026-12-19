@@ -30,6 +30,9 @@ describe('contactHref', () => {
       'https://acme.example',
     );
     expect(contactHref({ supportEmail: null, website: null }, 'x')).toBeNull();
+    expect(contactHref({ supportEmail: null, website: 'javascript:alert(document.domain)' }, 'x')).toBeNull();
+    expect(contactHref({ supportEmail: null, website: 'data:text/html,<script>' }, 'x')).toBeNull();
+    expect(contactHref({ supportEmail: null, website: '//evil.com' }, 'x')).toBeNull();
   });
 });
 

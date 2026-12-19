@@ -1,3 +1,4 @@
+import { isSameAddress } from '@tuwaio/orbit-core';
 import type { CheckoutQuote, PaymentInstructions } from '@tuwaio/quasar-sdk/checkout';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
@@ -34,6 +35,8 @@ interface OpenRequest {
   instructions: PaymentInstructions;
   /** Whether the wallet took a sponsored batch, whose hash comes later: money may be on its way with no key to show. */
   accepted: boolean;
+  /** EIP-3009 authorization nonce when `path === 'relay'`, so a refreshed quote with a new nonce cannot prompt in parallel. */
+  relayNonce?: string;
 }
 
 // One per checkout store, not per pay step: the step unmounts on every screen change while the wallet keeps its request.
@@ -119,7 +122,9 @@ export function usePayment({
   const [status, setStatus] = useState<PaymentStatus>('idle');
   const [problem, setProblem] = useState<PaymentWalletErrorKind | null>(() => {
     const kept = openRequests.get(store);
-    const stillKept = kept?.unconfirmed && kept.account === wallet?.address && Date.now() < kept.until;
+    const stillKept =
+      Boolean(kept?.unconfirmed && wallet && isSameAddress(wallet.family, kept.account, wallet.address)) &&
+      Date.now() < (kept?.until ?? 0);
     const fromBeforeReload = invoiceId ? keptBatchOf(invoiceId) : null;
     return stillKept || fromBeforeReload ? 'sentUnconfirmed' : null;
   });
@@ -192,11 +197,21 @@ export function usePayment({
       run('wallet', async (isCurrent) => {
         if (!adapter || !quote || !wallet) return setProblem('unsupported');
         setAskedWallet(wallet);
-        // Closing our window leaves the request open in the wallet. Only a repeat of a signature (`relay`) may be asked
-        // again: it pays once however often it is signed. Who pays the gas changes nothing about the rest, both move money
+        // Closing our window leaves the request open in the wallet. Only a repeat of the same EIP-3009 nonce (`relay`)
+        // may be asked again: a refreshed quote with a new nonce could settle alongside the first if both are signed.
         const waiting = openRequests.get(store);
-        const repeatsSignature = waiting?.path === 'relay' && path === 'relay';
-        if (waiting?.account === wallet.address && !repeatsSignature && Date.now() < waiting.until) {
+        const relayNonce = path === 'relay' ? quote.gasless?.relay?.typedData?.message?.nonce : undefined;
+        const repeatsSignature =
+          waiting?.path === 'relay' &&
+          path === 'relay' &&
+          relayNonce !== undefined &&
+          waiting.relayNonce === relayNonce;
+        if (
+          waiting &&
+          isSameAddress(wallet.family, waiting.account, wallet.address) &&
+          !repeatsSignature &&
+          Date.now() < waiting.until
+        ) {
           // The window shows again and says that the request waits in the wallet, with what that request sends
           setAskedInstructions(waiting.instructions);
           await waiting.paying;
@@ -211,6 +226,7 @@ export function usePayment({
           unconfirmed: false,
           instructions: quote.instructions,
           accepted: false,
+          ...(relayNonce !== undefined && { relayNonce }),
         };
         openRequests.set(store, entry);
         const paying = payInvoice({

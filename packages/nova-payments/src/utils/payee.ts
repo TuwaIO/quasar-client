@@ -10,12 +10,12 @@ import {
   type PayeeCheck,
   type PayeeRefusal,
   type PayeeVerifier,
-  payoutAddressesOf,
   withPayoutAddresses,
 } from '@tuwaio/quasar-sdk/checkout';
 
 import type { PaymentsAdapter } from '../adapters/types';
 import { familyOf } from './methods';
+import { safeHttpUrl } from './safeHttpUrl';
 
 /**
  * Where the check of the shown quote's payee stands: `checking` until the store checked this very quote (also while
@@ -73,7 +73,8 @@ export function verifyPayeeWith(
  *
  * @param adapters - The checkout's payment adapters.
  * @param params - The invoice's address, the address of the quote's instructions and the network (CAIP-2).
- * @returns Whether the address comes from the signed meta-address, or `null` when no adapter of the family checks it.
+ * @returns Whether the address comes from the signed meta-address, or `null` when no adapter of the family checks it
+ *   (which causes `checkQuotePayee` to fail closed with `payee_unverified`).
  */
 export function verifyInvoiceAddressWith(
   adapters: readonly PaymentsAdapter[] | undefined,
@@ -85,18 +86,24 @@ export function verifyInvoiceAddressWith(
 }
 
 /**
- * The payment page a phone opens (the QR code of an EVM method), with the merchant's pinned payout addresses: a link
- * that carries none gets those of the checkout, so the checkout on the phone refuses the same addresses as this one. A
- * link with pins of its own (from the server SDK) stays as it is.
+ * The payment page a phone opens (the QR code of an EVM method), with the merchant's pinned payout addresses: when the
+ * checkout has pins, any existing `payout` fragment entry on the link is replaced so the checkout on the phone always
+ * enforces the same addresses as this one.
  *
  * @param payUrl - The payment page of the invoice, if the app has it.
  * @param payoutAddresses - The merchant's pinned payout addresses of the checkout (`payoutAddresses`).
- * @returns The link to hand over.
+ * @returns The validated `http(s):` link to hand over, or `null` when `payUrl` uses a disallowed scheme or is malformed.
  */
 export function handOffPayUrl(
   payUrl: string | null | undefined,
   payoutAddresses: readonly string[] | undefined,
 ): string | null | undefined {
-  if (!payUrl || !payoutAddresses?.length || payoutAddressesOf(payUrl)) return payUrl;
-  return withPayoutAddresses(payUrl, payoutAddresses);
+  if (payUrl === null || payUrl === undefined) return payUrl;
+  // Reject non-http(s) URLs (such as ethereum:, solana:, javascript:, data:) so a hand-off QR can never smuggle a
+  // direct payment URI or script link that bypasses payoutAddresses pinning.
+  const safe = safeHttpUrl(payUrl);
+  if (!safe) return null;
+  if (!payoutAddresses?.length) return safe;
+  // Always replace any existing #payout= fragment parameter so an untrusted link cannot keep its own pins across hand-off
+  return withPayoutAddresses(safe, payoutAddresses);
 }

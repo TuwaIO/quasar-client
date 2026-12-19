@@ -23,8 +23,16 @@ const REQUEST_TIMEOUT_MS = 45_000;
 const RELAY_TIMEOUT_MS = 90_000;
 
 /** Path of a checkout route: `/v1/payments/checkout/:token` and below. */
-export const checkoutPath = (token: string, route = '') =>
-  `/v1/payments/checkout/${encodeURIComponent(token)}${route ? `/${route}` : ''}`;
+export const checkoutPath = (token: string, route = '') => {
+  // Reject empty, non-string, and dot segments so callers cannot traverse outside /v1/payments/checkout/:token.
+  if (typeof token !== 'string' || !token || token === '.' || token === '..') {
+    throw new Error(`[Quasar SDK] Invalid checkout token: "${String(token)}".`);
+  }
+  if (route && route.split('/').some((part) => part === '.' || part === '..')) {
+    throw new Error(`[Quasar SDK] Invalid checkout route: "${route}".`);
+  }
+  return `/v1/payments/checkout/${encodeURIComponent(token)}${route ? `/${route}` : ''}`;
+};
 
 /**
  * The checkout routes of one checkout token. Every call throws `QuasarSDKError` (with the Payments `code`) on a refusal.

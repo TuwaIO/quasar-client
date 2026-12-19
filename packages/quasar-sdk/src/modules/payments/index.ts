@@ -36,8 +36,37 @@ import type {
   UnmatchedTransferPage,
 } from './types';
 
-/** A path segment: IDs are encoded, so one never names another path. */
-const segment = (id: string) => encodeURIComponent(id);
+/** Valid values for {@link PaymentDocumentKind}. */
+const DOCUMENT_KINDS: ReadonlySet<string> = new Set<PaymentDocumentKind>(['invoice', 'receipt', 'invoice.xml']);
+
+/**
+ * A path segment: IDs are encoded, and empty or dot segments (`.` / `..`) are rejected because `encodeURIComponent`
+ * leaves dots unencoded and allows path traversal within `baseUrl`.
+ */
+const segment = (id: string): string => {
+  if (typeof id !== 'string' || !id || id === '.' || id === '..') {
+    throw new Error(`[Quasar SDK] Invalid path segment: "${String(id)}".`);
+  }
+  return encodeURIComponent(id);
+};
+
+const HTTP_PAY_URL = /^https?:\/\//i;
+
+/** Returns `url` trimmed when it is an absolute `http:` or `https:` URL free of ASCII control characters, or `null`. */
+const safeHttpPayUrl = (url: string): string | null => {
+  const trimmed = url.trim();
+  if (!trimmed || !HTTP_PAY_URL.test(trimmed)) return null;
+  for (let index = 0; index < trimmed.length; index++) {
+    const code = trimmed.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? trimmed : null;
+  } catch {
+    return null;
+  }
+};
 
 /** A date as the API takes it: ISO 8601. */
 const iso = (value: Date | string | undefined) => (value instanceof Date ? value.toISOString() : value);
@@ -112,13 +141,27 @@ export class PaymentsModule {
     if (wrong !== undefined) {
       throw new Error(`[Quasar SDK] payoutAddresses: "${wrong}" is neither an EVM nor a Solana address.`);
     }
-    this.payoutAddresses = [...new Set(addresses)];
+    // Deduplicate EVM hex addresses case-insensitively while preserving first-seen casing; Solana stays case-sensitive
+    const seen = new Set<string>();
+    const unique: string[] = [];
+    for (const address of addresses) {
+      const key = EVM_ADDRESS.test(address) ? address.toLowerCase() : address;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(address);
+    }
+    this.payoutAddresses = unique;
   }
 
   /** An invoice or a checkout whose payment link carries the pinned payout addresses (`#payout=`). */
   private pinned<T extends { payUrl: string | null }>(value: T): T {
-    if (this.payoutAddresses.length === 0 || !value.payUrl) return value;
-    return { ...value, payUrl: withPayoutAddresses(value.payUrl, this.payoutAddresses) };
+    if (!value?.payUrl) return value;
+    // Enforce http(s) before returning or appending #payout= so an untrusted API response cannot smuggle direct
+    // payment URIs (ethereum:, solana:) or script URLs (javascript:, data:) past payout pinning.
+    const safe = safeHttpPayUrl(value.payUrl);
+    if (!safe) return { ...value, payUrl: null };
+    if (this.payoutAddresses.length === 0) return safe === value.payUrl ? value : { ...value, payUrl: safe };
+    return { ...value, payUrl: withPayoutAddresses(safe, this.payoutAddresses) };
   }
 
   /** An invoice with its checkout, both payment links pinned. */
@@ -302,16 +345,21 @@ export class PaymentsModule {
    *
    * @param invoiceId - The invoice.
    * @param params - The corrected buyer and the reason the credit note gives.
+   * @param options - `idempotencyKey`: sent as `Idempotency-Key` so retries do not create duplicate corrections.
    * @returns The new invoice (with its checkout while it is open) and the one it replaces.
    * @throws {QuasarSDKError} `invalid_request` (400), `invoice_not_found` (404), an invoice that cannot be corrected
    *   (409), `document_pending` (503: its document is still being issued) or `documents_busy` (503: another document of
    *   the series is being numbered), `node_daily_limit` (429, as {@link PaymentsModule.createInvoice}: an open invoice
    *   gets a new payment link, a paid one none), a timeout or a network error.
    */
-  async correctInvoice(invoiceId: string, params: CorrectInvoiceParams): Promise<InvoiceCorrection> {
+  async correctInvoice(
+    invoiceId: string,
+    params: CorrectInvoiceParams,
+    options?: CreateOptions,
+  ): Promise<InvoiceCorrection> {
     const correction = await this.client.request<InvoiceCorrection>(
       `${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/correct`,
-      { method: 'POST', body: params },
+      { method: 'POST', body: params, headers: idempotency(options) },
     );
     return { ...this.pinnedCheckout(correction), replaced: this.pinned(correction.replaced) };
   }
@@ -323,17 +371,19 @@ export class PaymentsModule {
    * (`payUrl`). The link of a settled invoice stops opening 90 days after it settled.
    *
    * @param invoiceId - The invoice.
+   * @param options - `idempotencyKey`: sent as `Idempotency-Key` so retries do not consume additional link replacements.
    * @returns The invoice with its new token and page.
    * @throws {QuasarSDKError} `invoice_not_found` (404); `too_many_links` (409): the payment link was replaced 10 times
    *   already and cannot be replaced again; if the invoice still has to be paid, cancel it and issue a new one;
    *   `node_daily_limit` (429, as {@link PaymentsModule.createInvoice}) from the second replacement on: the first one
    *   takes no payment link of the day; a timeout or a network error.
    */
-  async replacePayLink(invoiceId: string): Promise<InvoiceWithCheckout> {
+  async replacePayLink(invoiceId: string, options?: CreateOptions): Promise<InvoiceWithCheckout> {
     return this.pinnedCheckout(
       await this.client.request<InvoiceWithCheckout>(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/checkout`, {
         method: 'POST',
         body: {},
+        headers: idempotency(options),
       }),
     );
   }
@@ -535,6 +585,7 @@ export class PaymentsModule {
    *   reasons you send it in spite of, as {@link RefundParams.confirmReasons} of a refund of an invoice; `sendAtMost`:
    *   for a transfer in the network's coin sent back from the invoice address that got it, the most the address can
    *   send after the gas it pays from what it holds, as {@link RefundParams.sendAtMost}.
+   * @param options - `idempotencyKey`: sent as `Idempotency-Key` so retries reuse the same unmatched-transfer refund.
    * @returns The refund and what to send where.
    * @throws {QuasarSDKError} `send_at_most_coin_only` (`sendAtMost` for a token) or `refund_destination_invalid` (`to`
    *   is not an address of the network of the transfer) (400); `unmatched_transfer_not_found` (404);
@@ -550,6 +601,7 @@ export class PaymentsModule {
   async refundUnmatchedTransfer(
     unmatchedTransferId: string,
     params: Pick<RefundParams, 'to' | 'confirmReasons' | 'sendAtMost'> = {},
+    options?: CreateOptions,
   ): Promise<RefundStart> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/unmatched-transfers/${segment(unmatchedTransferId)}/refund`, {
       method: 'POST',
@@ -558,6 +610,7 @@ export class PaymentsModule {
         ...(params.confirmReasons !== undefined && { confirmReasons: params.confirmReasons }),
         ...(params.sendAtMost !== undefined && { sendAtMost: params.sendAtMost }),
       },
+      headers: idempotency(options),
     });
   }
 
@@ -572,7 +625,11 @@ export class PaymentsModule {
    *   is still being issued; ask again in a few seconds), a timeout or a network error.
    */
   async getDocument(invoiceId: string, kind: PaymentDocumentKind): Promise<PaymentDocument> {
-    return this.client.requestFile(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/documents/${kind}`);
+    // Reject unrecognized kinds at runtime before interpolation so untyped callers cannot traverse out of documents
+    if (!DOCUMENT_KINDS.has(kind)) {
+      throw new Error(`[Quasar SDK] Invalid document kind: "${String(kind)}".`);
+    }
+    return this.client.requestFile(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/documents/${segment(kind)}`);
   }
 
   /**

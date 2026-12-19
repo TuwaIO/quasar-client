@@ -33,5 +33,5 @@ The invoice's address of the quote, the address of its instructions and the netw
 
 `Promise`\<`boolean` \| `null`\>
 
-Whether both hold, or `null` when this page cannot check them (no EVM adapter): the record is matched, the
-  rest not checked (`signed: false`).
+Whether both hold, or `null` when this page cannot check them (no EVM adapter): `checkQuotePayee` refuses
+  an unverified invoice address (`payee_unverified`).

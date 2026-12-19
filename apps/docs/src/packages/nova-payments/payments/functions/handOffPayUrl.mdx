@@ -6,11 +6,11 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **handOffPayUrl**(`payUrl`, `payoutAddresses`): `string` \| `null` \| `undefined`
 
-Defined in: [nova-payments/src/utils/payee.ts:96](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/payee.ts#L96)
+Defined in: [nova-payments/src/utils/payee.ts:97](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/payee.ts#L97)
 
-The payment page a phone opens (the QR code of an EVM method), with the merchant's pinned payout addresses: a link
-that carries none gets those of the checkout, so the checkout on the phone refuses the same addresses as this one. A
-link with pins of its own (from the server SDK) stays as it is.
+The payment page a phone opens (the QR code of an EVM method), with the merchant's pinned payout addresses: when the
+checkout has pins, any existing `payout` fragment entry on the link is replaced so the checkout on the phone always
+enforces the same addresses as this one.
 
 ## Parameters
 
@@ -30,4 +30,4 @@ The merchant's pinned payout addresses of the checkout (`payoutAddresses`).
 
 `string` \| `null` \| `undefined`
 
-The link to hand over.
+The validated `http(s):` link to hand over, or `null` when `payUrl` uses a disallowed scheme or is malformed.

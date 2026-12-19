@@ -187,6 +187,8 @@ describe('methods', () => {
       ),
     ).toBe('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU');
     expect(methodToken(method(SOLANA_DEVNET, { assetId: null }))).toBe('native');
+    expect(methodToken(method(BASE, { assetId: 'not-a-valid-caip19' }))).toBeNull();
+    expect(methodToken(method(BASE, { assetId: '' }))).toBeNull();
   });
 
   it('tells EVM and Solana methods apart by their CAIP-2 chain', () => {

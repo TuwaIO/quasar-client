@@ -98,6 +98,20 @@ describe('createRefundStore', () => {
       },
     );
 
+    it.each(['refund_may_have_landed', 'refund_operation_open'])(
+      'keeps sentTransaction in state and storage on 409 %s so the wallet is not asked twice',
+      async (code) => {
+        const storage = memory();
+        const first = page(storage, { submit: refusal(409, code) });
+        await first.getState().start('inv_1');
+        expect(await first.getState().submit(SENT)).toBe(false);
+        expect(first.getState()).toMatchObject({ sentTransaction: SENT, error: { code } });
+        const reloaded = page(storage);
+        reloaded.getState().resume(refund('requested'), START.instructions);
+        expect(reloaded.getState().sentTransaction).toEqual(SENT);
+      },
+    );
+
     it('comes back on a new start for the invoice, with no second refund asked for', async () => {
       const storage = memory();
       const first = page(storage);
@@ -215,6 +229,50 @@ describe('createRefundStore', () => {
       await expect(reloaded.getState().start('inv_1')).resolves.toBe(true);
       expect(request).not.toHaveBeenCalled();
       expect(reloaded.getState().sentTransaction).toEqual(SENT);
+    });
+
+    it('persists kept hand-over before submitting with targetRefundId after reset or switch so transient errors do not lose it', async () => {
+      const storage = memory();
+      const submit = vi.fn().mockRejectedValueOnce(new Error('network timeout'));
+      const store = page(storage, { submit });
+      await store.getState().start('inv_1');
+
+      // Store resets (or switches to another invoice) while wallet prompt is open
+      store.getState().reset();
+      expect(await store.getState().submit(SENT, 'ref_1')).toBe(false);
+      expect(submit).toHaveBeenCalledWith('ref_1', SENT);
+
+      // Re-opening a refund for inv_1 restores the persisted sentTransaction instead of requesting a duplicate refund
+      const request = vi.fn();
+      const reloaded = page(storage, { request, get: vi.fn().mockResolvedValue(refund('requested')) });
+      expect(await reloaded.getState().start('inv_1')).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      expect(reloaded.getState()).toMatchObject({
+        phase: 'awaitingTransfer',
+        refund: { id: 'ref_1' },
+        sentTransaction: SENT,
+        instructions: START.instructions,
+      });
+    });
+
+    it('preserves kept sentTransaction and does not call request on start() when status is an unrecognized future value', async () => {
+      const storage = memory();
+      const first = page(storage);
+      await first.getState().start('inv_1');
+      await first.getState().submit(SENT);
+
+      const request = vi.fn();
+      const reloaded = page(storage, { request, get: vi.fn().mockResolvedValue(refund('broadcasting' as never)) });
+      expect(await reloaded.getState().start('inv_1')).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      expect(reloaded.getState()).toMatchObject({
+        phase: 'awaitingTransfer',
+        refund: { id: 'ref_1', status: 'broadcasting' },
+        sentTransaction: SENT,
+        instructions: START.instructions,
+      });
+      // Kept entry stays in storage so another reload still finds it
+      expect(storage.getItem('quasar-sdk:refundHandOvers')).toContain('0xsent');
     });
   });
 
@@ -387,6 +445,78 @@ describe('createRefundStore', () => {
     it('says no without a refund', async () => {
       const store = createRefundStore({ request: vi.fn(), submit: vi.fn(), get: vi.fn() });
       expect(await store.getState().recheck()).toBe(false);
+    });
+
+    it('does not treat an unknown status as failed or forget sentTransaction', async () => {
+      const storage = new Map<string, string>();
+      const store = createRefundStore({
+        request: vi.fn().mockResolvedValue(START),
+        submit: vi.fn().mockRejectedValue(new Error('network')),
+        get: vi.fn().mockResolvedValue(refund('broadcasting' as never)),
+        pollMs: 1_000,
+        handOverStorage: {
+          getItem: (k) => storage.get(k) ?? null,
+          setItem: (k, v) => void storage.set(k, v),
+          removeItem: (k) => void storage.delete(k),
+        },
+      });
+      await store.getState().start('inv_1');
+      await store.getState().submit({ txHash: '0xsent', from: '0xmerchant' });
+      expect(await store.getState().recheck()).toBe(false);
+      expect(store.getState().phase).not.toBe('failed');
+      expect(store.getState().sentTransaction).toEqual({ txHash: '0xsent', from: '0xmerchant' });
+      expect(storage.size).toBeGreaterThan(0);
+    });
+
+    it('ignores recheck errors if the store reset or switched refunds while get() was in flight', async () => {
+      let rejectGet!: (error: unknown) => void;
+      const get = vi.fn().mockImplementationOnce(() => new Promise<Refund>((_resolve, reject) => (rejectGet = reject)));
+      const store = createRefundStore({
+        request: vi.fn().mockResolvedValue(START),
+        submit: vi.fn(),
+        get,
+        pollMs: 1_000,
+        handOverStorage: null,
+      });
+      await store.getState().start('inv_1');
+
+      const checking = store.getState().recheck();
+      store.getState().resume(refund('requested', { id: 'ref_2', invoiceId: 'inv_2' }), START.instructions);
+      rejectGet(new Error('stale network failure'));
+      expect(await checking).toBe(false);
+      expect(store.getState().refund?.id).toBe('ref_2');
+      expect(store.getState().error).toBeNull();
+    });
+
+    it('ignores a stale start response when superseded by another start or reset', async () => {
+      let resolveFirst!: (v: RefundStart) => void;
+      const secondStart: RefundStart = {
+        ...START,
+        refund: refund('requested', { id: 'ref_2', invoiceId: 'inv_2' }),
+      };
+      const request = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise<RefundStart>((resolve) => (resolveFirst = resolve)))
+        .mockResolvedValueOnce(secondStart);
+      const store = createRefundStore({ request, submit: vi.fn(), get: vi.fn(), pollMs: 1_000 });
+
+      const first = store.getState().start('inv_1');
+      const second = store.getState().start('inv_2');
+      expect(await second).toBe(true);
+      expect(store.getState().refund?.id).toBe('ref_2');
+
+      resolveFirst(START);
+      expect(await first).toBe(false);
+      expect(store.getState().refund?.id).toBe('ref_2');
+
+      // Also ignored after reset
+      let resolveThird!: (v: RefundStart) => void;
+      request.mockImplementationOnce(() => new Promise<RefundStart>((resolve) => (resolveThird = resolve)));
+      const third = store.getState().start('inv_3');
+      store.getState().reset();
+      resolveThird(START);
+      expect(await third).toBe(false);
+      expect(store.getState()).toMatchObject({ phase: 'idle', refund: null });
     });
   });
 
@@ -870,5 +1000,29 @@ describe('createRefundStore', () => {
       expect(keptRefundHandOver('ref_1', null)).toBeNull();
       expect(keptRefundHandOver('ref_1', broken)).toBeNull();
     });
+  });
+
+  it('submits to the explicit target refundId when the store switched to another refund while the wallet was open', async () => {
+    const secondRefund = { ...refund('requested'), id: 'ref_2', invoiceId: 'inv_2' };
+    const submit = vi.fn().mockResolvedValue(refund('submitted'));
+    const store = createRefundStore({
+      request: vi
+        .fn()
+        .mockResolvedValueOnce(START)
+        .mockResolvedValueOnce({ ...START, refund: secondRefund }),
+      submit,
+      get: vi.fn().mockResolvedValue(refund('confirmed')),
+      handOverStorage: null,
+    });
+
+    await store.getState().start('inv_1');
+    await store.getState().start('inv_2');
+    expect(store.getState().refund?.id).toBe('ref_2');
+
+    const ok = await store.getState().submit({ txHash: '0xfirst', from: '0xmerchant' }, 'ref_1');
+    expect(ok).toBe(true);
+    expect(submit).toHaveBeenCalledWith('ref_1', { txHash: '0xfirst', from: '0xmerchant' });
+    expect(store.getState().refund?.id).toBe('ref_2');
+    expect(store.getState().phase).toBe('awaitingTransfer');
   });
 });

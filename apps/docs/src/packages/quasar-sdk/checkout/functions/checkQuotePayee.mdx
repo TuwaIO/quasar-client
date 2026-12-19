@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **checkQuotePayee**(`quote`, `options?`): `Promise`\<[`PayeeCheckResult`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payeecheckresult--docs)\>
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:299](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L299)
+Defined in: [quasar-sdk/src/checkout/payee.ts:581](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L581)
 
 Checks the payee of a quote before the page shows its address or asks a wallet for anything: every place of the
 address names the address of the instructions (`payee_mismatch`), the merchant's pinned addresses include it
@@ -37,5 +37,7 @@ The verifier of the signature and the pinned addresses.
 
 `Promise`\<[`PayeeCheckResult`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payeecheckresult--docs)\>
 
-What the check found. A verifier that throws counts as `payee_unverified`; one that answers `null` (it
-  cannot check the network's family) leaves the signature unchecked (`signed: false`).
+What the check found. A verifier that throws counts as `payee_unverified`; for `quote.payee`, a verifier
+  that answers `null` leaves the signature unchecked (`signed: false`) while still enforcing `addresses` against
+  `instructions.to`. For `quote.invoiceAddress`, a missing verifier or a `null` answer fails closed
+  (`payee_unverified`).

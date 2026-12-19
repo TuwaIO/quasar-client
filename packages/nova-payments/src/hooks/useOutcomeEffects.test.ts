@@ -100,4 +100,15 @@ describe('useAutoReturn', () => {
     renderHook(START + 10_000, 'https://acme.example', 0);
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  // Auto-return navigates automatically when the countdown ends: non-http(s) URLs must never start a timer or navigate
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'vbscript:msgbox(1)', '//evil.com', '/relative'])(
+    'ignores disallowed return URL %s',
+    (badUrl) => {
+      const { navigate, renderHook } = setup();
+      expect(renderHook(START, badUrl, 5).left).toBeNull();
+      renderHook(START + 10_000, badUrl, 5);
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -39,6 +39,46 @@ export const DEFAULT_API_URL = 'https://api.tuwa.io';
 export const CLI_VERSION = pkg.version || '0.0.0';
 
 /**
+ * Strips ANSI escape sequences and C0/C1 control characters from untrusted strings before writing them to the terminal
+ * so remote relay fields cannot spoof log lines or manipulate terminal state.
+ *
+ * @param value - Untrusted text to sanitize.
+ * @returns Plain single-line text safe for terminal output.
+ */
+export function sanitizeForTerminal(value: string): string {
+  return (
+    value
+      // eslint-disable-next-line no-control-regex
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1f\x7f-\x9f]/g, '')
+  );
+}
+
+/**
+ * Resolves the webhook signing secret for `listen`, preferring `QUASAR_WEBHOOK_SECRET` from the environment or `.env`
+ * file over `--secret` and warning when `--secret` is passed on the command line (arguments are visible in `ps`).
+ *
+ * @param sources - Candidate secret values from CLI flags, process environment, and `.env` file.
+ * @returns The selected secret, or `undefined` when none was configured.
+ */
+export function resolveListenSecret(sources: {
+  cliSecret?: string;
+  processEnvSecret?: string;
+  fileEnvSecret?: string;
+}): string | undefined {
+  const envSecret = sources.processEnvSecret || sources.fileEnvSecret;
+  if (sources.cliSecret) {
+    console.warn(
+      `\x1b[33m[warn]\x1b[0m Passing --secret via command-line arguments exposes it in process listings. Prefer setting QUASAR_WEBHOOK_SECRET in your environment or .env file.`,
+    );
+  }
+  return envSecret || sources.cliSecret;
+}
+
+/**
  * Parses the content of a `.env` file: `KEY=value` lines, with optional single or double quotes around the value.
  * Blank lines and lines starting with `#` are skipped.
  *
@@ -86,7 +126,7 @@ export function loadEnv(customPath?: string): Record<string, string> {
     if (fs.existsSync(fullPath)) {
       return parseEnvFile(fs.readFileSync(fullPath, 'utf8'));
     }
-    console.warn(`\x1b[33m[warn]\x1b[0m Specified env file not found: ${customPath}`);
+    console.warn(`\x1b[33m[warn]\x1b[0m Specified env file not found: ${sanitizeForTerminal(customPath)}`);
     return {};
   }
 
@@ -149,7 +189,7 @@ and posts them to your local app. No tunnel is needed.
   listen                     Connect to Quasar Cloud SSE and forward events locally
 
 \x1b[1mOPTIONS\x1b[0m
-  -s, --secret <secret>      Webhook signing secret (whsec_...) [or QUASAR_WEBHOOK_SECRET]
+  -s, --secret <secret>      Webhook signing secret (discouraged: visible in ps; prefer QUASAR_WEBHOOK_SECRET)
   -f, --forward-to <url>     Local endpoint to forward to (default: ${DEFAULT_FORWARD_URL})
   -a, --api-url <url>        Quasar Cloud API base URL (default: ${DEFAULT_API_URL})
   -e, --env-file <path>      Custom path to .env file
@@ -189,6 +229,8 @@ export function buildListenRequest(params: { apiUrl: string; secret: string; sig
         'Cache-Control': 'no-cache',
         'x-webhook-secret': params.secret,
       },
+      // Refuse redirects so custom x-webhook-secret is never forwarded to another origin
+      redirect: 'error',
       signal: params.signal,
     },
   };
@@ -202,11 +244,14 @@ async function runListen(options: { secret: string; forwardTo: string; apiUrl: s
   const { secret, forwardTo, apiUrl } = options;
   const cleanApiUrl = apiUrl.replace(/\/+$/, '');
 
+  const safeForwardTo = sanitizeForTerminal(forwardTo);
+  const safeApiUrl = sanitizeForTerminal(cleanApiUrl);
+
   console.log(`
 \x1b[36m┌──────────────────────────────────────────────────────────────┐\x1b[0m
 \x1b[36m│\x1b[0m  \x1b[1m\x1b[36m⚡ Quasar Webhook Local Dev Relay\x1b[0m                           \x1b[36m│\x1b[0m
-\x1b[36m│\x1b[0m  Forwarding to: \x1b[32m${forwardTo.padEnd(44)}\x1b[0m\x1b[36m│\x1b[0m
-\x1b[36m│\x1b[0m  Quasar Cloud:  \x1b[34m${cleanApiUrl.padEnd(44)}\x1b[0m\x1b[36m│\x1b[0m
+\x1b[36m│\x1b[0m  Forwarding to: \x1b[32m${safeForwardTo.padEnd(44)}\x1b[0m\x1b[36m│\x1b[0m
+\x1b[36m│\x1b[0m  Quasar Cloud:  \x1b[34m${safeApiUrl.padEnd(44)}\x1b[0m\x1b[36m│\x1b[0m
 \x1b[36m└──────────────────────────────────────────────────────────────┘\x1b[0m
 `);
 
@@ -276,10 +321,15 @@ async function runListen(options: { secret: string; forwardTo: string; apiUrl: s
           const trimmed = line.trim();
           if (!trimmed) {
             // Empty line marks end of an SSE message block
-            if (currentData) {
-              await handleSseMessage(currentEvent, currentData, forwardTo);
+            if (currentData || currentEvent === 'revoked') {
+              const outcome = await handleSseMessage(currentEvent, currentData, forwardTo);
               currentEvent = 'message';
               currentData = '';
+              if (outcome === 'revoked') {
+                isShuttingDown = true;
+                activeAbortController?.abort();
+                process.exit(1);
+              }
             }
             continue;
           }
@@ -308,7 +358,7 @@ async function runListen(options: { secret: string; forwardTo: string; apiUrl: s
     } catch (err: unknown) {
       if (isShuttingDown) break;
 
-      const message = err instanceof Error ? err.message : String(err);
+      const message = sanitizeForTerminal(err instanceof Error ? err.message : String(err));
       console.warn(`\x1b[33m[warn]\x1b[0m Connection lost (${message}). Reconnecting in ${reconnectDelay}ms...`);
 
       await new Promise((resolve) => setTimeout(resolve, reconnectDelay));
@@ -326,12 +376,29 @@ async function runListen(options: { secret: string; forwardTo: string; apiUrl: s
  * @param event - Name of the SSE event.
  * @param rawData - The `data` of the event (JSON).
  * @param forwardTo - Local URL to post the delivery to.
- * @returns Resolves when the delivery was posted or skipped.
+ * @returns `'revoked'` when the server revoked the relay stream so the caller exits without reconnecting, otherwise `undefined`.
  */
-export async function handleSseMessage(event: string, rawData: string, forwardTo: string): Promise<void> {
+export async function handleSseMessage(event: string, rawData: string, forwardTo: string): Promise<'revoked' | void> {
   // Ignore keepalive pings and greetings
   if (event === 'ping' || rawData === ':keepalive' || rawData.startsWith(':')) {
     return;
+  }
+
+  // The server emits `event: revoked` when the endpoint is deleted, paused, or its signing secret is rotated
+  if (event === 'revoked') {
+    let endpointInfo = '';
+    try {
+      const parsed = JSON.parse(rawData) as { endpointId?: unknown };
+      if (typeof parsed?.endpointId === 'string' && parsed.endpointId) {
+        endpointInfo = ` (endpoint ${sanitizeForTerminal(parsed.endpointId)})`;
+      }
+    } catch {
+      // Optional JSON details may be omitted or malformed
+    }
+    console.error(
+      `\x1b[31m✖ Relay revoked${endpointInfo}:\x1b[0m Webhook endpoint was paused, deleted, or its signing secret was rotated. Update QUASAR_WEBHOOK_SECRET and restart.`,
+    );
+    return 'revoked';
   }
 
   try {
@@ -353,8 +420,11 @@ export async function handleSseMessage(event: string, rawData: string, forwardTo
       const startTime = Date.now();
 
       const timeStr = new Date().toLocaleTimeString();
+      const safeEventType = sanitizeForTerminal(eventType);
+      const safeForwardTo = sanitizeForTerminal(forwardTo);
 
       try {
+        // Bound forwarding wait so a stalled local endpoint never blocks the SSE read loop indefinitely
         const res = await fetch(forwardTo, {
           method: 'POST',
           headers: {
@@ -364,24 +434,26 @@ export async function handleSseMessage(event: string, rawData: string, forwardTo
             'x-quasar-delivery-id': deliveryId,
           },
           body: JSON.stringify(forwardedData),
+          signal: AbortSignal.timeout(30_000),
         });
 
         const duration = Date.now() - startTime;
         if (res.ok) {
           console.log(
-            `\x1b[90m${timeStr}\x1b[0m \x1b[32m[${res.status} OK]\x1b[0m \x1b[1m${eventType}\x1b[0m ➔ ${forwardTo} \x1b[90m(${duration}ms)\x1b[0m`,
+            `\x1b[90m${timeStr}\x1b[0m \x1b[32m[${res.status} OK]\x1b[0m \x1b[1m${safeEventType}\x1b[0m ➔ ${safeForwardTo} \x1b[90m(${duration}ms)\x1b[0m`,
           );
         } else {
+          const safeStatusText = sanitizeForTerminal(res.statusText ?? '');
           console.warn(
-            `\x1b[90m${timeStr}\x1b[0m \x1b[31m[${res.status} ${res.statusText}]\x1b[0m \x1b[1m${eventType}\x1b[0m ➔ ${forwardTo} \x1b[90m(${duration}ms)\x1b[0m`,
+            `\x1b[90m${timeStr}\x1b[0m \x1b[31m[${res.status} ${safeStatusText}]\x1b[0m \x1b[1m${safeEventType}\x1b[0m ➔ ${safeForwardTo} \x1b[90m(${duration}ms)\x1b[0m`,
           );
         }
       } catch (postErr: unknown) {
-        const errMsg = postErr instanceof Error ? postErr.message : String(postErr);
+        const errMsg = sanitizeForTerminal(postErr instanceof Error ? postErr.message : String(postErr));
         console.error(
-          `\x1b[90m${timeStr}\x1b[0m \x1b[31m[FAIL]\x1b[0m \x1b[1m${eventType}\x1b[0m ➔ Could not reach ${forwardTo}: ${errMsg}`,
+          `\x1b[90m${timeStr}\x1b[0m \x1b[31m[FAIL]\x1b[0m \x1b[1m${safeEventType}\x1b[0m ➔ Could not reach ${safeForwardTo}: ${errMsg}`,
         );
-        console.error(`       \x1b[33mTip: Make sure your local application is running on ${forwardTo}\x1b[0m`);
+        console.error(`       \x1b[33mTip: Make sure your local application is running on ${safeForwardTo}\x1b[0m`);
       }
     }
   } catch {
@@ -411,7 +483,9 @@ export async function main(): Promise<void> {
   }
 
   if (options.command !== 'listen') {
-    console.error(`\x1b[31m✖ Unknown command:\x1b[0m "${options.command}". Did you mean "listen"?`);
+    console.error(
+      `\x1b[31m✖ Unknown command:\x1b[0m "${sanitizeForTerminal(options.command ?? '')}". Did you mean "listen"?`,
+    );
     console.log(`Run \x1b[1mnpx @tuwaio/quasar-sdk --help\x1b[0m for available commands.`);
     process.exit(1);
   }
@@ -419,7 +493,11 @@ export async function main(): Promise<void> {
   // Load environment variables for zero-config discovery
   const env = loadEnv(options.envFile);
 
-  const secret = options.secret || process.env.QUASAR_WEBHOOK_SECRET || env.QUASAR_WEBHOOK_SECRET;
+  const secret = resolveListenSecret({
+    cliSecret: options.secret,
+    processEnvSecret: process.env.QUASAR_WEBHOOK_SECRET,
+    fileEnvSecret: env.QUASAR_WEBHOOK_SECRET,
+  });
   const forwardTo =
     options.forwardTo || process.env.QUASAR_WEBHOOK_FORWARD_TO || env.QUASAR_WEBHOOK_FORWARD_TO || DEFAULT_FORWARD_URL;
   const apiUrl =
@@ -436,11 +514,11 @@ export async function main(): Promise<void> {
   The local relay requires your webhook endpoint signing secret (starting with whsec_).
 
 \x1b[1mHow to fix:\x1b[0m
-  1. Provide via command-line argument:
-     $ npx @tuwaio/quasar-sdk listen --secret whsec_...
-
-  2. Or add to your local .env / .env.local file:
+  1. Add to your local .env / .env.local file (recommended):
      QUASAR_WEBHOOK_SECRET=whsec_...
+
+  2. Or export it in your shell environment:
+     $ QUASAR_WEBHOOK_SECRET=whsec_... npx @tuwaio/quasar-sdk listen
 `);
     process.exit(1);
   }

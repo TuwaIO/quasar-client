@@ -12,6 +12,7 @@ import { addressOfWallet, failedPaymentTx, restRateText } from '../utils/outcome
 import { instructionsChainId } from '../utils/pay';
 import { payeeStatus } from '../utils/payee';
 import { problemText } from '../utils/problemText';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { mono, pendingNote, primaryAction } from './classes';
 import { checkoutClassName } from './customization';
 import { ExclamationTriangleIcon } from './icons';
@@ -39,6 +40,9 @@ export function HandoffQr({ payUrl }: { payUrl: string }) {
   const { labels, backToMethods, display } = useCheckoutContext();
   const mobile = isMobileBrowser();
   const [showQr, setShowQr] = useState(false);
+  // Enforce http(s) at the hand-off boundary too so direct renders cannot encode payment URIs into the hand-off QR
+  const safeUrl = safeHttpUrl(payUrl);
+  if (!safeUrl) return null;
   return (
     <>
       <ScreenContent
@@ -48,13 +52,13 @@ export function HandoffQr({ payUrl }: { payUrl: string }) {
         <div className="novapay:flex novapay:flex-col novapay:items-center novapay:gap-3 novapay:py-2">
           {(!mobile || showQr) && (
             <QrCode
-              value={payUrl}
+              value={safeUrl}
               label={labels.qr.handoffCode}
               className={cn('novapay:h-48 novapay:w-48', display === 'page' && 'novapay-page-qr-handoff')}
             />
           )}
           <CopyButton
-            text={payUrl}
+            text={safeUrl}
             label={mobile ? labels.qr.copyPaymentLink : labels.qr.copyLink}
             copiedLabel={labels.pay.copied}
           >
@@ -99,8 +103,9 @@ export function QrScreen() {
   if (!checkout) return null;
   // A price of an invoice's own address is paid by its EIP-681 request; another EVM method on the phone's checkout
   const ownAddress = quote?.instructions.family === 'eip155' && Boolean(quote.invoiceAddress);
+  const safePayUrl = safeHttpUrl(payUrl);
   if (!quote || (quote.instructions.family !== 'solana' && !ownAddress)) {
-    return payUrl ? <HandoffQr payUrl={payUrl} /> : null;
+    return safePayUrl ? <HandoffQr payUrl={safePayUrl} /> : null;
   }
   // Neither the code nor the address of a price whose payee is not verified shows
   const payee = payeeStatus(state);

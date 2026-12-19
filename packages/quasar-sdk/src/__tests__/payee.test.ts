@@ -26,6 +26,48 @@ const RECORD: PayoutRecord = {
   issuedAt: '2026-11-15T01:30:00.000Z',
 };
 
+/** A valid EIP-3009 `TransferWithAuthorization` payload matching the default EVM quote. */
+const validRelayTypedData = (overrides?: {
+  domain?: Record<string, unknown>;
+  types?: Record<string, { name: string; type: string }[]>;
+  primaryType?: string;
+  message?: Record<string, string>;
+}) => ({
+  domain: {
+    name: 'USD Coin',
+    version: '2',
+    chainId: 8453,
+    verifyingContract: USDC,
+    ...overrides?.domain,
+  },
+  types: overrides?.types ?? {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    TransferWithAuthorization: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
+    ],
+  },
+  primaryType: overrides?.primaryType ?? 'TransferWithAuthorization',
+  message: {
+    from: OTHER,
+    to: MERCHANT,
+    value: '1000000',
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'ab'.repeat(32)}`,
+    ...overrides?.message,
+  },
+});
+
 /** An ERC-20 `transfer(to, amount)` call of USDC. */
 const transfer = (to: string, amount = 1_000_000n) => ({
   to: USDC,
@@ -38,6 +80,9 @@ const evmQuote = (overrides: Partial<CheckoutQuote> = {}): CheckoutQuote =>
     object: 'checkout_quote',
     methodId: 'ap_1',
     payer: `eip155:8453:${OTHER}`,
+    amountToSend: '1000000',
+    decimals: 6,
+    symbol: 'USDC',
     instructions: {
       family: 'eip155',
       chainId: 8453,
@@ -52,19 +97,28 @@ const evmQuote = (overrides: Partial<CheckoutQuote> = {}): CheckoutQuote =>
     ...overrides,
   }) as CheckoutQuote;
 
-const solanaQuote = (url: string, payee: CheckoutQuote['payee']): CheckoutQuote =>
+const solanaQuote = (
+  url: string,
+  payee: CheckoutQuote['payee'],
+  token = 'native',
+  decimals = 9,
+  amount = '1000',
+): CheckoutQuote =>
   ({
     object: 'checkout_quote',
     methodId: 'ap_2',
     payer: null,
+    amountToSend: amount,
+    decimals,
+    symbol: token === 'native' ? 'SOL' : 'USDC',
     instructions: {
       family: 'solana',
       chainId: SOLANA,
       to: SOL_MERCHANT,
-      token: 'native',
-      amount: '1000',
-      decimals: 9,
-      symbol: 'SOL',
+      token,
+      amount,
+      decimals,
+      symbol: token === 'native' ? 'SOL' : 'USDC',
       reference: 'ref',
       solanaPayUrl: url,
     },
@@ -136,7 +190,7 @@ describe('checkQuotePayee', () => {
     const relay = (to: string) =>
       evmQuote({
         gasless: {
-          relay: { typedData: { domain: {}, types: {}, primaryType: 'TransferWithAuthorization', message: { to } } },
+          relay: { typedData: validRelayTypedData({ message: { to } }) },
         },
       });
     await expect(checkQuotePayee(relay(MERCHANT), { verify })).resolves.toMatchObject({ status: 'verified' });
@@ -163,6 +217,91 @@ describe('checkQuotePayee', () => {
     }
   });
 
+  // A wallet signs the full EIP-712 typed data, not only message.to: substituted Permit types or altered domain/fields must be refused
+  it('refuses a relay authorization with unexpected primaryType, types, domain, amount, payer, or validity fields', async () => {
+    const verify = vi.fn(async () => true);
+    const base = validRelayTypedData();
+    const cases = [
+      validRelayTypedData({
+        primaryType: 'Permit',
+        domain: { chainId: 1, verifyingContract: OTHER },
+        types: {
+          EIP712Domain: base.types.EIP712Domain,
+          Permit: [
+            { name: 'holder', type: 'address' },
+            { name: 'spender', type: 'address' },
+            { name: 'value', type: 'uint256' },
+            { name: 'nonce', type: 'uint256' },
+            { name: 'deadline', type: 'uint256' },
+          ],
+        },
+        message: { holder: OTHER, spender: OTHER, value: String((1n << 256n) - 1n), to: MERCHANT },
+      }),
+      validRelayTypedData({
+        types: {
+          ...base.types,
+          Permit: [{ name: 'spender', type: 'address' }],
+        },
+      }),
+      validRelayTypedData({
+        types: { TransferWithAuthorization: base.types.TransferWithAuthorization },
+      }),
+      validRelayTypedData({
+        types: {
+          EIP712Domain: base.types.EIP712Domain.slice(0, 2),
+          TransferWithAuthorization: base.types.TransferWithAuthorization,
+        },
+      }),
+      validRelayTypedData({
+        types: {
+          EIP712Domain: base.types.EIP712Domain,
+          TransferWithAuthorization: base.types.TransferWithAuthorization.slice(0, 5),
+        },
+      }),
+      validRelayTypedData({ domain: { chainId: 1 } }),
+      validRelayTypedData({ domain: { chainId: '8453.5' } }),
+      validRelayTypedData({ domain: { chainId: true } }),
+      validRelayTypedData({ domain: { verifyingContract: OTHER } }),
+      validRelayTypedData({ domain: { name: '' } }),
+      validRelayTypedData({ domain: { version: '' } }),
+      validRelayTypedData({ domain: { salt: `0x${'00'.repeat(32)}` } }),
+      validRelayTypedData({ message: { value: '2000000' } }),
+      validRelayTypedData({ message: { value: String(1n << 256n) } }),
+      validRelayTypedData({ message: { from: MERCHANT } }),
+      validRelayTypedData({ message: { spender: OTHER } }),
+      validRelayTypedData({ message: { validAfter: '-1' } }),
+      validRelayTypedData({ message: { validBefore: '0' } }),
+      validRelayTypedData({ message: { validAfter: '100', validBefore: '100' } }),
+      validRelayTypedData({ message: { nonce: '0x1234' } }),
+      validRelayTypedData({ message: { nonce: 'not-hex' } }),
+    ];
+    for (const typedData of cases) {
+      await expect(checkQuotePayee(evmQuote({ gasless: { relay: { typedData } } }), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+    // Native transfers cannot carry an EIP-3009 authorization
+    const nativeQuote = evmQuote({
+      instructions: { ...evmQuote().instructions, token: 'native' } as CheckoutQuote['instructions'],
+      gasless: { relay: { typedData: validRelayTypedData() } },
+    });
+    await expect(checkQuotePayee(nativeQuote, { verify })).resolves.toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+    // A quote with no bound payer still requires valid message.from syntax
+    await expect(
+      checkQuotePayee(evmQuote({ payer: null, gasless: { relay: { typedData: validRelayTypedData() } } }), { verify }),
+    ).resolves.toEqual({ status: 'verified', signed: true });
+    await expect(
+      checkQuotePayee(
+        evmQuote({ payer: null, gasless: { relay: { typedData: validRelayTypedData({ message: { from: '0x1' } }) } } }),
+        { verify },
+      ),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+  });
+
   it('refuses a Solana Pay link to another recipient than the instructions', async () => {
     const payee = { record: { ...RECORD, chains: [SOLANA], address: SOL_MERCHANT }, signature: 'sig' };
     const verify = vi.fn(async () => true);
@@ -176,6 +315,127 @@ describe('checkQuotePayee', () => {
     await expect(
       checkQuotePayee(solanaQuote(`solana:${SOL_MERCHANT.toLowerCase()}?amount=1`, payee), { verify }),
     ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+  });
+
+  // The UI displays quote.amountToSend while wallets execute instructions.amount, paymaster.calls, or solanaPayUrl
+  it('refuses mismatched amountToSend, decimals, or symbol between quote and instructions', async () => {
+    const verify = vi.fn(async () => true);
+    for (const overrides of [
+      { amountToSend: '999999' },
+      { amountToSend: '1000000&address=0x0' },
+      { amountToSend: undefined as unknown as string },
+      { decimals: 18 },
+      { symbol: 'USDT' },
+    ]) {
+      await expect(checkQuotePayee(evmQuote(overrides), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+  });
+
+  it('refuses paymaster calls with wrong count, non-zero ERC-20 value, dirty padding, or mismatched amount', async () => {
+    const verify = vi.fn(async () => true);
+    const paymaster = (calls: { to: string; value: string; data: string }[]) =>
+      evmQuote({ gasless: { paymaster: { calls } } });
+    // Hex zero value is accepted for ERC-20 transfers
+    await expect(checkQuotePayee(paymaster([{ ...transfer(MERCHANT), value: '0x0' }]), { verify })).resolves.toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    const dirtyPadding = `0xa9059cbb0000000000000000deadbeef${MERCHANT.slice(2).toLowerCase()}${1_000_000n.toString(16).padStart(64, '0')}`;
+    const nonHexData = `0xa9059cbb${'0'.repeat(24)}${MERCHANT.slice(2).toLowerCase()}${'z'.repeat(64)}`;
+    for (const calls of [
+      [],
+      [transfer(MERCHANT), transfer(MERCHANT)],
+      [{ ...transfer(MERCHANT), value: '1' }],
+      [{ ...transfer(MERCHANT), value: '0x1' }],
+      [{ ...transfer(MERCHANT), value: '-1' }],
+      [{ ...transfer(MERCHANT), value: '' }],
+      [{ ...transfer(MERCHANT), value: '0x' }],
+      [{ to: USDC, value: '0', data: dirtyPadding }],
+      [{ to: USDC, value: '0', data: nonHexData }],
+      [transfer(MERCHANT, 2_000_000n)],
+    ]) {
+      await expect(checkQuotePayee(paymaster(calls), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+    const native = (calls: { to: string; value: string; data: string }[]) =>
+      evmQuote({
+        instructions: { ...evmQuote().instructions, token: 'native' } as CheckoutQuote['instructions'],
+        gasless: { paymaster: { calls } },
+      });
+    await expect(
+      checkQuotePayee(native([{ to: MERCHANT, value: '1000000', data: '0x' }]), { verify }),
+    ).resolves.toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    await expect(checkQuotePayee(native([{ to: MERCHANT, value: '0xf4240', data: '' }]), { verify })).resolves.toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    for (const calls of [
+      [{ to: MERCHANT, value: '999999', data: '0x' }],
+      [{ to: MERCHANT, value: '1000000', data: '0x1234' }],
+    ]) {
+      await expect(checkQuotePayee(native(calls), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+  });
+
+  it('validates amount, spl-token, and reference query parameters on Solana Pay links and rejects duplicates', async () => {
+    const payee = { record: { ...RECORD, chains: [SOLANA], address: SOL_MERCHANT }, signature: 'sig' };
+    const mint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+    const verify = vi.fn(async () => true);
+    // Valid native and SPL links (including trailing zeros and optional label/message)
+    await expect(
+      checkQuotePayee(solanaQuote(`solana:${SOL_MERCHANT}?amount=0.000001000&reference=ref&label=Acme`, payee), {
+        verify,
+      }),
+    ).resolves.toEqual({ status: 'verified', signed: true });
+    await expect(
+      checkQuotePayee(
+        solanaQuote(`solana:${SOL_MERCHANT}?amount=1&spl-token=${mint}&reference=ref`, payee, mint, 6, '1000000'),
+        { verify },
+      ),
+    ).resolves.toEqual({ status: 'verified', signed: true });
+
+    for (const badNative of [
+      `solana:${SOL_MERCHANT}`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&reference=ref#frag`,
+      `solana:${SOL_MERCHANT}?reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=999&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&amount=999&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=1e-6&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=-0.000001&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.0000000001&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&spl-token=${mint}&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=0.000001`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&reference=wrong`,
+      `solana:${SOL_MERCHANT}?amount=0.000001&reference=ref&reference=ref2`,
+    ]) {
+      await expect(checkQuotePayee(solanaQuote(badNative, payee), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
+
+    for (const badSpl of [
+      `solana:${SOL_MERCHANT}?amount=1&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=1&spl-token=${mint.toLowerCase()}&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=1&spl-token=${mint}&spl-token=${SOL_MERCHANT}&reference=ref`,
+      `solana:${SOL_MERCHANT}?amount=2&spl-token=${mint}&reference=ref`,
+    ]) {
+      await expect(checkQuotePayee(solanaQuote(badSpl, payee, mint, 6, '1000000'), { verify })).resolves.toEqual({
+        status: 'refused',
+        reason: 'payee_mismatch',
+      });
+    }
   });
 
   // A swap in Quasar's database can carry a record its own wallet signed: only the merchant's pinned addresses stop it
@@ -237,6 +497,49 @@ describe('the pinned payout addresses of a payment link', () => {
     expect(payoutAddressesOf('#payout=')).toBeUndefined();
     expect(payoutAddressesOf('')).toBeUndefined();
   });
+
+  // Appending a second payout parameter lets an earlier fragment entry win in URLSearchParams.get
+  it('replaces any existing payout parameter instead of appending and preserves other fragment params', () => {
+    expect(withPayoutAddresses(`https://app.example/pay/tok_1#payout=${OTHER}`, [MERCHANT])).toBe(
+      `https://app.example/pay/tok_1#payout=${MERCHANT}`,
+    );
+    expect(
+      withPayoutAddresses(`https://app.example/pay/tok_1#payout=${OTHER}&lang=uk&payout=${OTHER}`, [MERCHANT]),
+    ).toBe(`https://app.example/pay/tok_1#lang=uk&payout=${MERCHANT}`);
+    expect(withPayoutAddresses(`https://app.example/pay/tok_1#%70ayout=${OTHER}`, [MERCHANT])).toBe(
+      `https://app.example/pay/tok_1#payout=${MERCHANT}`,
+    );
+    expect(withPayoutAddresses('https://app.example/pay/tok_1#', [MERCHANT])).toBe(
+      `https://app.example/pay/tok_1#payout=${MERCHANT}`,
+    );
+    expect(payoutAddressesOf(withPayoutAddresses(`https://app.example/pay/tok_1#payout=${OTHER}`, [MERCHANT]))).toEqual(
+      [MERCHANT],
+    );
+  });
+
+  it('ignores query-string payout parameters on full URLs, paths, or queries without a fragment', () => {
+    expect(payoutAddressesOf(`https://app.example/pay/tok_1?foo=1&payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`https://app.example/pay/tok_1?payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`/pay/tok_1?foo=1&payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`?foo=1&payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`https://app.example/pay/tok_1?foo=1&payout=${OTHER}#payout=${MERCHANT}`)).toEqual([
+      MERCHANT,
+    ]);
+    // Bare fragment strings without a leading '#' still parse
+    expect(payoutAddressesOf(`payout=${MERCHANT}`)).toEqual([MERCHANT]);
+    expect(payoutAddressesOf(`lang=uk&payout=${MERCHANT}`)).toEqual([MERCHANT]);
+  });
+
+  // Conflicting duplicate payout parameters must fail closed instead of picking the first or dropping pinning
+  it('throws when a fragment contains conflicting payout parameters and allows identical duplicates', () => {
+    expect(() => payoutAddressesOf(`#payout=${OTHER}&payout=${MERCHANT}`)).toThrow(/conflicting/i);
+    expect(() => payoutAddressesOf(`#payout=&payout=${MERCHANT}`)).toThrow(/conflicting/i);
+    expect(payoutAddressesOf(`#payout=${MERCHANT}&payout=${MERCHANT.toLowerCase()}`)).toEqual([MERCHANT]);
+    expect(payoutAddressesOf(`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT}`)).toEqual([SOL_MERCHANT]);
+    expect(() => payoutAddressesOf(`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT.toLowerCase()}`)).toThrow(
+      /conflicting/i,
+    );
+  });
 });
 
 describe("an invoice's own address", () => {
@@ -291,12 +594,76 @@ describe("an invoice's own address", () => {
       address: OWN,
       chainId: 'eip155:8453',
     });
-    // A page that cannot check it still matches the record: nothing is signed for
-    expect(await checkQuotePayee(ownQuote())).toEqual({ status: 'verified', signed: false });
+    // Without cryptographic verification of the meta-address signature and stealth derivation, fail closed
+    expect(await checkQuotePayee(ownQuote())).toEqual({ status: 'refused', reason: 'payee_unverified' });
     expect(await checkQuotePayee(ownQuote(), { verifyInvoiceAddress: async () => null })).toEqual({
-      status: 'verified',
-      signed: false,
+      status: 'refused',
+      reason: 'payee_unverified',
     });
+  });
+
+  it('refuses a forged invoiceAddress claiming a pinned payout address when no verifier can cryptographically confirm it', async () => {
+    const forged = ownQuote({
+      instructions: { ...evmQuote().instructions, to: OTHER } as CheckoutQuote['instructions'],
+      invoiceAddress: {
+        record: META_RECORD,
+        signature: '0xdeadbeef',
+        index: '0',
+        ephemeralPrivateKey: '0x00',
+      },
+    });
+    expect(await checkQuotePayee(forged, { addresses: [MERCHANT] })).toEqual({
+      status: 'refused',
+      reason: 'payee_unverified',
+    });
+    expect(
+      await checkQuotePayee(forged, {
+        addresses: [MERCHANT],
+        verifyInvoiceAddress: async () => null,
+      }),
+    ).toEqual({
+      status: 'refused',
+      reason: 'payee_unverified',
+    });
+  });
+
+  it('refuses cleanly without throwing on null or malformed solanaPayUrl, record, or record.chains', async () => {
+    const verify = vi.fn(async () => true);
+    const verifyInvoiceAddress = vi.fn(async () => true);
+    const solanaPayee = { record: { ...RECORD, chains: [SOLANA], address: SOL_MERCHANT }, signature: 'sig' };
+    await expect(checkQuotePayee(solanaQuote(null as unknown as string, solanaPayee), { verify })).resolves.toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+    await expect(
+      checkQuotePayee(ownQuote({ invoiceAddress: { record: null } as unknown as CheckoutQuote['invoiceAddress'] }), {
+        verifyInvoiceAddress,
+      }),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    await expect(
+      checkQuotePayee(
+        ownQuote({
+          invoiceAddress: {
+            ...ownQuote().invoiceAddress!,
+            record: { ...META_RECORD, chains: null as unknown as string[] },
+          },
+        }),
+        { verifyInvoiceAddress },
+      ),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    await expect(
+      checkQuotePayee(evmQuote({ payee: { record: null, signature: '0x' } as unknown as CheckoutQuote['payee'] }), {
+        verify,
+      }),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    await expect(
+      checkQuotePayee(
+        evmQuote({
+          payee: { record: { ...RECORD, chains: null as unknown as string[] }, signature: '0xsig' },
+        }),
+        { verify },
+      ),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
   });
 
   // A server that swaps the address for one of its own has no one-time key that gives it from the signed meta-address
@@ -350,6 +717,34 @@ describe("an invoice's own address", () => {
       gasless: { paymaster: { calls: [transfer(MERCHANT)] } } as CheckoutQuote['gasless'],
     });
     expect(await checkQuotePayee(relayed, { verifyInvoiceAddress: async () => true })).toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+  });
+
+  it('refuses a payout record whose version is not 1 or whose app does not match the expected app', async () => {
+    const verify = vi.fn(async () => true);
+    const badVersion = evmQuote({
+      payee: { record: { ...RECORD, version: 2 } as unknown as PayoutRecord, signature: '0xsig' },
+    });
+    expect(await checkQuotePayee(badVersion, { verify })).toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    expect(verify).not.toHaveBeenCalled();
+
+    expect(await checkQuotePayee(evmQuote(), { verify, app: RECORD.app })).toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    expect(await checkQuotePayee(evmQuote(), { verify, app: 'app_other' })).toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+
+    const verifyInvoiceAddress = vi.fn(async () => true);
+    expect(await checkQuotePayee(ownQuote(), { verifyInvoiceAddress, app: META_RECORD.app })).toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    expect(await checkQuotePayee(ownQuote(), { verifyInvoiceAddress, app: 'app_other' })).toEqual({
       status: 'refused',
       reason: 'payee_mismatch',
     });

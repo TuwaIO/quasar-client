@@ -135,9 +135,10 @@ export interface RefundState {
    * it or refused it for good: a refusal of 4xx, other than one that says nothing about it (401, 403, 408, 425, 429).
    *
    * @param params - The transaction and the merchant wallet it was sent from.
+   * @param refundId - Optional target refund ID when submitting a transaction whose prompt outlived a store switch or reset.
    * @returns Whether it was taken; `phase` is then `confirming`.
    */
-  submit: (params: SubmitRefundParams) => Promise<boolean>;
+  submit: (params: SubmitRefundParams, refundId?: string) => Promise<boolean>;
   /** Stops reading the refund and keeps everything else, for when the window goes away. */
   stopFollowing: () => void;
   /** Reads the refund again after {@link RefundState.stopFollowing}, while it is `confirming`. */
@@ -272,9 +273,16 @@ export function keptRefundHandOver(
 /** Statuses that say nothing about the transaction: the session, a limit or a wait. It may still be taken. */
 const NOT_ABOUT_THE_TRANSACTION = new Set([401, 403, 408, 425, 429]);
 
+/** Refusal codes where the sent transaction may already have landed or remain open: never drop it. */
+const KEEP_SENT_TRANSACTION_CODES: ReadonlySet<string> = new Set(['refund_may_have_landed', 'refund_operation_open']);
+
 /** Whether Quasar refused a transaction for good, so that handing it over again cannot help. */
-const refusedForGood = ({ status }: CheckoutError) =>
-  status !== undefined && status >= 400 && status < 500 && !NOT_ABOUT_THE_TRANSACTION.has(status);
+const refusedForGood = ({ status, code }: CheckoutError) =>
+  status !== undefined &&
+  status >= 400 &&
+  status < 500 &&
+  !NOT_ABOUT_THE_TRANSACTION.has(status) &&
+  !(code && KEEP_SENT_TRANSACTION_CODES.has(code));
 
 /**
  * The phase of a refund that ended. One taken back (`withdrawn`) has the phase of a failed one, and `refund.status` tells
@@ -396,6 +404,8 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
 export function createRefundStore(options: RefundStoreOptions): RefundStore {
   const pollMs = options.pollMs ?? 5_000;
   let poll: ReturnType<typeof setTimeout> | null = null;
+  /** Generation counter so a superseded `start()` call never commits over a newer `start()`, `resume()`, or `reset()`. */
+  let startAttempt = 0;
   // The browser's, not the tab's: a tab closed before Quasar answered took its `sessionStorage` along, and the refund window
   // opened again in a new tab asked the wallet to send the refund a second time
   const storage = options.handOverStorage !== undefined ? options.handOverStorage : browserLocalStorage();
@@ -417,6 +427,23 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   };
   const forgetTransaction = (refundId: string) =>
     writeKept(keptTransactions().filter((entry) => entry.refundId !== refundId));
+  // Remember each refund's invoiceId and instructions across reset/switch so a late submit(params, targetRefundId)
+  // after a wallet prompt outlives a store reset can still persist the hand-over before calling options.submit.
+  const knownRefunds = new Map<string, { invoiceId: string; instructions: RefundStart['instructions'] }>();
+  const rememberRefund = (refund: Refund, instructions: RefundStart['instructions'] | null) => {
+    if (instructions) knownRefunds.set(refund.id, { invoiceId: refund.invoiceId, instructions });
+  };
+  const persistKept = (
+    refundId: string,
+    invoiceId: string,
+    instructions: RefundStart['instructions'],
+    sentTransaction: SentRefundTransaction,
+  ) => {
+    writeKept([
+      ...keptTransactions().filter((entry) => entry.refundId !== refundId),
+      { refundId, invoiceId, instructions, ...sentTransaction },
+    ]);
+  };
 
   return createStore<RefundState>()((set, get) => {
     /**
@@ -490,6 +517,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       },
 
       start: async (invoiceId, params = {}) => {
+        const attempt = ++startAttempt;
         stop();
         set({
           phase: 'requesting',
@@ -506,8 +534,10 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         if (kept) {
           try {
             const refund = answerOf<Refund>(await options.get(kept.refundId));
+            if (attempt !== startAttempt) return false;
             if (refund.status === 'requested') {
               const { txHash, from, instructions } = kept;
+              rememberRefund(refund, instructions);
               set({
                 phase: 'awaitingTransfer',
                 question: null,
@@ -517,33 +547,58 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
               });
               return true;
             }
-            forgetTransaction(kept.refundId);
             if (refund.status === 'submitted') {
+              forgetTransaction(kept.refundId);
+              knownRefunds.delete(kept.refundId);
               set({ phase: 'confirming', question: null, refund });
               follow(refund.id);
               return true;
             }
+            if (refund.status === 'confirmed' || refund.status === 'failed' || refund.status === 'withdrawn') {
+              forgetTransaction(kept.refundId);
+              knownRefunds.delete(kept.refundId);
+            } else {
+              // Unrecognized future status: preserve sentTransaction and kept storage instead of requesting a second
+              // refund, matching recheck() so an in-flight refund is never duplicated.
+              const { txHash, from, instructions } = kept;
+              rememberRefund(refund, instructions);
+              set({
+                phase: 'awaitingTransfer',
+                question: null,
+                refund,
+                instructions,
+                sentTransaction: { txHash, from },
+              });
+              return true;
+            }
           } catch (error) {
+            if (attempt !== startAttempt) return false;
             const told = errorOf(error);
             if (told.status !== 404) {
               set({ phase: 'idle', error: told });
               return false;
             }
             forgetTransaction(kept.refundId);
+            knownRefunds.delete(kept.refundId);
           }
         }
         try {
           const { refund, instructions } = answerOf<RefundStart>(await options.request(invoiceId, params));
+          if (attempt !== startAttempt) return false;
+          rememberRefund(refund, instructions);
           set({ phase: 'awaitingTransfer', question: null, refund, askedWith: params, instructions });
           return true;
         } catch (error) {
+          if (attempt !== startAttempt) return false;
           set({ phase: 'idle', ...refusal(error, invoiceId, params) });
           return false;
         }
       },
 
       resume: (refund, instructions, askedWith) => {
+        startAttempt++;
         stop();
+        rememberRefund(refund, instructions);
         const kept = keptTransactions().find((entry) => entry.refundId === refund.id);
         const same = get().refund?.id === refund.id;
         const sentTransaction = kept ? { txHash: kept.txHash, from: kept.from } : same ? get().sentTransaction : null;
@@ -574,59 +629,95 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
               refund.cryptoAmount !== instructions.amount &&
               !get().sentTransaction
             ) {
+              const updatedInstructions = { ...instructions, amount: refund.cryptoAmount };
+              rememberRefund(refund, updatedInstructions);
               set({
                 refund,
-                instructions: { ...instructions, amount: refund.cryptoAmount },
+                instructions: updatedInstructions,
                 error: { code: 'refund_repriced', message: 'Quasar priced this refund again: check the new amount' },
               });
               return false;
             }
+            rememberRefund(refund, instructions);
             set({ refund, error: null });
             // A transaction already went out for it, which Quasar does not know yet: a wallet asked now sends a second one
             return !get().sentTransaction;
           }
-          forgetTransaction(asked.id);
           if (refund.status === 'submitted') {
+            forgetTransaction(asked.id);
+            knownRefunds.delete(asked.id);
             set({ phase: 'confirming', refund, error: null, sentTransaction: null });
             follow(asked.id);
-          } else {
+          } else if (refund.status === 'confirmed' || refund.status === 'failed' || refund.status === 'withdrawn') {
+            forgetTransaction(asked.id);
+            knownRefunds.delete(asked.id);
             set({ phase: phaseOfEnded(refund.status), refund, error: null, sentTransaction: null });
+          } else {
+            // Preserve sentTransaction and avoid marking an unrecognized future status as terminal failure
+            set({ refund });
           }
           return false;
         } catch (error) {
+          // Ignore errors if the store reset or switched to another refund while options.get() was in flight.
+          if (get().refund?.id !== asked.id) return false;
           set({ error: errorOf(error) });
           return false;
         }
       },
 
-      submit: async (params) => {
+      submit: async (params, targetRefundId) => {
         const refund = get().refund;
+        const sentTransaction = { txHash: params.txHash, from: params.from };
+        if (targetRefundId !== undefined && refund?.id !== targetRefundId) {
+          // The store reset or moved to another refund while the wallet prompt was open: persist the kept hand-over
+          // before submitting so transient network/5xx/409 errors never lose the on-chain refund record.
+          const target = knownRefunds.get(targetRefundId);
+          if (target) {
+            persistKept(targetRefundId, target.invoiceId, target.instructions, sentTransaction);
+          }
+          try {
+            answerOf<Refund>(await options.submit(targetRefundId, params));
+            forgetTransaction(targetRefundId);
+            knownRefunds.delete(targetRefundId);
+            return true;
+          } catch (error) {
+            if (refusedForGood(errorOf(error))) {
+              forgetTransaction(targetRefundId);
+              knownRefunds.delete(targetRefundId);
+            }
+            return false;
+          }
+        }
         if (!refund) {
           set({ error: { code: 'refund_required', message: 'Ask for the refund first' } });
           return false;
         }
-        const sentTransaction = { txHash: params.txHash, from: params.from };
+        const refundId = refund.id;
         // Kept before the call: a tab closed on the way must not lose the only record of money that left the wallet
         const instructions = get().instructions;
         if (instructions) {
-          writeKept([
-            ...keptTransactions().filter((entry) => entry.refundId !== refund.id),
-            { refundId: refund.id, invoiceId: refund.invoiceId, instructions, ...sentTransaction },
-          ]);
+          rememberRefund(refund, instructions);
+          persistKept(refundId, refund.invoiceId, instructions, sentTransaction);
         }
         set({ phase: 'submitting', error: null, sentTransaction });
         try {
-          const submitted = answerOf<Refund>(await options.submit(refund.id, params));
-          forgetTransaction(refund.id);
-          set({ phase: 'confirming', refund: submitted, sentTransaction: null });
-          follow(refund.id);
+          const submitted = answerOf<Refund>(await options.submit(refundId, params));
+          forgetTransaction(refundId);
+          knownRefunds.delete(refundId);
+          if (get().refund?.id === refundId) {
+            set({ phase: 'confirming', refund: submitted, sentTransaction: null });
+            follow(refundId);
+          }
           return true;
         } catch (error) {
           const refused = errorOf(error);
           if (refusedForGood(refused)) {
-            forgetTransaction(refund.id);
-            set({ phase: 'awaitingTransfer', error: refused, sentTransaction: null });
-          } else {
+            forgetTransaction(refundId);
+            knownRefunds.delete(refundId);
+            if (get().refund?.id === refundId) {
+              set({ phase: 'awaitingTransfer', error: refused, sentTransaction: null });
+            }
+          } else if (get().refund?.id === refundId) {
             set({ phase: 'awaitingTransfer', error: refused });
           }
           return false;
@@ -643,6 +734,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       dropQuestion: () => set({ question: null, error: null }),
 
       reset: () => {
+        startAttempt++;
         stop();
         set({
           phase: 'idle',

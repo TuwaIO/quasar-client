@@ -6,6 +6,7 @@ import { useCheckoutContext } from '../hooks/useCheckoutContext';
 import { formatCountLabel, formatLabel, type NovaPaymentsLabels, sellerRoleText } from '../i18n';
 import { deadlineState } from '../utils/checkout';
 import { formatCountdown, formatFiat, minorToDecimal } from '../utils/format';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { invoiceTotals } from '../utils/totals';
 import { chip, chipTone, focusRing, heroAmountClass, label, mono } from './classes';
 import { checkoutClassName } from './customization';
@@ -27,6 +28,7 @@ export function MerchantBadge({ compact = false }: { compact?: boolean }) {
   const [logoFailed, setLogoFailed] = useState(false);
   if (!checkout) return null;
   const { merchant, invoice } = checkout;
+  const website = safeHttpUrl(merchant.website);
   const size = compact ? 'novapay:h-8 novapay:w-8' : 'novapay:h-9 novapay:w-9';
   return (
     <div className="novapay:flex novapay:min-w-0 novapay:items-center novapay:gap-2.5">
@@ -65,9 +67,9 @@ export function MerchantBadge({ compact = false }: { compact?: boolean }) {
                 {invoice.number}
               </span>
             )
-          : merchant.website && (
+          : website && (
               <a
-                href={merchant.website}
+                href={website}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
@@ -75,7 +77,7 @@ export function MerchantBadge({ compact = false }: { compact?: boolean }) {
                   focusRing,
                 )}
               >
-                {hostOf(merchant.website)}
+                {hostOf(website)}
               </a>
             )}
       </div>
@@ -100,9 +102,9 @@ function hasSellerDetails({ merchant: { seller, supportEmail, links } }: Checkou
     seller?.registrationNumber ||
     seller?.taxId ||
     supportEmail ||
-    links.terms ||
-    links.refundPolicy ||
-    links.privacy,
+    safeHttpUrl(links.terms) ||
+    safeHttpUrl(links.refundPolicy) ||
+    safeHttpUrl(links.privacy),
   );
 }
 
@@ -132,11 +134,13 @@ export function SellerDetailsContent({ checkout, labels }: { checkout: CheckoutV
   if (!hasSellerDetails(checkout)) return null;
   const { merchant } = checkout;
   const seller = merchant.seller;
-  const links = [
-    [labels.summary.terms, merchant.links.terms],
-    [labels.summary.refundPolicy, merchant.links.refundPolicy],
-    [labels.summary.privacy, merchant.links.privacy],
-  ].filter((link): link is [string, string] => Boolean(link[1]));
+  const links = (
+    [
+      [labels.summary.terms, safeHttpUrl(merchant.links.terms)],
+      [labels.summary.refundPolicy, safeHttpUrl(merchant.links.refundPolicy)],
+      [labels.summary.privacy, safeHttpUrl(merchant.links.privacy)],
+    ] as const
+  ).filter((link): link is [string, string] => link[1] !== null);
   return (
     <div className="tuwa-scanlines novapay:flex novapay:flex-col novapay:gap-1 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-primary)] novapay:px-3 novapay:py-2.5 novapay:text-[11px] novapay:leading-snug novapay:text-[var(--tuwa-text-secondary)]">
       {seller?.legalName && (

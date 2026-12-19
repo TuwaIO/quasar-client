@@ -11,7 +11,7 @@
  * addresses then name the payout wallet that signed the record, since the address itself is new for every invoice.
  */
 
-import type { CheckoutQuote } from './types';
+import type { CheckoutQuote, TransferAuthorizationTypedData } from './types';
 
 /**
  * A receiving wallet's signed word that it takes the payments of a Quasar app on the networks it names. Every field is
@@ -104,8 +104,8 @@ export type PayeeVerifier = (params: {
  * the record's signature is its payout wallet's, an ordinary wallet's. The EVM adapter of `@tuwaio/nova-payments` does it.
  *
  * @param params - The invoice's address of the quote, the address of its instructions and the network (CAIP-2).
- * @returns Whether both hold, or `null` when this page cannot check them (no EVM adapter): the record is matched, the
- *   rest not checked (`signed: false`).
+ * @returns Whether both hold, or `null` when this page cannot check them (no EVM adapter): `checkQuotePayee` refuses
+ *   an unverified invoice address (`payee_unverified`).
  */
 export type InvoiceAddressVerifier = (params: {
   invoiceAddress: CheckoutInvoiceAddress;
@@ -118,8 +118,8 @@ export interface PayeeOptions {
   /** Checks the signature of the payout record. Without it the signature is not checked (`signed: false`). */
   verify?: PayeeVerifier;
   /**
-   * Checks an invoice's own address against its meta-address record. Without it the address is not checked
-   * (`signed: false`).
+   * Checks an invoice's own address against its meta-address record. Required whenever `quote.invoiceAddress` is
+   * present: without a positive cryptographic verification, `checkQuotePayee` fails closed (`payee_unverified`).
    */
   verifyInvoiceAddress?: InvoiceAddressVerifier;
   /**
@@ -128,6 +128,11 @@ export interface PayeeOptions {
    * its meta-address record must be among them. EVM addresses in any letter case.
    */
   addresses?: readonly string[];
+  /**
+   * When given, the payout or meta-address record's `app` must equal this app ID, preventing a signed record of one
+   * app from being replayed on another.
+   */
+  app?: string;
 }
 
 /**
@@ -171,8 +176,14 @@ export const PAYOUT_LINK_KEY = 'payout';
  */
 export function withPayoutAddresses(payUrl: string, addresses: readonly string[]): string {
   if (addresses.length === 0) return payUrl;
+  const at = payUrl.indexOf('#');
+  const base = at === -1 ? payUrl : payUrl.slice(0, at);
+  const params = new URLSearchParams(at === -1 ? '' : payUrl.slice(at + 1));
+  // Remove any pre-existing payout entries instead of appending so an earlier fragment entry cannot override the pins
+  params.delete(PAYOUT_LINK_KEY);
+  const rest = params.toString();
   const pins = `${PAYOUT_LINK_KEY}=${addresses.map((address) => encodeURIComponent(address)).join(',')}`;
-  return payUrl.includes('#') ? `${payUrl}&${pins}` : `${payUrl}#${pins}`;
+  return `${base}#${rest ? `${rest}&${pins}` : pins}`;
 }
 
 /**
@@ -180,16 +191,37 @@ export function withPayoutAddresses(payUrl: string, addresses: readonly string[]
  *
  * @param hashOrUrl - The fragment (`location.hash`, with or without `#`) or the whole link.
  * @returns The addresses, or `undefined` when the link pins none.
+ * @throws {Error} When the fragment contains multiple conflicting `payout` parameters.
  */
 export function payoutAddressesOf(hashOrUrl: string): string[] | undefined {
   const at = hashOrUrl.indexOf('#');
+  // Without a '#' fragment, a full URL, path, or query string carries no fragment pins: never parse query parameters
+  // such as '?x=1&payout=...' as fragment payout pins.
+  if (
+    at === -1 &&
+    (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(hashOrUrl) || hashOrUrl.startsWith('/') || hashOrUrl.startsWith('?'))
+  ) {
+    return undefined;
+  }
   const fragment = at === -1 ? hashOrUrl : hashOrUrl.slice(at + 1);
-  const addresses = new URLSearchParams(fragment)
-    .get(PAYOUT_LINK_KEY)
-    ?.split(',')
-    .map((address) => address.trim())
-    .filter(Boolean);
-  return addresses?.length ? addresses : undefined;
+  const values = new URLSearchParams(fragment).getAll(PAYOUT_LINK_KEY);
+  if (values.length === 0) return undefined;
+  const parsed = values.map((value) =>
+    value
+      .split(',')
+      .map((address) => address.trim())
+      .filter(Boolean),
+  );
+  if (parsed.length > 1) {
+    // Fail closed on conflicting duplicates instead of taking the first entry or dropping pinning
+    const canonicalOf = (list: string[]) =>
+      list.map((address) => (EVM_ADDRESS.test(address) ? address.toLowerCase() : address)).join(',');
+    const expected = canonicalOf(parsed[0]);
+    if (parsed.some((list) => canonicalOf(list) !== expected)) {
+      throw new Error('Conflicting payout address parameters in payment link fragment');
+    }
+  }
+  return parsed[0].length ? parsed[0] : undefined;
 }
 
 /** The first line of the signed text. */
@@ -245,37 +277,285 @@ export function metaAddressRecordText(record: MetaAddressRecord): string {
 /** Whether two addresses of a family are one: EVM addresses without regard to case, Solana addresses exactly. */
 const sameAddress = (evm: boolean, a: string, b: string) => (evm ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-/** The selector of ERC-20 `transfer(address,uint256)`. */
-const ERC20_TRANSFER = '0xa9059cbb';
+/** 20-byte EVM address in hexadecimal form. */
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
-/** The recipient of a paymaster call: the address of an ERC-20 `transfer` of the token, else the target of a plain value transfer. */
-function callRecipient(call: { to: string; value: string; data: string }, token: string): string | null {
-  const data = call.data.toLowerCase();
-  if (token === 'native') return data === '0x' || data === '' ? call.to : null;
-  if (!sameAddress(true, call.to, token)) return null;
-  if (!data.startsWith(ERC20_TRANSFER) || data.length !== 138) return null;
-  return `0x${data.slice(34, 74)}`;
+/** 32-byte hexadecimal value (EIP-3009 nonce). */
+const BYTES32_HEX = /^0x[0-9a-fA-F]{64}$/;
+
+/** Unsigned base-10 integer string. */
+const UINT_DECIMAL = /^\d+$/;
+
+/** Maximum value of an unsigned 256-bit integer. */
+const MAX_UINT256 = (1n << 256n) - 1n;
+
+/** Exact EIP-712 domain field list emitted for EIP-3009 authorizations. */
+const EIP712_DOMAIN_FIELDS = [
+  { name: 'name', type: 'string' },
+  { name: 'version', type: 'string' },
+  { name: 'chainId', type: 'uint256' },
+  { name: 'verifyingContract', type: 'address' },
+] as const;
+
+/** Exact EIP-712 primary type field list for EIP-3009 `TransferWithAuthorization`. */
+const TRANSFER_WITH_AUTHORIZATION_FIELDS = [
+  { name: 'from', type: 'address' },
+  { name: 'to', type: 'address' },
+  { name: 'value', type: 'uint256' },
+  { name: 'validAfter', type: 'uint256' },
+  { name: 'validBefore', type: 'uint256' },
+  { name: 'nonce', type: 'bytes32' },
+] as const;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean => {
+  const actual = Object.keys(value);
+  return actual.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+};
+
+const matchesTypedFields = (value: unknown, expected: readonly { name: string; type: string }[]): boolean =>
+  Array.isArray(value) &&
+  value.length === expected.length &&
+  expected.every((field, index) => {
+    const entry = value[index];
+    return (
+      isRecord(entry) && hasExactKeys(entry, ['name', 'type']) && entry.name === field.name && entry.type === field.type
+    );
+  });
+
+const parseUint256Decimal = (value: unknown): bigint | null => {
+  if (typeof value !== 'string' || !UINT_DECIMAL.test(value)) return null;
+  const parsed = BigInt(value);
+  return parsed <= MAX_UINT256 ? parsed : null;
+};
+
+const parseChainId = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : null;
+  if (typeof value === 'string' && UINT_DECIMAL.test(value)) {
+    const parsed = BigInt(value);
+    return parsed > 0n && parsed <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(parsed) : null;
+  }
+  return null;
+};
+
+/** Expected bindings for validating an EIP-3009 `TransferWithAuthorization` typed-data payload. */
+export interface TransferAuthorizationExpectation {
+  /** Expected EVM chain ID in `domain.chainId`. */
+  chainId?: number;
+  /** Expected ERC-20 token contract address in `domain.verifyingContract`. */
+  verifyingContract?: string;
+  /** Expected payer address in `message.from`. */
+  from?: string;
+  /** Expected recipient address in `message.to`. */
+  to?: string;
+  /** Expected transfer amount in token base units in `message.value`. */
+  value?: string;
 }
 
-/** The recipient of a Solana Pay transfer request (`solana:<recipient>?…`). */
-function solanaPayRecipient(url: string): string | null {
-  if (!url.startsWith('solana:')) return null;
-  const path = url.slice('solana:'.length).split('?')[0];
+/**
+ * Checks that an EIP-712 payload is strictly a `TransferWithAuthorization` (EIP-3009) with the canonical
+ * `EIP712Domain` and `TransferWithAuthorization` schemas, no extra types or fields, well-typed values, and exact
+ * matches against every expected binding.
+ *
+ * A wallet signs the entire typed-data structure: checking only `message.to` allows substituting another primary type
+ * (such as `Permit` with an ignored `to` field), altering the chain or token domain, or inflating the signed amount.
+ *
+ * @param typedData - The EIP-712 typed-data object to inspect.
+ * @param expected - Optional bindings (chain ID, token contract, payer, recipient, base-unit amount) to require.
+ * @returns `true` when the payload matches the strict schema and every provided binding; `false` otherwise.
+ */
+export function isValidTransferAuthorization(
+  typedData: unknown,
+  expected: TransferAuthorizationExpectation = {},
+): typedData is TransferAuthorizationTypedData {
+  if (!isRecord(typedData)) return false;
+  if (typedData.primaryType !== 'TransferWithAuthorization') return false;
+
+  const { types, domain, message } = typedData;
+  if (!isRecord(types) || !hasExactKeys(types, ['EIP712Domain', 'TransferWithAuthorization'])) return false;
+  if (!matchesTypedFields(types.EIP712Domain, EIP712_DOMAIN_FIELDS)) return false;
+  if (!matchesTypedFields(types.TransferWithAuthorization, TRANSFER_WITH_AUTHORIZATION_FIELDS)) return false;
+
+  if (!isRecord(domain) || !hasExactKeys(domain, ['name', 'version', 'chainId', 'verifyingContract'])) return false;
+  if (typeof domain.name !== 'string' || domain.name.length === 0) return false;
+  if (typeof domain.version !== 'string' || domain.version.length === 0) return false;
+  const chainId = parseChainId(domain.chainId);
+  if (chainId === null) return false;
+  if (expected.chainId !== undefined && chainId !== expected.chainId) return false;
+  if (typeof domain.verifyingContract !== 'string' || !EVM_ADDRESS.test(domain.verifyingContract)) return false;
+  if (
+    expected.verifyingContract !== undefined &&
+    !sameAddress(true, domain.verifyingContract, expected.verifyingContract)
+  ) {
+    return false;
+  }
+
+  if (!isRecord(message) || !hasExactKeys(message, ['from', 'to', 'value', 'validAfter', 'validBefore', 'nonce'])) {
+    return false;
+  }
+  if (typeof message.from !== 'string' || !EVM_ADDRESS.test(message.from)) return false;
+  if (expected.from !== undefined && !sameAddress(true, message.from, expected.from)) return false;
+  if (typeof message.to !== 'string' || !EVM_ADDRESS.test(message.to)) return false;
+  if (expected.to !== undefined && !sameAddress(true, message.to, expected.to)) return false;
+
+  const value = parseUint256Decimal(message.value);
+  const validAfter = parseUint256Decimal(message.validAfter);
+  const validBefore = parseUint256Decimal(message.validBefore);
+  if (value === null || validAfter === null || validBefore === null || validBefore <= validAfter) return false;
+  if (expected.value !== undefined) {
+    const expectedValue = parseUint256Decimal(expected.value);
+    if (expectedValue === null || value !== expectedValue) return false;
+  }
+  if (typeof message.nonce !== 'string' || !BYTES32_HEX.test(message.nonce)) return false;
+
+  return true;
+}
+
+/** Extracts an EVM address from a bound quote payer (CAIP-10 or raw address); `undefined` if unbound, `null` if invalid. */
+function evmAddressOfPayer(payer: string | null | undefined): string | null | undefined {
+  if (payer === null || payer === undefined) return undefined;
+  if (typeof payer !== 'string') return null;
+  if (EVM_ADDRESS.test(payer)) return payer;
+  if (payer.startsWith('eip155:')) {
+    const parts = payer.split(':');
+    return parts.length === 3 && EVM_ADDRESS.test(parts[2]) ? parts[2] : null;
+  }
+  return null;
+}
+
+/** The selector of ERC-20 `transfer(address,uint256)` followed by two 32-byte words. */
+const ERC20_TRANSFER_CALLDATA = /^0xa9059cbb([0-9a-f]{24})([0-9a-f]{40})([0-9a-f]{64})$/;
+
+/** Twelve zero bytes of ABI padding required ahead of a 20-byte address word. */
+const ZERO_ADDRESS_PADDING = '0'.repeat(24);
+
+/** Unsigned hex quantity (`0x…`) as serialized for ERC-7677 paymaster call values. */
+const UINT_HEX = /^0x[0-9a-fA-F]+$/;
+
+/** Plain unsigned decimal string without sign or exponent (Solana Pay `amount`). */
+const UNSIGNED_DECIMAL = /^\d+(?:\.\d+)?$/;
+
+const parseUint256Quantity = (value: unknown): bigint | null => {
+  if (typeof value !== 'string') return null;
+  if (!UINT_DECIMAL.test(value) && !UINT_HEX.test(value)) return null;
+  const parsed = BigInt(value);
+  return parsed <= MAX_UINT256 ? parsed : null;
+};
+
+const decimalToBaseUnits = (value: string, decimals: number): bigint | null => {
+  if (!UNSIGNED_DECIMAL.test(value) || !Number.isSafeInteger(decimals) || decimals < 0 || decimals > 77) return null;
+  const [whole, fraction = ''] = value.split('.');
+  if (fraction.length > decimals) return null;
+  return BigInt(whole + fraction.padEnd(decimals, '0'));
+};
+
+/**
+ * The recipient of a paymaster call, after checking its target, selector, zero ABI padding, `value`, and transfer
+ * amount against the quote's instructions; `null` if any field disagrees or is malformed.
+ */
+function callRecipient(call: unknown, token: string, expectedAmount: bigint): string | null {
+  if (!isRecord(call) || typeof call.to !== 'string' || typeof call.data !== 'string') return null;
+  const value = parseUint256Quantity(call.value);
+  if (value === null) return null;
+  const data = call.data.toLowerCase();
+  if (token === 'native') {
+    if (data !== '0x' && data !== '') return null;
+    return value === expectedAmount && EVM_ADDRESS.test(call.to) ? call.to : null;
+  }
+  if (!sameAddress(true, call.to, token)) return null;
+  // An ERC-20 transfer must not also attach native value
+  if (value !== 0n) return null;
+  const match = ERC20_TRANSFER_CALLDATA.exec(data);
+  if (!match) return null;
+  const [, padding, recipientHex, amountHex] = match;
+  // Require strict zero upper-12-byte ABI padding on the encoded address word
+  if (padding !== ZERO_ADDRESS_PADDING) return null;
+  if (BigInt(`0x${amountHex}`) !== expectedAmount) return null;
+  return `0x${recipientHex}`;
+}
+
+/**
+ * The recipient of a Solana Pay transfer request (`solana:<recipient>?…`), after validating that `amount`,
+ * `spl-token`, and `reference` each match the quote instructions with no duplicates.
+ */
+function solanaPayRecipient(
+  url: string,
+  expected: { token: string; amount: bigint; decimals: number; reference: string },
+): string | null {
+  if (typeof url !== 'string' || !url.startsWith('solana:') || url.includes('#')) return null;
+  if (typeof expected.token !== 'string' || typeof expected.reference !== 'string') return null;
+  const rest = url.slice('solana:'.length);
+  const queryAt = rest.indexOf('?');
+  if (queryAt === -1 || rest.indexOf('?', queryAt + 1) !== -1) return null;
+  let recipient: string;
   try {
-    return decodeURIComponent(path);
+    recipient = decodeURIComponent(rest.slice(0, queryAt));
   } catch {
     return null;
   }
+  const params = new URLSearchParams(rest.slice(queryAt + 1));
+  const amounts = params.getAll('amount');
+  if (amounts.length !== 1) return null;
+  if (decimalToBaseUnits(amounts[0], expected.decimals) !== expected.amount) return null;
+
+  const tokens = params.getAll('spl-token');
+  if (expected.token === 'native') {
+    if (tokens.length !== 0) return null;
+  } else if (tokens.length !== 1 || tokens[0] !== expected.token) {
+    return null;
+  }
+
+  const references = params.getAll('reference');
+  if (!expected.reference || references.length !== 1 || references[0] !== expected.reference) return null;
+
+  return recipient;
 }
 
 /** The places of a quote's receiving address other than its instructions, each read as an address. */
-function otherPlaces(quote: CheckoutQuote): (string | null)[] {
+function otherPlaces(quote: CheckoutQuote, expectedAmount: bigint): (string | null)[] {
   const { instructions } = quote;
-  if (instructions.family === 'solana') return [solanaPayRecipient(instructions.solanaPayUrl)];
+  if (instructions.family === 'solana') {
+    return [
+      solanaPayRecipient(instructions.solanaPayUrl, {
+        token: instructions.token,
+        amount: expectedAmount,
+        decimals: instructions.decimals,
+        reference: instructions.reference,
+      }),
+    ];
+  }
   const places: (string | null)[] = [];
-  const authorization = quote.gasless?.relay?.typedData.message;
-  if (authorization) places.push(typeof authorization.to === 'string' ? authorization.to : null);
-  for (const call of quote.gasless?.paymaster?.calls ?? []) places.push(callRecipient(call, instructions.token));
+  const relay = quote.gasless?.relay;
+  if (relay !== undefined) {
+    const boundPayer = evmAddressOfPayer(quote.payer);
+    if (
+      instructions.token !== 'native' &&
+      boundPayer !== null &&
+      isValidTransferAuthorization(relay?.typedData, {
+        chainId: instructions.chainId,
+        verifyingContract: instructions.token,
+        to: instructions.to,
+        value: instructions.amount,
+        from: boundPayer,
+      })
+    ) {
+      places.push(relay.typedData.message.to);
+    } else {
+      places.push(null);
+    }
+  }
+  const paymaster = quote.gasless?.paymaster;
+  if (paymaster !== undefined) {
+    // A sponsored quote executes exactly one transfer call: empty or extra calls could drop or duplicate a debit
+    const calls = paymaster?.calls;
+    if (!Array.isArray(calls) || calls.length !== 1) {
+      places.push(null);
+    } else {
+      places.push(callRecipient(calls[0], instructions.token, expectedAmount));
+    }
+  }
   return places;
 }
 
@@ -293,37 +573,68 @@ function otherPlaces(quote: CheckoutQuote): (string | null)[] {
  *
  * @param quote - The quote.
  * @param options - The verifier of the signature and the pinned addresses.
- * @returns What the check found. A verifier that throws counts as `payee_unverified`; one that answers `null` (it
- *   cannot check the network's family) leaves the signature unchecked (`signed: false`).
+ * @returns What the check found. A verifier that throws counts as `payee_unverified`; for `quote.payee`, a verifier
+ *   that answers `null` leaves the signature unchecked (`signed: false`) while still enforcing `addresses` against
+ *   `instructions.to`. For `quote.invoiceAddress`, a missing verifier or a `null` answer fails closed
+ *   (`payee_unverified`).
  */
 export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOptions = {}): Promise<PayeeCheckResult> {
+  if (!isRecord(quote) || !isRecord(quote.instructions)) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
   const { instructions } = quote;
   const evm = instructions.family === 'eip155';
   const address = instructions.to;
+  if (typeof address !== 'string' || !address) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
   const chainId = evm ? `eip155:${instructions.chainId}` : instructions.chainId;
-  if (otherPlaces(quote).some((place) => place === null || !sameAddress(evm, place, address))) {
+  // The UI displays quote.amountToSend, decimals, and symbol while adapters execute instructions.amount
+  const expectedAmount = parseUint256Decimal(instructions.amount);
+  if (
+    expectedAmount === null ||
+    quote.amountToSend !== instructions.amount ||
+    quote.decimals !== instructions.decimals ||
+    quote.symbol !== instructions.symbol
+  ) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
+  if (otherPlaces(quote, expectedAmount).some((place) => place === null || !sameAddress(evm, place, address))) {
     return { status: 'refused', reason: 'payee_mismatch' };
   }
   const pinned = options.addresses ?? [];
   const own = quote.invoiceAddress;
   if (own) {
+    if (!isRecord(own) || !isRecord(own.record)) {
+      return { status: 'refused', reason: 'payee_mismatch' };
+    }
     const { record } = own;
-    if (!evm || record.type !== 'meta-address' || record.version !== 2 || !record.chains.includes(chainId)) {
+    if (
+      !evm ||
+      record.type !== 'meta-address' ||
+      record.version !== 2 ||
+      typeof record.address !== 'string' ||
+      !Array.isArray(record.chains) ||
+      (options.app !== undefined && record.app !== options.app) ||
+      !record.chains.includes(chainId)
+    ) {
       return { status: 'refused', reason: 'payee_mismatch' };
     }
     // The address is new for every invoice: the pins name the payout wallet whose keys it comes from
     if (pinned.length > 0 && !pinned.some((pin) => sameAddress(true, pin, record.address))) {
       return { status: 'refused', reason: 'payee_not_pinned' };
     }
-    if (!options.verifyInvoiceAddress) return { status: 'verified', signed: false };
+    // Fail closed whenever an invoice-specific address cannot be cryptographically verified: without checking both
+    // the meta-address signature and stealth derivation, an untrusted server could pair a forged record naming a
+    // pinned payout address with an arbitrary instructions.to recipient.
+    if (!options.verifyInvoiceAddress) return { status: 'refused', reason: 'payee_unverified' };
     let holds: boolean | null;
     try {
       holds = await options.verifyInvoiceAddress({ invoiceAddress: own, address, chainId });
     } catch {
       return { status: 'refused', reason: 'payee_unverified' };
     }
-    if (holds === null) return { status: 'verified', signed: false };
-    return holds ? { status: 'verified', signed: true } : { status: 'refused', reason: 'payee_unverified' };
+    return holds === true ? { status: 'verified', signed: true } : { status: 'refused', reason: 'payee_unverified' };
   }
   if (pinned.length > 0 && !pinned.some((pin) => sameAddress(evm, pin, address))) {
     return { status: 'refused', reason: 'payee_not_pinned' };
@@ -331,8 +642,20 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
   const { payee } = quote;
   if (payee === undefined) return { status: 'verified', signed: false };
   if (payee === null) return { status: 'refused', reason: 'payee_unsigned' };
+  if (!isRecord(payee) || !isRecord(payee.record)) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
   const { record } = payee;
-  if (record.type !== 'address' || !record.chains.includes(chainId) || !sameAddress(evm, record.address, address)) {
+  // Require canonical payout record version 1 and, when pinned by the caller, an exact app ID match
+  if (
+    record.version !== 1 ||
+    record.type !== 'address' ||
+    typeof record.address !== 'string' ||
+    !Array.isArray(record.chains) ||
+    (options.app !== undefined && record.app !== options.app) ||
+    !record.chains.includes(chainId) ||
+    !sameAddress(evm, record.address, address)
+  ) {
     return { status: 'refused', reason: 'payee_mismatch' };
   }
   if (!options.verify) return { status: 'verified', signed: false };

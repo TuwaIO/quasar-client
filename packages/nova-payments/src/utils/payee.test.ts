@@ -80,13 +80,34 @@ describe('handOffPayUrl', () => {
     expect(handOffPayUrl(PAY_URL, [EVM])).toBe(`${PAY_URL}#payout=${EVM}`);
   });
 
-  it('keeps a link with pins of its own, a checkout without pins and a missing link as they are', () => {
-    const pinned = `${PAY_URL}#payout=0x0000000000000000000000000000000000000001`;
-    expect(handOffPayUrl(pinned, [EVM])).toBe(pinned);
+  it('replaces any existing payout pins with the checkout pins and preserves other fragment params', () => {
+    const other = '0x0000000000000000000000000000000000000001';
+    expect(handOffPayUrl(`${PAY_URL}#payout=${other}`, [EVM])).toBe(`${PAY_URL}#payout=${EVM}`);
+    expect(handOffPayUrl(`${PAY_URL}#payout=${other}&lang=uk&payout=${EVM}`, [EVM])).toBe(
+      `${PAY_URL}#lang=uk&payout=${EVM}`,
+    );
+  });
+
+  it('keeps a checkout without pins and a missing link as they are', () => {
     expect(handOffPayUrl(PAY_URL, undefined)).toBe(PAY_URL);
     expect(handOffPayUrl(PAY_URL, [])).toBe(PAY_URL);
     expect(handOffPayUrl(null, [EVM])).toBeNull();
     expect(handOffPayUrl(undefined, [EVM])).toBeUndefined();
+  });
+
+  it('rejects non-http(s) payUrl values to prevent direct payment URI or script smuggling', () => {
+    for (const unsafe of [
+      `ethereum:${EVM}@8453?value=1000000`,
+      'solana:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM?amount=1',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      '//evil.example/pay/tok',
+      '/pay/tok',
+      `https://pay.example/pay/\ntok`,
+    ]) {
+      expect(handOffPayUrl(unsafe, [EVM])).toBeNull();
+      expect(handOffPayUrl(unsafe, undefined)).toBeNull();
+    }
   });
 });
 

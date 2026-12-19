@@ -398,8 +398,8 @@ function sameText(a: string, b: string): boolean {
  * `sentAt`, set on every attempt; a transaction webhook of an engine that sends no `sentAt` has only `timestamp`, in
  * seconds, set when the webhook was created and reused by its retries.
  */
-function sendTime(event: QuasarWebhook): { field: 'sentAt' | 'timestamp'; time: number } {
-  if (isPaymentWebhookEvent(event) || event.sentAt != null) {
+function sendTime(event: QuasarWebhook | WebhookTestEvent): { field: 'sentAt' | 'timestamp'; time: number } {
+  if (isPaymentWebhookEvent(event) || isWebhookTestEvent(event) || event.sentAt != null) {
     return { field: 'sentAt', time: typeof event.sentAt === 'string' ? Date.parse(event.sentAt) : NaN };
   }
   const { timestamp } = event;
@@ -415,7 +415,7 @@ function sendTime(event: QuasarWebhook): { field: 'sentAt' | 'timestamp'; time: 
  * @param event - A body returned by {@link verifyWebhook}.
  * @returns `true` for a payment event.
  */
-export function isPaymentWebhookEvent(event: QuasarWebhook): event is PaymentWebhookEvent {
+export function isPaymentWebhookEvent(event: QuasarWebhook | WebhookTestEvent): event is PaymentWebhookEvent {
   return (event as PaymentWebhookEvent).apiVersion === PAYMENT_WEBHOOK_VERSION;
 }
 
@@ -473,13 +473,17 @@ export function isWebhookTestEvent(event: unknown): event is WebhookTestEvent {
  * }
  * ```
  */
-export async function verifyWebhook(params: VerifyWebhookParams): Promise<QuasarWebhook> {
+export async function verifyWebhook(params: VerifyWebhookParams): Promise<QuasarWebhook | WebhookTestEvent> {
   const { body, signature, secret, toleranceSeconds = DEFAULT_TOLERANCE_SECONDS, now = new Date() } = params;
   if (
     toleranceSeconds !== false &&
     (typeof toleranceSeconds !== 'number' || !Number.isFinite(toleranceSeconds) || toleranceSeconds <= 0)
   ) {
     throw new QuasarWebhookError('invalid_options', 'toleranceSeconds must be a finite number above 0, or false');
+  }
+  // An invalid Date yields NaN in Math.abs(NaN - time) > limit (false), which would silently bypass replay checks
+  if (toleranceSeconds !== false && (!(now instanceof Date) || !Number.isFinite(now.getTime()))) {
+    throw new QuasarWebhookError('invalid_options', 'now must be a valid Date');
   }
   if (!secret) throw new QuasarWebhookError('missing_secret', 'No signing secret to verify the webhook with');
   if (!signature)
@@ -501,7 +505,7 @@ export async function verifyWebhook(params: VerifyWebhookParams): Promise<Quasar
     throw new QuasarWebhookError('invalid_body', 'The body is not a webhook');
   }
 
-  const event = parsed as QuasarWebhook;
+  const event = parsed as QuasarWebhook | WebhookTestEvent;
   if (toleranceSeconds !== false) {
     const { field, time } = sendTime(event);
     if (Number.isNaN(time)) throw new QuasarWebhookError('stale', `The event carries no valid send time (${field})`);

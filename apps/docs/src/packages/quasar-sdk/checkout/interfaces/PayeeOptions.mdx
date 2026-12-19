@@ -22,6 +22,17 @@ its meta-address record must be among them. EVM addresses in any letter case.
 
 ***
 
+### app?
+
+> `optional` **app?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:135](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L135)
+
+When given, the payout or meta-address record's `app` must equal this app ID, preventing a signed record of one
+app from being replayed on another.
+
+***
+
 ### verify?
 
 > `optional` **verify?**: [`PayeeVerifier`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payeeverifier--docs)
@@ -38,5 +49,5 @@ Checks the signature of the payout record. Without it the signature is not check
 
 Defined in: [quasar-sdk/src/checkout/payee.ts:124](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L124)
 
-Checks an invoice's own address against its meta-address record. Without it the address is not checked
-(`signed: false`).
+Checks an invoice's own address against its meta-address record. Required whenever `quote.invoiceAddress` is
+present: without a positive cryptographic verification, `checkQuotePayee` fails closed (`payee_unverified`).

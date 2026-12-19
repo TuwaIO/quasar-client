@@ -56,7 +56,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // -------------------------------------------------------------------------
   // Enums and shared parts
   // -------------------------------------------------------------------------
-  const Currency = z.enum(['USD', 'EUR']).openapi('PaymentsCurrency', { description: 'Fiat currency.' });
+  const Currency = z.enum(['USD', 'EUR', 'UAH']).openapi('PaymentsCurrency', { description: 'Fiat currency.' });
   const Locale = z
     .enum(['en', 'uk', 'zh-CN', 'es', 'it', 'de'])
     .openapi('InvoiceLocale', { description: 'Language of the invoice, its documents and emails.' });
@@ -2275,6 +2275,67 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         400: invalid(),
         ...checkoutErrors,
         403: refused(`\`payments_disabled\`; ${SELLER_CLOSED}.`),
+      },
+    },
+  );
+  // Relays read-only JSON-RPC calls for the checkout page through the app's configured RPC endpoints.
+  const CheckoutRpcRequestSchema = z.object({
+    jsonrpc: z.literal('2.0'),
+    id: z.union([z.string(), z.number(), z.null()]).optional(),
+    method: z.string().openapi({ description: 'Allowed read-only EVM or Solana JSON-RPC method.' }),
+    params: z.array(z.unknown()).optional().openapi({ description: 'Positional JSON-RPC parameters.' }),
+  });
+  const CheckoutRpcResponseSchema = z.record(z.string(), z.unknown()).openapi('CheckoutRpcResponse', {
+    description:
+      'JSON-RPC 2.0 response (`{ jsonrpc, id, result }` or `{ jsonrpc, id, error }`). Solana integers above `2^53` are serialized as exact JSON numbers.',
+  });
+  checkout(
+    'post',
+    '/rpc/{chain}',
+    'Relay a read-only JSON-RPC call',
+    "Forwards a single read-only JSON-RPC 2.0 request for a network enabled on the invoice through the app's configured RPC providers so the buyer's browser makes no direct third-party RPC calls and no provider keys reach the page. Batch arrays, write/sign/subscribe methods, contracts or wallets outside the invoice scope, state/block overrides, `eth_getLogs` ranges over 2,000 blocks, and `getMultipleAccounts` calls over 10 accounts are refused.",
+    {
+      request: {
+        params: tokenParam.extend({
+          chain: z.string().openapi({
+            description:
+              'CAIP-2 chain ID of a network enabled for this invoice (for example `eip155:8453` or `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`).',
+          }),
+        }),
+        body: json(CheckoutRpcRequestSchema),
+      },
+      responses: {
+        200: {
+          description: 'JSON-RPC 2.0 result or upstream node JSON-RPC error.',
+          ...json(CheckoutRpcResponseSchema),
+        },
+        400: {
+          description:
+            'JSON-RPC 2.0 error (`-32600` or `-32602`): batch request, invalid JSON-RPC payload, non-array `params`, out-of-bounds `eth_getLogs` filter, or more than 10 accounts in `getMultipleAccounts`.',
+          ...json(CheckoutRpcResponseSchema),
+        },
+        403: {
+          description:
+            'JSON-RPC 2.0 error (`-32600`, `-32601`, or `-32602`) for a disallowed method, network, contract, or override; or `PaymentsError` (`origin_not_allowed`, `payments_disabled`).',
+          content: { 'application/json': { schema: z.union([CheckoutRpcResponseSchema, PaymentsError]) } },
+        },
+        404: refused('`checkout_not_found`: a wrong or replaced token.'),
+        409: {
+          description: 'JSON-RPC 2.0 error (`-32603`): the app has no RPC endpoint configured for this network.',
+          ...json(CheckoutRpcResponseSchema),
+        },
+        413: {
+          description: 'JSON-RPC 2.0 error (`-32600`): the request exceeds the checkout RPC size limit.',
+          ...json(CheckoutRpcResponseSchema),
+        },
+        429: refused(
+          '`rate_limited`: 300 reads a minute per payment link, 600 a minute per client address, or 5,000 a minute per app by default.',
+        ),
+        502: {
+          description:
+            'JSON-RPC 2.0 error (`-32603`): no upstream RPC provider answered, or the response exceeded 1 MiB.',
+          ...json(CheckoutRpcResponseSchema),
+        },
       },
     },
   );

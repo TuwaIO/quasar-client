@@ -35,12 +35,13 @@ const SUCCESS = 'https://shop.example/billing';
 function paid(
   display: CheckoutContextValue['display'],
   autoReturnSeconds: number,
-  options: { openedPaid?: boolean } = {},
+  options: { openedPaid?: boolean; successUrl?: string | null } = {},
 ) {
   autoReturn.seconds = [];
+  const target = options.successUrl === undefined ? SUCCESS : options.successUrl;
   const checkout = {
     ...fixture.checkout,
-    invoice: { ...fixture.checkout.invoice, status: 'paid', successUrl: SUCCESS },
+    invoice: { ...fixture.checkout.invoice, status: 'paid', successUrl: target },
   } as typeof fixture.checkout;
   const close = vi.fn();
   ctx = fixture.checkoutContextValue(
@@ -55,7 +56,7 @@ function paid(
     },
   );
   const tree = render(PaidScreen, {});
-  const links = fixture.elements(tree).filter((element) => element.type === 'a' && element.props.href === SUCCESS);
+  const links = fixture.elements(tree).filter((element) => element.type === 'a' && element.props.href === target);
   return { tree, close, links };
 }
 
@@ -241,4 +242,12 @@ describe('the way back after paying', () => {
     expect(links).toHaveLength(1);
     expect(autoReturn.seconds).toContain(5);
   });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', '//evil.com'])(
+    'omits the return link when successUrl uses a disallowed scheme (%s)',
+    (badUrl) => {
+      const { links } = paid('page', 5, { successUrl: badUrl });
+      expect(links).toHaveLength(0);
+    },
+  );
 });

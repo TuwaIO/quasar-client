@@ -1,6 +1,11 @@
 import { delay, OrbitAdapter, toEvmChainId } from '@tuwaio/orbit-core';
 import { type EvmTransaction, TransactionTracker } from '@tuwaio/pulsar-core';
-import { metaAddressRecordText, type PaymentInstructions, payoutRecordText } from '@tuwaio/quasar-sdk/checkout';
+import {
+  isValidTransferAuthorization,
+  metaAddressRecordText,
+  type PaymentInstructions,
+  payoutRecordText,
+} from '@tuwaio/quasar-sdk/checkout';
 import {
   type Config,
   estimateFeesPerGas,
@@ -389,6 +394,10 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
 
     signTransferAuthorization: async ({ typedData, account }) => {
       await refuseSafe();
+      // Reject anything other than a canonical EIP-3009 TransferWithAuthorization bound to the signing account
+      if (!isValidTransferAuthorization(typedData, { from: account })) {
+        throw new PaymentWalletError('unsupported', 'The gasless authorization is not valid');
+      }
       // The wallet must be on the chain of the token's domain; the typed data is signed exactly as Quasar issued it
       const chainId = Number(typedData.domain.chainId);
       await onChain(chainId);
@@ -505,13 +514,14 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     explorerUrl: ({ chainId, txKey }) => {
       const chain = config.chains.find((item) => item.id === toEvmChainId(chainId));
       const url = chain?.blockExplorers?.default.url;
-      return url ? `${url}/tx/${txKey}` : undefined;
+      // Encode path segment so untrusted keys cannot alter the explorer path, query, or fragment
+      return url ? `${url}/tx/${encodeURIComponent(txKey)}` : undefined;
     },
 
     explorerAddressUrl: ({ chainId, address }) => {
       const chain = config.chains.find((item) => item.id === toEvmChainId(chainId));
       const url = chain?.blockExplorers?.default.url;
-      return url ? `${url}/address/${address}` : undefined;
+      return url ? `${url}/address/${encodeURIComponent(address)}` : undefined;
     },
 
     pulsarTransaction: ({ txKey, instructions, account, connectorType, title, description, payload }) => {

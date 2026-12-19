@@ -12,10 +12,12 @@ import {
   type PaymentWebhookEventType,
   type PaymentWebhookExcludedArrival,
   type PaymentWebhookUnmatchedTransfer,
+  type QuasarWebhook,
   QuasarWebhookError,
   verifyWebhook,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TEST_EVENT,
+  type WebhookTestEvent,
 } from '../index';
 
 const SECRET = 'whsec_test_1';
@@ -557,6 +559,17 @@ describe('the test event of an endpoint', () => {
     await expect(
       verifyWebhook({ body: fresh, signature: sign(fresh, 'whsec_other'), secret: SECRET, now: NOW }),
     ).rejects.toMatchObject({ code: 'invalid_signature' });
+  });
+
+  it('rejects an invalid Date passed as now with invalid_options instead of bypassing replay checks', async () => {
+    const staleBody = paymentEvent('2020-01-01T00:00:00.000Z');
+    await expect(
+      verifyWebhook({ body: staleBody, signature: sign(staleBody), secret: SECRET, now: new Date(Number.NaN) }),
+    ).rejects.toMatchObject({ code: 'invalid_options' });
+  });
+
+  it('includes WebhookTestEvent in the return type of verifyWebhook', () => {
+    expectTypeOf<Awaited<ReturnType<typeof verifyWebhook>>>().toEqualTypeOf<QuasarWebhook | WebhookTestEvent>();
   });
 
   it('is no test event for a payment event or a transaction webhook', () => {

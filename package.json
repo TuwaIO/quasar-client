@@ -5,6 +5,9 @@
   "author": "Oleksandr Tkach",
   "license": "Apache-2.0",
   "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=22"
+  },
   "description": "Monorepo for Quasar Client: the client side of the Quasar engine. The Quasar API client, the Nova Payments wallet-to-wallet checkout for React, and the Payments module of the TUWA SDK.",
   "scripts": {
     "build": "pnpm --filter \"./packages/**\" build",

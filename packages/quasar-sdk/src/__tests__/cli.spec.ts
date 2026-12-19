@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildListenRequest, DEFAULT_FORWARD_URL, handleSseMessage, parseArgs, parseEnvFile } from '../cli';
+import {
+  buildListenRequest,
+  DEFAULT_FORWARD_URL,
+  handleSseMessage,
+  parseArgs,
+  parseEnvFile,
+  resolveListenSecret,
+  sanitizeForTerminal,
+} from '../cli';
 
 describe('Quasar CLI - Webhook Local Dev Relay', () => {
   beforeEach(() => {
@@ -90,6 +98,7 @@ EMPTY_LINE=
         'Cache-Control': 'no-cache',
         'x-webhook-secret': 'whsec_abc+/=',
       });
+      expect(init.redirect).toBe('error');
     });
   });
 
@@ -139,6 +148,7 @@ EMPTY_LINE=
             txKey: '0xabc',
             status: 'Success',
           }),
+          signal: expect.any(AbortSignal),
         }),
       );
     });
@@ -161,6 +171,60 @@ EMPTY_LINE=
       ).resolves.not.toThrow();
 
       expect(mockFetch).toHaveBeenCalled();
+    });
+
+    it('returns revoked and stops without forwarding when the relay sends a revoked event', async () => {
+      const mockFetch = vi.fn();
+      globalThis.fetch = mockFetch;
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const result = await handleSseMessage('revoked', JSON.stringify({ endpointId: 'ep_1' }), DEFAULT_FORWARD_URL);
+
+      expect(result).toBe('revoked');
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('revoked'));
+    });
+
+    it('strips ANSI escape sequences and control characters before writing untrusted event data to the terminal', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      globalThis.fetch = mockFetch;
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const rawPayload = JSON.stringify({
+        deliveryId: 'del_ansi',
+        event: '\x1b[31mspoofed\x1b[0m\r\nFAKE',
+        timestamp: 1720000000,
+        data: { ok: true },
+        signature: 'sig',
+      });
+
+      await handleSseMessage('payload', rawPayload, 'http://localhost:3000/\x1b]0;evil\x07hook');
+
+      const logged = String(logSpy.mock.calls[0]?.[0] ?? '');
+      expect(logged).toContain('spoofedFAKE');
+      expect(logged).not.toContain('\x1b]0;evil');
+      expect(logged).not.toContain('\r');
+      expect(logged).not.toContain('\n');
+      expect(sanitizeForTerminal('\x1b[31mhi\x1b[0m\t\r\n\x07')).toBe('hi');
+    });
+  });
+
+  describe('resolveListenSecret', () => {
+    it('warns when --secret is passed on the command line and prefers environment variables when present', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        resolveListenSecret({ cliSecret: 'whsec_cli', processEnvSecret: 'whsec_env', fileEnvSecret: 'whsec_file' }),
+      ).toBe('whsec_env');
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('QUASAR_WEBHOOK_SECRET'));
+
+      warnSpy.mockClear();
+      expect(resolveListenSecret({ cliSecret: 'whsec_cli' })).toBe('whsec_cli');
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('--secret'));
+
+      warnSpy.mockClear();
+      expect(resolveListenSecret({ processEnvSecret: 'whsec_env' })).toBe('whsec_env');
+      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 });
