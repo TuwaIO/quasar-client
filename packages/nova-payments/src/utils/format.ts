@@ -14,7 +14,10 @@ import { formatBaseUnits } from '@tuwaio/orbit-core';
  */
 export function minorToDecimal(minor: string, digits = 2): string {
   const negative = minor.startsWith('-');
-  const units = (negative ? minor.slice(1) : minor).padStart(digits + 1, '0');
+  const raw = negative ? minor.slice(1) : minor;
+  // In JS `slice(0, -0)` returns `''` because `-0 === 0`; zero-decimal currencies have no fractional digits
+  if (digits <= 0) return `${negative ? '-' : ''}${raw || '0'}`;
+  const units = raw.padStart(digits + 1, '0');
   return `${negative ? '-' : ''}${units.slice(0, -digits)}.${units.slice(-digits)}`;
 }
 
@@ -31,11 +34,19 @@ const decimalSeparator = (locale: string) =>
  * @returns The formatted amount, for example `1,234.50` in English and `1.234,50` in German.
  */
 export function formatFiat(amount: string | number, locale: string): string {
-  // Exact for decimal strings of any size: invoice amounts have two decimals
-  const [whole = '0', fraction = ''] = (typeof amount === 'number' ? amount.toFixed(2) : amount.trim()).split('.');
-  const negative = whole.startsWith('-');
-  const grouped = new Intl.NumberFormat(locale).format(BigInt(negative ? whole.slice(1) : whole));
-  return `${negative ? '-' : ''}${grouped}${decimalSeparator(locale)}${fraction.padEnd(2, '0').slice(0, 2)}`;
+  // Exact BigInt decimal rounding to two minor digits avoids floating-point precision loss and rounds instead of truncating
+  const raw = typeof amount === 'number' ? amount.toFixed(2) : amount.trim();
+  const negative = raw.startsWith('-');
+  const unsigned = negative || raw.startsWith('+') ? raw.slice(1) : raw;
+  const [wholeStr = '0', fracStr = ''] = unsigned.split('.');
+  const whole = BigInt(wholeStr || '0');
+  const firstTwo = BigInt(fracStr.padEnd(2, '0').slice(0, 2));
+  const roundUp = fracStr.length > 2 && fracStr.charCodeAt(2) >= 53;
+  const totalCents = whole * 100n + firstTwo + (roundUp ? 1n : 0n);
+  const sign = negative && totalCents > 0n ? '-' : '';
+  const grouped = new Intl.NumberFormat(locale).format(totalCents / 100n);
+  const cents = (totalCents % 100n).toString().padStart(2, '0');
+  return `${sign}${grouped}${decimalSeparator(locale)}${cents}`;
 }
 
 /**

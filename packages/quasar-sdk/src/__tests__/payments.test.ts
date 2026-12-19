@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { type InvoiceDetails, Quasar, QuasarSDKError, type RefundParams } from '../index';
+import { type InvoiceDetails, type PaymentsCurrency, Quasar, QuasarSDKError, type RefundParams } from '../index';
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
@@ -671,5 +671,58 @@ describe('quasar.payments', () => {
         'payoutAddresses: "merchant.eth" is neither an EVM nor a Solana address',
       );
     });
+
+    it('deduplicates EVM payout addresses case-insensitively while keeping Solana case-sensitive', async () => {
+      const client = new Quasar({
+        secretKey: 'sk_test_1',
+        baseUrl: 'https://quasar.example',
+        payoutAddresses: [EVM, EVM.toLowerCase(), SOL],
+      });
+      fetchMock.mockResolvedValueOnce(json(INVOICE));
+      expect((await client.payments.getInvoice('inv_1')).payUrl).toBe(pinned);
+    });
+  });
+
+  it('includes UAH in PaymentsCurrency', () => {
+    expectTypeOf<'UAH'>().toExtend<PaymentsCurrency>();
+  });
+
+  it('sanitizes path traversal segments and separators in Content-Disposition filenames', async () => {
+    const file = (disposition: string) =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'application/pdf', 'content-disposition': disposition },
+      });
+
+    fetchMock
+      .mockResolvedValueOnce(file('attachment; filename="../../etc/passwd"'))
+      .mockResolvedValueOnce(file('attachment; filename="sub\\..\\invoice-1.pdf"'))
+      .mockResolvedValueOnce(file('attachment; filename=".."'))
+      .mockResolvedValueOnce(file('attachment; filename="../.."'))
+      .mockResolvedValueOnce(file('attachment; filename="dir/"'))
+      .mockResolvedValueOnce(file('attachment; filename="inv\t-1.pdf"'));
+
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('passwd');
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('invoice-1.pdf');
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBeNull();
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBeNull();
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBeNull();
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('inv-1.pdf');
+  });
+
+  it('sends Idempotency-Key on correctInvoice, replacePayLink, and refundUnmatchedTransfer when provided', async () => {
+    const checkout = { invoice: INVOICE, checkoutToken: 'tok_1', payUrl: INVOICE.payUrl };
+    fetchMock
+      .mockResolvedValueOnce(json({ ...checkout, replaced: { ...INVOICE, id: 'inv_0' } }))
+      .mockResolvedValueOnce(json(checkout))
+      .mockResolvedValueOnce(json({ refund: { id: 'rf_1' }, instructions: {} }));
+
+    await quasar.payments.correctInvoice('inv_0', { reason: 'Typo' } as never, { idempotencyKey: 'corr_1' });
+    await quasar.payments.replacePayLink('inv_1', { idempotencyKey: 'link_1' });
+    await quasar.payments.refundUnmatchedTransfer('ut_1', {}, { idempotencyKey: 'ut_ref_1' });
+
+    expect(sent(0).header('idempotency-key')).toBe('corr_1');
+    expect(sent(1).header('idempotency-key')).toBe('link_1');
+    expect(sent(2).header('idempotency-key')).toBe('ut_ref_1');
   });
 });

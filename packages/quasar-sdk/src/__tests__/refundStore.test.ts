@@ -937,4 +937,25 @@ describe('createRefundStore', () => {
       expect(keptRefundHandOver('ref_1', broken)).toBeNull();
     });
   });
+
+  it('submits to the explicit target refundId when the store switched to another refund while the wallet was open', async () => {
+    const secondRefund = { ...refund('requested'), id: 'ref_2', invoiceId: 'inv_2' };
+    const submit = vi.fn().mockResolvedValue(refund('submitted'));
+    const store = createRefundStore({
+      request: vi.fn().mockResolvedValueOnce(START).mockResolvedValueOnce({ ...START, refund: secondRefund }),
+      submit,
+      get: vi.fn().mockResolvedValue(refund('confirmed')),
+      handOverStorage: null,
+    });
+
+    await store.getState().start('inv_1');
+    await store.getState().start('inv_2');
+    expect(store.getState().refund?.id).toBe('ref_2');
+
+    const ok = await store.getState().submit({ txHash: '0xfirst', from: '0xmerchant' }, 'ref_1');
+    expect(ok).toBe(true);
+    expect(submit).toHaveBeenCalledWith('ref_1', { txHash: '0xfirst', from: '0xmerchant' });
+    expect(store.getState().refund?.id).toBe('ref_2');
+    expect(store.getState().phase).toBe('awaitingTransfer');
+  });
 });

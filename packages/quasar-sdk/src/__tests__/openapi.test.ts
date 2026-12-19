@@ -12,7 +12,11 @@ const TSX_BIN = join(REPO_ROOT, 'node_modules', '.bin', process.platform === 'wi
 
 let tempDir: string;
 let rawYaml: string;
-let spec: { info?: { description?: string }; paths?: Record<string, Record<string, unknown>> };
+let spec: {
+  info?: { description?: string };
+  paths?: Record<string, Record<string, unknown>>;
+  components?: { schemas?: Record<string, { enum?: string[] }> };
+};
 
 beforeAll(() => {
   tempDir = mkdtempSync(join(tmpdir(), 'quasar-openapi-test-'));
@@ -80,5 +84,9 @@ describe('generated Quasar OpenAPI specification', () => {
     expect(rpcOp?.responses).toHaveProperty('200');
     expect(rpcOp?.responses).toHaveProperty('413');
     expect(rpcOp?.responses).toHaveProperty('502');
+  });
+
+  it('includes UAH in the PaymentsCurrency OpenAPI schema', () => {
+    expect(spec.components?.schemas?.PaymentsCurrency?.enum).toEqual(['USD', 'EUR', 'UAH']);
   });
 });

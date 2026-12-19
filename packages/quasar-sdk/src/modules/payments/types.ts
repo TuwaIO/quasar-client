@@ -3,8 +3,8 @@
  * payment methods, as the Quasar engine takes and returns them.
  */
 
-/** Fiat currency of an invoice. */
-export type PaymentsCurrency = 'USD' | 'EUR';
+/** Fiat currency of an invoice (`UAH` is used for platform bank-transfer quota invoices; crypto checkouts use `USD` or `EUR`). */
+export type PaymentsCurrency = 'USD' | 'EUR' | 'UAH';
 
 /** Language of an invoice, its documents and its emails. */
 export type InvoiceLocale = 'en' | 'uk' | 'zh-CN' | 'es' | 'it' | 'de';

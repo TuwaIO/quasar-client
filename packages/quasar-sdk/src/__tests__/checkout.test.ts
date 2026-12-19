@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
+
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { type CheckoutApi, createCheckoutStore } from '../checkout';
+import { type CheckoutApi, checkoutHandOverKey, createCheckoutStore } from '../checkout';
 import type { CheckoutInvoice, CheckoutRejectedPayment, CheckoutStatusEvent, CheckoutView } from '../checkout/types';
 
 // Node 26 has Web Storage of its own, which would carry the hand-overs of one test into the next
@@ -675,7 +677,13 @@ describe('createCheckoutStore', () => {
         replaces: '0xold',
       }),
     ).toBe(false);
-    expect(JSON.parse(items.get('quasar-sdk:checkoutHandOvers:tok_1') ?? '[]')).toEqual([
+    const expectedKey = `quasar-sdk:checkoutHandOvers:${createHash('sha256')
+      .update('quasar-sdk:checkoutHandOvers:tok_1')
+      .digest('hex')
+      .slice(0, 32)}`;
+    expect(checkoutHandOverKey('tok_1')).toBe(expectedKey);
+    expect([...items.keys()].some((k) => k.includes('tok_1'))).toBe(false);
+    expect(JSON.parse(items.get(expectedKey) ?? '[]')).toEqual([
       expect.objectContaining({ txKey: '0xnew2', replaces: '0xold' }),
     ]);
     checkout.getState().destroy();
@@ -2205,7 +2213,8 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
     }
   }
 
-  const KEY = 'quasar-sdk:checkoutHandOvers:tok_1';
+  const KEY = checkoutHandOverKey('tok_1');
+  const KEY_OTHER = checkoutHandOverKey('tok_2');
 
   /** Answers reads of the checkout with `invoice` (and the quote), and `/submit` with `submit` when given. */
   const answer = (
@@ -2452,7 +2461,7 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
   it('forgets a hand-over Quasar refuses or already lists, and keeps the hand-overs of other checkouts', async () => {
     vi.useFakeTimers();
     const storage = new MemoryStorage();
-    storage.setItem('quasar-sdk:checkoutHandOvers:tok_2', JSON.stringify([{ txKey: '0xother', at: 1 }]));
+    storage.setItem(KEY_OTHER, JSON.stringify([{ txKey: '0xother', at: 1 }]));
     answer(
       { pendingPayments: 0, rejectedPayments: [] },
       { submit: async () => json({ error: { code: 'invalid_transaction', message: 'Not a transaction hash' } }, 400) },
@@ -2461,7 +2470,7 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
     await refused.getState().load();
     expect(await refused.getState().submit({ txKey: '0xfeed' })).toBe(false);
     expect(storage.getItem(KEY)).toBeNull();
-    expect(storage.getItem('quasar-sdk:checkoutHandOvers:tok_2')).not.toBeNull();
+    expect(storage.getItem(KEY_OTHER)).not.toBeNull();
     refused.getState().destroy();
 
     // Quasar lists the transaction already (it got the first hand-over, the answer was lost): not sent again
@@ -2478,6 +2487,22 @@ describe('createCheckoutStore: honest re-check states, moved money, hand-overs k
     expect(paths().filter((path) => path.endsWith('/submit'))).toHaveLength(0);
     expect(storage.getItem(KEY)).toBeNull();
     listed.getState().destroy();
+
+    // Legacy raw-token storage keys are migrated into the hashed key and removed so raw capability tokens do not linger
+    const legacyKey = 'quasar-sdk:checkoutHandOvers:tok_1';
+    storage.setItem(legacyKey, JSON.stringify([{ txKey: '0xlegacy', at: Date.now() }]));
+    fetchMock.mockReset();
+    answer(
+      { pendingPayments: 0, rejectedPayments: [] },
+      { submit: async () => json({ txKey: '0xlegacy', status: 'open' }, 202) },
+    );
+    const migrated = storeWith(storage);
+    await migrated.getState().load();
+    expect(storage.getItem(legacyKey)).toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await sent(1)).toMatchObject({ path: '/v1/payments/checkout/tok_1/submit', body: { txKey: '0xlegacy' } });
+    expect(storage.getItem(KEY)).toBeNull();
+    migrated.getState().destroy();
 
     // Malformed or unreadable storage never breaks the checkout
     storage.setItem(KEY, '{not json');

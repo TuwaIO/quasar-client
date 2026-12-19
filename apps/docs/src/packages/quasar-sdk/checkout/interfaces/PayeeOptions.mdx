@@ -22,6 +22,17 @@ its meta-address record must be among them. EVM addresses in any letter case.
 
 ***
 
+### app?
+
+> `optional` **app?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/payee.ts:135](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L135)
+
+When given, the payout or meta-address record's `app` must equal this app ID, preventing a signed record of one
+app from being replayed on another.
+
+***
+
 ### verify?
 
 > `optional` **verify?**: [`PayeeVerifier`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payeeverifier--docs)

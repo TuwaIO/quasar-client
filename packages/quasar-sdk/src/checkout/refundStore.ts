@@ -135,9 +135,10 @@ export interface RefundState {
    * it or refused it for good: a refusal of 4xx, other than one that says nothing about it (401, 403, 408, 425, 429).
    *
    * @param params - The transaction and the merchant wallet it was sent from.
+   * @param refundId - Optional target refund ID when submitting a transaction whose prompt outlived a store switch or reset.
    * @returns Whether it was taken; `phase` is then `confirming`.
    */
-  submit: (params: SubmitRefundParams) => Promise<boolean>;
+  submit: (params: SubmitRefundParams, refundId?: string) => Promise<boolean>;
   /** Stops reading the refund and keeps everything else, for when the window goes away. */
   stopFollowing: () => void;
   /** Reads the refund again after {@link RefundState.stopFollowing}, while it is `confirming`. */
@@ -618,34 +619,51 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         }
       },
 
-      submit: async (params) => {
+      submit: async (params, targetRefundId) => {
         const refund = get().refund;
+        if (targetRefundId !== undefined && refund?.id !== targetRefundId) {
+          // The store reset or moved to another refund while the wallet prompt was open: still submit the transaction
+          // to the refund it paid without mutating the store's active refund state
+          try {
+            answerOf<Refund>(await options.submit(targetRefundId, params));
+            forgetTransaction(targetRefundId);
+            return true;
+          } catch (error) {
+            if (refusedForGood(errorOf(error))) forgetTransaction(targetRefundId);
+            return false;
+          }
+        }
         if (!refund) {
           set({ error: { code: 'refund_required', message: 'Ask for the refund first' } });
           return false;
         }
+        const refundId = refund.id;
         const sentTransaction = { txHash: params.txHash, from: params.from };
         // Kept before the call: a tab closed on the way must not lose the only record of money that left the wallet
         const instructions = get().instructions;
         if (instructions) {
           writeKept([
-            ...keptTransactions().filter((entry) => entry.refundId !== refund.id),
-            { refundId: refund.id, invoiceId: refund.invoiceId, instructions, ...sentTransaction },
+            ...keptTransactions().filter((entry) => entry.refundId !== refundId),
+            { refundId, invoiceId: refund.invoiceId, instructions, ...sentTransaction },
           ]);
         }
         set({ phase: 'submitting', error: null, sentTransaction });
         try {
-          const submitted = answerOf<Refund>(await options.submit(refund.id, params));
-          forgetTransaction(refund.id);
-          set({ phase: 'confirming', refund: submitted, sentTransaction: null });
-          follow(refund.id);
+          const submitted = answerOf<Refund>(await options.submit(refundId, params));
+          forgetTransaction(refundId);
+          if (get().refund?.id === refundId) {
+            set({ phase: 'confirming', refund: submitted, sentTransaction: null });
+            follow(refundId);
+          }
           return true;
         } catch (error) {
           const refused = errorOf(error);
           if (refusedForGood(refused)) {
-            forgetTransaction(refund.id);
-            set({ phase: 'awaitingTransfer', error: refused, sentTransaction: null });
-          } else {
+            forgetTransaction(refundId);
+            if (get().refund?.id === refundId) {
+              set({ phase: 'awaitingTransfer', error: refused, sentTransaction: null });
+            }
+          } else if (get().refund?.id === refundId) {
             set({ phase: 'awaitingTransfer', error: refused });
           }
           return false;

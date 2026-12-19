@@ -302,6 +302,37 @@ describe('paymentsSolanaAdapter', () => {
     expect(paymentsSolanaAdapter().explorerUrl!({ chainId: DEVNET, txKey: SIGNATURE })).toBe(
       `https://explorer.solana.com/tx/${SIGNATURE}?cluster=devnet`,
     );
+    expect(paymentsSolanaAdapter().explorerUrl!({ chainId: DEVNET, txKey: '../evil?x=1#y' })).toBe(
+      'https://explorer.solana.com/tx/..%2Fevil%3Fx%3D1%23y?cluster=devnet',
+    );
+    expect(paymentsSolanaAdapter().explorerAddressUrl!({ chainId: DEVNET, address: '../evil?x=1#y' })).toBe(
+      'https://explorer.solana.com/address/..%2Fevil%3Fx%3D1%23y?cluster=devnet',
+    );
+  });
+
+  it('normalizes array rpcUrls in pulsarTransaction by filtering blanks, unwrapping single entries, and omitting empty lists', () => {
+    const baseParams = {
+      txKey: SIGNATURE,
+      instructions: usdc,
+      account: PAYER,
+      connectorType: 'solana:phantom',
+      title: 'Payment',
+      description: 'desc',
+      payload: { quasarInvoice: 'inv_1' },
+    };
+
+    const single = paymentsSolanaAdapter({
+      rpcUrls: { devnet: ['', 'https://only.devnet.example', '  '] },
+    }).pulsarTransaction!(baseParams);
+    expect(single).toMatchObject({ rpcUrl: 'https://only.devnet.example' });
+
+    const multi = paymentsSolanaAdapter({
+      rpcUrls: { devnet: ['https://primary.devnet.example', '', 'https://fallback.devnet.example'] },
+    }).pulsarTransaction!(baseParams);
+    expect(multi).toMatchObject({ rpcUrl: ['https://primary.devnet.example', 'https://fallback.devnet.example'] });
+
+    const empty = paymentsSolanaAdapter({ rpcUrls: { devnet: ['', '  '] } }).pulsarTransaction!(baseParams);
+    expect('rpcUrl' in empty).toBe(false);
   });
 
   it('refuses a chain that is not Solana', async () => {

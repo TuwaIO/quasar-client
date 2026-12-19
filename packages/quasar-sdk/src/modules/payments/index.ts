@@ -123,7 +123,16 @@ export class PaymentsModule {
     if (wrong !== undefined) {
       throw new Error(`[Quasar SDK] payoutAddresses: "${wrong}" is neither an EVM nor a Solana address.`);
     }
-    this.payoutAddresses = [...new Set(addresses)];
+    // Deduplicate EVM hex addresses case-insensitively while preserving first-seen casing; Solana stays case-sensitive
+    const seen = new Set<string>();
+    const unique: string[] = [];
+    for (const address of addresses) {
+      const key = EVM_ADDRESS.test(address) ? address.toLowerCase() : address;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(address);
+    }
+    this.payoutAddresses = unique;
   }
 
   /** An invoice or a checkout whose payment link carries the pinned payout addresses (`#payout=`). */
@@ -313,16 +322,21 @@ export class PaymentsModule {
    *
    * @param invoiceId - The invoice.
    * @param params - The corrected buyer and the reason the credit note gives.
+   * @param options - `idempotencyKey`: sent as `Idempotency-Key` so retries do not create duplicate corrections.
    * @returns The new invoice (with its checkout while it is open) and the one it replaces.
    * @throws {QuasarSDKError} `invalid_request` (400), `invoice_not_found` (404), an invoice that cannot be corrected
    *   (409), `document_pending` (503: its document is still being issued) or `documents_busy` (503: another document of
    *   the series is being numbered), `node_daily_limit` (429, as {@link PaymentsModule.createInvoice}: an open invoice
    *   gets a new payment link, a paid one none), a timeout or a network error.
    */
-  async correctInvoice(invoiceId: string, params: CorrectInvoiceParams): Promise<InvoiceCorrection> {
+  async correctInvoice(
+    invoiceId: string,
+    params: CorrectInvoiceParams,
+    options?: CreateOptions,
+  ): Promise<InvoiceCorrection> {
     const correction = await this.client.request<InvoiceCorrection>(
       `${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/correct`,
-      { method: 'POST', body: params },
+      { method: 'POST', body: params, headers: idempotency(options) },
     );
     return { ...this.pinnedCheckout(correction), replaced: this.pinned(correction.replaced) };
   }
@@ -334,17 +348,19 @@ export class PaymentsModule {
    * (`payUrl`). The link of a settled invoice stops opening 90 days after it settled.
    *
    * @param invoiceId - The invoice.
+   * @param options - `idempotencyKey`: sent as `Idempotency-Key` so retries do not consume additional link replacements.
    * @returns The invoice with its new token and page.
    * @throws {QuasarSDKError} `invoice_not_found` (404); `too_many_links` (409): the payment link was replaced 10 times
    *   already and cannot be replaced again; if the invoice still has to be paid, cancel it and issue a new one;
    *   `node_daily_limit` (429, as {@link PaymentsModule.createInvoice}) from the second replacement on: the first one
    *   takes no payment link of the day; a timeout or a network error.
    */
-  async replacePayLink(invoiceId: string): Promise<InvoiceWithCheckout> {
+  async replacePayLink(invoiceId: string, options?: CreateOptions): Promise<InvoiceWithCheckout> {
     return this.pinnedCheckout(
       await this.client.request<InvoiceWithCheckout>(`${PAYMENTS_ENDPOINT}/invoices/${segment(invoiceId)}/checkout`, {
         method: 'POST',
         body: {},
+        headers: idempotency(options),
       }),
     );
   }
@@ -546,6 +562,7 @@ export class PaymentsModule {
    *   reasons you send it in spite of, as {@link RefundParams.confirmReasons} of a refund of an invoice; `sendAtMost`:
    *   for a transfer in the network's coin sent back from the invoice address that got it, the most the address can
    *   send after the gas it pays from what it holds, as {@link RefundParams.sendAtMost}.
+   * @param options - `idempotencyKey`: sent as `Idempotency-Key` so retries reuse the same unmatched-transfer refund.
    * @returns The refund and what to send where.
    * @throws {QuasarSDKError} `send_at_most_coin_only` (`sendAtMost` for a token) or `refund_destination_invalid` (`to`
    *   is not an address of the network of the transfer) (400); `unmatched_transfer_not_found` (404);
@@ -561,6 +578,7 @@ export class PaymentsModule {
   async refundUnmatchedTransfer(
     unmatchedTransferId: string,
     params: Pick<RefundParams, 'to' | 'confirmReasons' | 'sendAtMost'> = {},
+    options?: CreateOptions,
   ): Promise<RefundStart> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/unmatched-transfers/${segment(unmatchedTransferId)}/refund`, {
       method: 'POST',
@@ -569,6 +587,7 @@ export class PaymentsModule {
         ...(params.confirmReasons !== undefined && { confirmReasons: params.confirmReasons }),
         ...(params.sendAtMost !== undefined && { sendAtMost: params.sendAtMost }),
       },
+      headers: idempotency(options),
     });
   }
 

@@ -269,13 +269,23 @@ export function paymentsSolanaAdapter({ rpcUrls }: PaymentsSolanaAdapterOptions 
       );
     },
 
-    explorerUrl: ({ chainId, txKey }) => getSolanaExplorerLink(`/tx/${txKey}`, clusterOf(chainId)),
+    // Encode path segments so untrusted signatures or addresses cannot alter the explorer path, query, or fragment
+    explorerUrl: ({ chainId, txKey }) => getSolanaExplorerLink(`/tx/${encodeURIComponent(txKey)}`, clusterOf(chainId)),
 
-    explorerAddressUrl: ({ chainId, address }) => getSolanaExplorerLink(`/address/${address}`, clusterOf(chainId)),
+    explorerAddressUrl: ({ chainId, address }) =>
+      getSolanaExplorerLink(`/address/${encodeURIComponent(address)}`, clusterOf(chainId)),
 
     pulsarTransaction: ({ txKey, instructions, account, connectorType, title, description, payload }) => {
       const solana = solanaInstructions(instructions);
-      const rpcUrl = rpcUrls?.[clusterOf(solana.chainId)];
+      const configuredRpc = rpcUrls?.[clusterOf(solana.chainId)];
+      // Normalize string or fallback URL list: drop blank entries, omit empty arrays, and copy multi-URL lists for Pulsar
+      let rpcUrl: SolanaRpcUrl | undefined;
+      if (Array.isArray(configuredRpc)) {
+        const urls = configuredRpc.filter((url) => typeof url === 'string' && url.trim().length > 0);
+        rpcUrl = urls.length > 1 ? urls : urls[0];
+      } else if (typeof configuredRpc === 'string' && configuredRpc.trim().length > 0) {
+        rpcUrl = configuredRpc;
+      }
       const transaction: SolanaTransaction = {
         adapter: OrbitAdapter.SOLANA,
         tracker: TransactionTracker.Solana,

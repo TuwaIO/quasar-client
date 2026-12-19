@@ -644,4 +644,29 @@ describe("an invoice's own address", () => {
       reason: 'payee_mismatch',
     });
   });
+
+  it('refuses a payout record whose version is not 1 or whose app does not match the expected app', async () => {
+    const verify = vi.fn(async () => true);
+    const badVersion = evmQuote({
+      payee: { record: { ...RECORD, version: 2 } as unknown as PayoutRecord, signature: '0xsig' },
+    });
+    expect(await checkQuotePayee(badVersion, { verify })).toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    expect(verify).not.toHaveBeenCalled();
+
+    expect(await checkQuotePayee(evmQuote(), { verify, app: RECORD.app })).toEqual({ status: 'verified', signed: true });
+    expect(await checkQuotePayee(evmQuote(), { verify, app: 'app_other' })).toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+
+    const verifyInvoiceAddress = vi.fn(async () => true);
+    expect(await checkQuotePayee(ownQuote(), { verifyInvoiceAddress, app: META_RECORD.app })).toEqual({
+      status: 'verified',
+      signed: true,
+    });
+    expect(await checkQuotePayee(ownQuote(), { verifyInvoiceAddress, app: 'app_other' })).toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+  });
 });

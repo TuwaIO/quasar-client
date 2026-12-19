@@ -35,7 +35,7 @@ quasar-client/
 │       ├── i18n/            # Translations of the Introduction, and the translation check
 │       └── typedoc/         # TypeDoc plugins and the Packages overview page
 ├── packages/
-│   ├── quasar-sdk/          # API client (entry points ., ./checkout, ./react) and the `quasar-sdk` CLI
+│   ├── quasar-sdk/          # API client (entry points ., ./pulsar, ./checkout, ./react) and the `quasar-sdk` CLI
 │   ├── nova-payments/       # Checkout and refunds for React (entry points ., ./i18n, ./evm, ./solana)
 │   └── payments-sdk/        # Payments module of the TUWA SDK (entry points ., ./i18n, ./evm, ./solana, ./checkout)
 ├── scripts/                 # OpenAPI description of the Quasar API, written to the docs hub

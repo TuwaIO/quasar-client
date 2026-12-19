@@ -708,4 +708,14 @@ describe('paymentsEVMAdapter: a payment that ran out of gas', () => {
     await expect(paymentsEVMAdapter(config).outOfGas!({ instructions: eth, txKey: '0xnative' })).resolves.toBeNull();
     expect(wagmi.getTransaction).toHaveBeenCalledOnce();
   });
+
+  it('URL-encodes transaction keys and addresses in explorer links', () => {
+    const adapter = paymentsEVMAdapter(config);
+    expect(adapter.explorerUrl!({ chainId: BASE_SEPOLIA, txKey: '../evil?a=1#frag' })).toBe(
+      `${baseSepolia.blockExplorers.default.url}/tx/..%2Fevil%3Fa%3D1%23frag`,
+    );
+    expect(adapter.explorerAddressUrl!({ chainId: BASE_SEPOLIA, address: '../evil?a=1#frag' })).toBe(
+      `${baseSepolia.blockExplorers.default.url}/address/..%2Fevil%3Fa%3D1%23frag`,
+    );
+  });
 });

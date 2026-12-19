@@ -128,6 +128,11 @@ export interface PayeeOptions {
    * its meta-address record must be among them. EVM addresses in any letter case.
    */
   addresses?: readonly string[];
+  /**
+   * When given, the payout or meta-address record's `app` must equal this app ID, preventing a signed record of one
+   * app from being replayed on another.
+   */
+  app?: string;
 }
 
 /**
@@ -583,7 +588,13 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
   const own = quote.invoiceAddress;
   if (own) {
     const { record } = own;
-    if (!evm || record.type !== 'meta-address' || record.version !== 2 || !record.chains.includes(chainId)) {
+    if (
+      !evm ||
+      record.type !== 'meta-address' ||
+      record.version !== 2 ||
+      (options.app !== undefined && record.app !== options.app) ||
+      !record.chains.includes(chainId)
+    ) {
       return { status: 'refused', reason: 'payee_mismatch' };
     }
     // The address is new for every invoice: the pins name the payout wallet whose keys it comes from
@@ -607,7 +618,14 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
   if (payee === undefined) return { status: 'verified', signed: false };
   if (payee === null) return { status: 'refused', reason: 'payee_unsigned' };
   const { record } = payee;
-  if (record.type !== 'address' || !record.chains.includes(chainId) || !sameAddress(evm, record.address, address)) {
+  // Require canonical payout record version 1 and, when pinned by the caller, an exact app ID match
+  if (
+    record.version !== 1 ||
+    record.type !== 'address' ||
+    (options.app !== undefined && record.app !== options.app) ||
+    !record.chains.includes(chainId) ||
+    !sameAddress(evm, record.address, address)
+  ) {
     return { status: 'refused', reason: 'payee_mismatch' };
   }
   if (!options.verify) return { status: 'verified', signed: false };

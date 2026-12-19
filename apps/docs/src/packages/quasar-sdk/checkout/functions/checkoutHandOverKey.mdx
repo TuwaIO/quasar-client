@@ -1,0 +1,26 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Functions/checkoutHandOverKey" />
+
+# checkoutHandOverKey()
+
+> **checkoutHandOverKey**(`token`): `string`
+
+Defined in: [quasar-sdk/src/checkout/store.ts:811](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L811)
+
+Derives the `localStorage` key for a checkout's pending hand-overs from a truncated domain-separated SHA-256 hash of
+the token so enumerating browser storage never exposes the raw checkout capability token.
+
+## Parameters
+
+### token
+
+`string`
+
+The checkout token.
+
+## Returns
+
+`string`
+
+The deterministic storage key (`quasar-sdk:checkoutHandOvers:<32 hex chars>`).

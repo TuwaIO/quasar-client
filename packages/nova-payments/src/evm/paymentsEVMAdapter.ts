@@ -514,13 +514,14 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     explorerUrl: ({ chainId, txKey }) => {
       const chain = config.chains.find((item) => item.id === toEvmChainId(chainId));
       const url = chain?.blockExplorers?.default.url;
-      return url ? `${url}/tx/${txKey}` : undefined;
+      // Encode path segment so untrusted keys cannot alter the explorer path, query, or fragment
+      return url ? `${url}/tx/${encodeURIComponent(txKey)}` : undefined;
     },
 
     explorerAddressUrl: ({ chainId, address }) => {
       const chain = config.chains.find((item) => item.id === toEvmChainId(chainId));
       const url = chain?.blockExplorers?.default.url;
-      return url ? `${url}/address/${address}` : undefined;
+      return url ? `${url}/address/${encodeURIComponent(address)}` : undefined;
     },
 
     pulsarTransaction: ({ txKey, instructions, account, connectorType, title, description, payload }) => {

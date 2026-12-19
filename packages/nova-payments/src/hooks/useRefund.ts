@@ -270,10 +270,16 @@ export function useRefund({
     };
   }, [store]);
 
-  const handOver = async (sent: string, from: CheckoutWallet, sentTransfer: PaymentInstructions) => {
-    if (!pulsar || !adapter?.pulsarTransaction || !state.refund) return;
+  const handOver = async (
+    sent: string,
+    from: CheckoutWallet,
+    sentTransfer: PaymentInstructions,
+    targetRefund: RefundState['refund'],
+    targetAskedWith: RefundState['askedWith'],
+  ) => {
+    if (!pulsar || !adapter?.pulsarTransaction || !targetRefund) return;
     const values = { invoice: invoice ?? invoiceId, amount };
-    const recipient = refundRecipient(state.refund, state.askedWith);
+    const recipient = refundRecipient(targetRefund, targetAskedWith);
     try {
       await pulsar.injectExternalPendingTxs([
         adapter.pulsarTransaction({
@@ -283,7 +289,7 @@ export function useRefund({
           connectorType: from.connectorType,
           title: formatLabel(labels.refund.txTitle, values),
           description: recipient ? formatLabel(labels.refund[SENT_TO[recipient]], values) : amount,
-          payload: { quasarRefund: state.refund.id },
+          payload: { quasarRefund: targetRefund.id },
         }),
       ]);
     } catch {
@@ -317,22 +323,30 @@ export function useRefund({
     const needed = BigInt(transfer.amount) + (transfer.token === 'native' && fee ? fee.amount : 0n);
     if (typeof balance === 'bigint' && balance < needed) return setProblem('notEnough');
     if (family && transfer.to && isSameAddress(family, wallet.address, transfer.to)) return setProblem('fromBuyer');
+    // Capture request generation and target refund before recheck so a dismiss() or store switch during recheck aborts
+    // before prompting the wallet, and a late sendTransfer still submits to the refund it paid
+    const id = ++request.current;
+    const isCurrent = () => request.current === id;
+    const targetRefund = store.getState().refund;
+    const targetAskedWith = store.getState().askedWith;
+    const targetRefundId = targetRefund?.id;
     // The window may have stood open while the refund was withdrawn or sent elsewhere: a wallet asked now would pay out money
     // nobody asks for any more. Nothing goes out unless Quasar says that the refund still waits.
     if (!(await store.getState().recheck())) {
+      if (!isCurrent()) return;
       const after = store.getState();
       const repriced = after.error?.code === 'refund_repriced';
       if (after.phase === 'awaitingTransfer' && !after.sentTransaction && !repriced) setProblem('unreachable');
       return;
     }
-    const id = ++request.current;
-    const isCurrent = () => request.current === id;
+    if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return;
     try {
       if (wrongNetwork && adapter.switchChain) {
         setStatus('switching');
         await adapter.switchChain(chainId!);
       }
-      if (isCurrent()) setStatus('wallet');
+      if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return;
+      setStatus('wallet');
       const hash = await adapter.sendTransfer({
         instructions: transfer,
         account: wallet.address,
@@ -340,8 +354,8 @@ export function useRefund({
       });
       if (isCurrent()) setStatus('idle');
       else setWhy(null);
-      void handOver(hash, wallet, transfer);
-      await store.getState().submit({ txHash: hash, from: wallet.address });
+      void handOver(hash, wallet, transfer, targetRefund, targetAskedWith);
+      await store.getState().submit({ txHash: hash, from: wallet.address }, targetRefundId);
     } catch (error) {
       if (isCurrent()) {
         setStatus('idle');

@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # verifyWebhook()
 
-> **verifyWebhook**(`params`): `Promise`\<[`QuasarWebhook`](?path=/docs/packages-quasar-sdk-server-type-aliases-quasarwebhook--docs)\>
+> **verifyWebhook**(`params`): `Promise`\<[`QuasarWebhook`](?path=/docs/packages-quasar-sdk-server-type-aliases-quasarwebhook--docs) \| [`WebhookTestEvent`](?path=/docs/packages-quasar-sdk-server-interfaces-webhooktestevent--docs)\>
 
 Defined in: [quasar-sdk/src/webhooks.ts:476](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L476)
 
@@ -24,7 +24,7 @@ The raw body, the signature header, the secret and the tolerance.
 
 ## Returns
 
-`Promise`\<[`QuasarWebhook`](?path=/docs/packages-quasar-sdk-server-type-aliases-quasarwebhook--docs)\>
+`Promise`\<[`QuasarWebhook`](?path=/docs/packages-quasar-sdk-server-type-aliases-quasarwebhook--docs) \| [`WebhookTestEvent`](?path=/docs/packages-quasar-sdk-server-interfaces-webhooktestevent--docs)\>
 
 The body: a [PaymentWebhookEvent](?path=/docs/packages-quasar-sdk-server-interfaces-paymentwebhookevent--docs) or a [TransactionWebhookEvent](?path=/docs/packages-quasar-sdk-server-interfaces-transactionwebhookevent--docs), or the test event of the
   endpoint, a [WebhookTestEvent](?path=/docs/packages-quasar-sdk-server-interfaces-webhooktestevent--docs) (tell it with [isWebhookTestEvent](?path=/docs/packages-quasar-sdk-server-functions-iswebhooktestevent--docs)).

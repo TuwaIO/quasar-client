@@ -56,7 +56,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // -------------------------------------------------------------------------
   // Enums and shared parts
   // -------------------------------------------------------------------------
-  const Currency = z.enum(['USD', 'EUR']).openapi('PaymentsCurrency', { description: 'Fiat currency.' });
+  const Currency = z.enum(['USD', 'EUR', 'UAH']).openapi('PaymentsCurrency', { description: 'Fiat currency.' });
   const Locale = z
     .enum(['en', 'uk', 'zh-CN', 'es', 'it', 'de'])
     .openapi('InvoiceLocale', { description: 'Language of the invoice, its documents and emails.' });
