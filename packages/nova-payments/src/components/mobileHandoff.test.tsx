@@ -201,4 +201,19 @@ describe('mobile browser without an injected wallet', () => {
     expect(connectWallet).toHaveBeenCalledWith(base);
     expect(setHandoff).not.toHaveBeenCalled();
   });
+
+  it('refuses to render a hand-off QR or copy link for non-http(s) payUrl values', () => {
+    for (const unsafe of [
+      'ethereum:0x0000000000000000000000000000000000000001@8453?value=1000000',
+      'solana:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM?amount=1',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+    ]) {
+      ctx = fixture.checkoutContextValue({}, { payWith: 'qr', payUrl: unsafe });
+      expect(render(QrScreen, {})).toBeNull();
+      unmount();
+      expect(render(HandoffQr, { payUrl: unsafe })).toBeNull();
+      unmount();
+    }
+  });
 });

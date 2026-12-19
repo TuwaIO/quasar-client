@@ -104,8 +104,8 @@ export type PayeeVerifier = (params: {
  * the record's signature is its payout wallet's, an ordinary wallet's. The EVM adapter of `@tuwaio/nova-payments` does it.
  *
  * @param params - The invoice's address of the quote, the address of its instructions and the network (CAIP-2).
- * @returns Whether both hold, or `null` when this page cannot check them (no EVM adapter): the record is matched, the
- *   rest not checked (`signed: false`).
+ * @returns Whether both hold, or `null` when this page cannot check them (no EVM adapter): `checkQuotePayee` refuses
+ *   an unverified invoice address (`payee_unverified`).
  */
 export type InvoiceAddressVerifier = (params: {
   invoiceAddress: CheckoutInvoiceAddress;
@@ -118,8 +118,8 @@ export interface PayeeOptions {
   /** Checks the signature of the payout record. Without it the signature is not checked (`signed: false`). */
   verify?: PayeeVerifier;
   /**
-   * Checks an invoice's own address against its meta-address record. Without it the address is not checked
-   * (`signed: false`).
+   * Checks an invoice's own address against its meta-address record. Required whenever `quote.invoiceAddress` is
+   * present: without a positive cryptographic verification, `checkQuotePayee` fails closed (`payee_unverified`).
    */
   verifyInvoiceAddress?: InvoiceAddressVerifier;
   /**
@@ -195,6 +195,14 @@ export function withPayoutAddresses(payUrl: string, addresses: readonly string[]
  */
 export function payoutAddressesOf(hashOrUrl: string): string[] | undefined {
   const at = hashOrUrl.indexOf('#');
+  // Without a '#' fragment, a full URL, path, or query string carries no fragment pins: never parse query parameters
+  // such as '?x=1&payout=...' as fragment payout pins.
+  if (
+    at === -1 &&
+    (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(hashOrUrl) || hashOrUrl.startsWith('/') || hashOrUrl.startsWith('?'))
+  ) {
+    return undefined;
+  }
   const fragment = at === -1 ? hashOrUrl : hashOrUrl.slice(at + 1);
   const values = new URLSearchParams(fragment).getAll(PAYOUT_LINK_KEY);
   if (values.length === 0) return undefined;
@@ -408,6 +416,7 @@ export function isValidTransferAuthorization(
 /** Extracts an EVM address from a bound quote payer (CAIP-10 or raw address); `undefined` if unbound, `null` if invalid. */
 function evmAddressOfPayer(payer: string | null | undefined): string | null | undefined {
   if (payer === null || payer === undefined) return undefined;
+  if (typeof payer !== 'string') return null;
   if (EVM_ADDRESS.test(payer)) return payer;
   if (payer.startsWith('eip155:')) {
     const parts = payer.split(':');
@@ -475,7 +484,8 @@ function solanaPayRecipient(
   url: string,
   expected: { token: string; amount: bigint; decimals: number; reference: string },
 ): string | null {
-  if (!url.startsWith('solana:') || url.includes('#')) return null;
+  if (typeof url !== 'string' || !url.startsWith('solana:') || url.includes('#')) return null;
+  if (typeof expected.token !== 'string' || typeof expected.reference !== 'string') return null;
   const rest = url.slice('solana:'.length);
   const queryAt = rest.indexOf('?');
   if (queryAt === -1 || rest.indexOf('?', queryAt + 1) !== -1) return null;
@@ -563,13 +573,21 @@ function otherPlaces(quote: CheckoutQuote, expectedAmount: bigint): (string | nu
  *
  * @param quote - The quote.
  * @param options - The verifier of the signature and the pinned addresses.
- * @returns What the check found. A verifier that throws counts as `payee_unverified`; one that answers `null` (it
- *   cannot check the network's family) leaves the signature unchecked (`signed: false`).
+ * @returns What the check found. A verifier that throws counts as `payee_unverified`; for `quote.payee`, a verifier
+ *   that answers `null` leaves the signature unchecked (`signed: false`) while still enforcing `addresses` against
+ *   `instructions.to`. For `quote.invoiceAddress`, a missing verifier or a `null` answer fails closed
+ *   (`payee_unverified`).
  */
 export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOptions = {}): Promise<PayeeCheckResult> {
+  if (!isRecord(quote) || !isRecord(quote.instructions)) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
   const { instructions } = quote;
   const evm = instructions.family === 'eip155';
   const address = instructions.to;
+  if (typeof address !== 'string' || !address) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
   const chainId = evm ? `eip155:${instructions.chainId}` : instructions.chainId;
   // The UI displays quote.amountToSend, decimals, and symbol while adapters execute instructions.amount
   const expectedAmount = parseUint256Decimal(instructions.amount);
@@ -587,11 +605,16 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
   const pinned = options.addresses ?? [];
   const own = quote.invoiceAddress;
   if (own) {
+    if (!isRecord(own) || !isRecord(own.record)) {
+      return { status: 'refused', reason: 'payee_mismatch' };
+    }
     const { record } = own;
     if (
       !evm ||
       record.type !== 'meta-address' ||
       record.version !== 2 ||
+      typeof record.address !== 'string' ||
+      !Array.isArray(record.chains) ||
       (options.app !== undefined && record.app !== options.app) ||
       !record.chains.includes(chainId)
     ) {
@@ -601,15 +624,17 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
     if (pinned.length > 0 && !pinned.some((pin) => sameAddress(true, pin, record.address))) {
       return { status: 'refused', reason: 'payee_not_pinned' };
     }
-    if (!options.verifyInvoiceAddress) return { status: 'verified', signed: false };
+    // Fail closed whenever an invoice-specific address cannot be cryptographically verified: without checking both
+    // the meta-address signature and stealth derivation, an untrusted server could pair a forged record naming a
+    // pinned payout address with an arbitrary instructions.to recipient.
+    if (!options.verifyInvoiceAddress) return { status: 'refused', reason: 'payee_unverified' };
     let holds: boolean | null;
     try {
       holds = await options.verifyInvoiceAddress({ invoiceAddress: own, address, chainId });
     } catch {
       return { status: 'refused', reason: 'payee_unverified' };
     }
-    if (holds === null) return { status: 'verified', signed: false };
-    return holds ? { status: 'verified', signed: true } : { status: 'refused', reason: 'payee_unverified' };
+    return holds === true ? { status: 'verified', signed: true } : { status: 'refused', reason: 'payee_unverified' };
   }
   if (pinned.length > 0 && !pinned.some((pin) => sameAddress(evm, pin, address))) {
     return { status: 'refused', reason: 'payee_not_pinned' };
@@ -617,11 +642,16 @@ export async function checkQuotePayee(quote: CheckoutQuote, options: PayeeOption
   const { payee } = quote;
   if (payee === undefined) return { status: 'verified', signed: false };
   if (payee === null) return { status: 'refused', reason: 'payee_unsigned' };
+  if (!isRecord(payee) || !isRecord(payee.record)) {
+    return { status: 'refused', reason: 'payee_mismatch' };
+  }
   const { record } = payee;
   // Require canonical payout record version 1 and, when pinned by the caller, an exact app ID match
   if (
     record.version !== 1 ||
     record.type !== 'address' ||
+    typeof record.address !== 'string' ||
+    !Array.isArray(record.chains) ||
     (options.app !== undefined && record.app !== options.app) ||
     !record.chains.includes(chainId) ||
     !sameAddress(evm, record.address, address)

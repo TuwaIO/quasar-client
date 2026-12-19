@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **verifyInvoiceAddressWith**(`adapters`, `params`): `Promise`\<`boolean` \| `null`\>
 
-Defined in: [nova-payments/src/utils/payee.ts:77](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/payee.ts#L77)
+Defined in: [nova-payments/src/utils/payee.ts:79](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/payee.ts#L79)
 
 Checks an invoice's own address with the adapter of its chain family (`verifyInvoiceAddress`, EVM): the
 [InvoiceAddressVerifier](?path=/docs/packages-quasar-sdk-checkout-type-aliases-invoiceaddressverifier--docs) of a checkout over its adapters. Reads nothing from the network.
@@ -39,4 +39,5 @@ The invoice's address, the address of the quote's instructions and the network (
 
 `Promise`\<`boolean` \| `null`\>
 
-Whether the address comes from the signed meta-address, or `null` when no adapter of the family checks it.
+Whether the address comes from the signed meta-address, or `null` when no adapter of the family checks it
+  (which causes `checkQuotePayee` to fail closed with `payee_unverified`).

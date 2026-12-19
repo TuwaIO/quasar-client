@@ -230,6 +230,50 @@ describe('createRefundStore', () => {
       expect(request).not.toHaveBeenCalled();
       expect(reloaded.getState().sentTransaction).toEqual(SENT);
     });
+
+    it('persists kept hand-over before submitting with targetRefundId after reset or switch so transient errors do not lose it', async () => {
+      const storage = memory();
+      const submit = vi.fn().mockRejectedValueOnce(new Error('network timeout'));
+      const store = page(storage, { submit });
+      await store.getState().start('inv_1');
+
+      // Store resets (or switches to another invoice) while wallet prompt is open
+      store.getState().reset();
+      expect(await store.getState().submit(SENT, 'ref_1')).toBe(false);
+      expect(submit).toHaveBeenCalledWith('ref_1', SENT);
+
+      // Re-opening a refund for inv_1 restores the persisted sentTransaction instead of requesting a duplicate refund
+      const request = vi.fn();
+      const reloaded = page(storage, { request, get: vi.fn().mockResolvedValue(refund('requested')) });
+      expect(await reloaded.getState().start('inv_1')).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      expect(reloaded.getState()).toMatchObject({
+        phase: 'awaitingTransfer',
+        refund: { id: 'ref_1' },
+        sentTransaction: SENT,
+        instructions: START.instructions,
+      });
+    });
+
+    it('preserves kept sentTransaction and does not call request on start() when status is an unrecognized future value', async () => {
+      const storage = memory();
+      const first = page(storage);
+      await first.getState().start('inv_1');
+      await first.getState().submit(SENT);
+
+      const request = vi.fn();
+      const reloaded = page(storage, { request, get: vi.fn().mockResolvedValue(refund('broadcasting' as never)) });
+      expect(await reloaded.getState().start('inv_1')).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      expect(reloaded.getState()).toMatchObject({
+        phase: 'awaitingTransfer',
+        refund: { id: 'ref_1', status: 'broadcasting' },
+        sentTransaction: SENT,
+        instructions: START.instructions,
+      });
+      // Kept entry stays in storage so another reload still finds it
+      expect(storage.getItem('quasar-sdk:refundHandOvers')).toContain('0xsent');
+    });
   });
 
   describe('a Server Action, which passes no fields of an error to the browser', () => {
@@ -422,6 +466,26 @@ describe('createRefundStore', () => {
       expect(store.getState().phase).not.toBe('failed');
       expect(store.getState().sentTransaction).toEqual({ txHash: '0xsent', from: '0xmerchant' });
       expect(storage.size).toBeGreaterThan(0);
+    });
+
+    it('ignores recheck errors if the store reset or switched refunds while get() was in flight', async () => {
+      let rejectGet!: (error: unknown) => void;
+      const get = vi.fn().mockImplementationOnce(() => new Promise<Refund>((_resolve, reject) => (rejectGet = reject)));
+      const store = createRefundStore({
+        request: vi.fn().mockResolvedValue(START),
+        submit: vi.fn(),
+        get,
+        pollMs: 1_000,
+        handOverStorage: null,
+      });
+      await store.getState().start('inv_1');
+
+      const checking = store.getState().recheck();
+      store.getState().resume(refund('requested', { id: 'ref_2', invoiceId: 'inv_2' }), START.instructions);
+      rejectGet(new Error('stale network failure'));
+      expect(await checking).toBe(false);
+      expect(store.getState().refund?.id).toBe('ref_2');
+      expect(store.getState().error).toBeNull();
     });
 
     it('ignores a stale start response when superseded by another start or reset', async () => {
@@ -942,7 +1006,10 @@ describe('createRefundStore', () => {
     const secondRefund = { ...refund('requested'), id: 'ref_2', invoiceId: 'inv_2' };
     const submit = vi.fn().mockResolvedValue(refund('submitted'));
     const store = createRefundStore({
-      request: vi.fn().mockResolvedValueOnce(START).mockResolvedValueOnce({ ...START, refund: secondRefund }),
+      request: vi
+        .fn()
+        .mockResolvedValueOnce(START)
+        .mockResolvedValueOnce({ ...START, refund: secondRefund }),
       submit,
       get: vi.fn().mockResolvedValue(refund('confirmed')),
       handOverStorage: null,

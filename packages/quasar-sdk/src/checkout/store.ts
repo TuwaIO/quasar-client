@@ -2491,6 +2491,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
             return null;
           }
+          // Only advance from 'quoting': concurrent SSE/poll or submission transitions (such as 'unconfirmed',
+          // 'confirming', 'paid', or 'underpaid') must not be clobbered by a late quote response.
+          if (get().phase !== 'quoting') return null;
           const skew = Date.now() - Date.parse(quote.lockedAt ?? '');
           update({
             quote,
@@ -2517,6 +2520,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (destroyed || attempt !== quoteAttempt || get().payer !== payer || get().methodId !== methodId) {
             return null;
           }
+          // Re-check after awaiting askedNow(): the invoice may have settled or left 'quoting' while reading the view.
+          if (settledMeanwhile()) return outcomeStands();
+          if (get().phase !== 'quoting') return null;
           // The rest has no methods to go back to, and its outcome says why, what the payment step has no text for
           if (rest && !LEAVES_REST.has(refusal.code)) update({ error: refusal, phase: 'underpaid' });
           else fail(error, phase === 'quoting' ? 'selectMethod' : phase);
@@ -2673,11 +2679,11 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         try {
           userOpHash = await send(authorized);
         } catch (error) {
-          // Never roll back a settled or closed outcome if the invoice finished while send() was in flight
+          // Never roll back a settled, closed, or concurrently transitioned phase if something moved out of 'submitting'
           const status = get().invoiceStatus;
           if (status && (SETTLED.has(status) || CLOSED.has(status))) {
             if (UNDER_WAY.has(get().phase)) update({ phase: phaseOfStatus(status) });
-          } else {
+          } else if (get().phase === 'submitting') {
             // Nothing left the page: the buyer may try again, and Quasar answers the same call
             update({ phase: phase === 'submitting' ? 'awaitingPayment' : phase });
           }
@@ -2722,10 +2728,18 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
     }
     checkedKey = key;
     store.setState({ payeeCheck: { quote, status: 'checking' } });
-    void checkQuotePayee(quote, options.payee).then((result) => {
-      if (destroyed || checkedKey !== key || !checkedQuote) return;
-      store.setState({ payeeCheck: { quote: checkedQuote, ...result } });
-    });
+    void checkQuotePayee(quote, options.payee).then(
+      (result) => {
+        if (destroyed || checkedKey !== key || !checkedQuote) return;
+        store.setState({ payeeCheck: { quote: checkedQuote, ...result } });
+      },
+      () => {
+        // Fail closed on unexpected verification errors so the checkout never stalls in 'checking' or leaks an
+        // unhandled rejection.
+        if (destroyed || checkedKey !== key || !checkedQuote) return;
+        store.setState({ payeeCheck: { quote: checkedQuote, status: 'refused', reason: 'payee_unverified' } });
+      },
+    );
   };
   store.subscribe((state) => {
     if (state.quote !== checkedQuote) checkPayee(state.quote);

@@ -681,6 +681,32 @@ describe('quasar.payments', () => {
       fetchMock.mockResolvedValueOnce(json(INVOICE));
       expect((await client.payments.getInvoice('inv_1')).payUrl).toBe(pinned);
     });
+
+    it('drops non-http(s) payUrl values instead of returning or appending #payout=', async () => {
+      const client = new Quasar({
+        secretKey: 'sk_test_1',
+        baseUrl: 'https://quasar.example',
+        payoutAddresses: [EVM],
+      });
+      for (const unsafe of [
+        `ethereum:${EVM}@8453?value=1000000`,
+        `solana:${SOL}?amount=1`,
+        'javascript:alert(1)',
+        'data:text/html,hi',
+        '//evil.example/pay/tok',
+      ]) {
+        fetchMock.mockResolvedValueOnce(json({ ...INVOICE, payUrl: unsafe }));
+        expect((await client.payments.getInvoice('inv_1')).payUrl).toBeNull();
+        fetchMock.mockResolvedValueOnce(json({ ...INVOICE, payUrl: unsafe }));
+        expect((await quasar.payments.getInvoice('inv_1')).payUrl).toBeNull();
+      }
+    });
+  });
+
+  it('rejects non-string, empty, and dot path segments in PaymentsModule methods', async () => {
+    for (const bad of ['', '.', '..', null, undefined, 123] as unknown as string[]) {
+      await expect(quasar.payments.getInvoice(bad)).rejects.toThrow(/Invalid path segment/);
+    }
   });
 
   it('includes UAH in PaymentsCurrency', () => {

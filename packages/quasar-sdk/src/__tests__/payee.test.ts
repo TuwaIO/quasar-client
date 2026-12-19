@@ -517,6 +517,19 @@ describe('the pinned payout addresses of a payment link', () => {
     );
   });
 
+  it('ignores query-string payout parameters on full URLs, paths, or queries without a fragment', () => {
+    expect(payoutAddressesOf(`https://app.example/pay/tok_1?foo=1&payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`https://app.example/pay/tok_1?payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`/pay/tok_1?foo=1&payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`?foo=1&payout=${OTHER}`)).toBeUndefined();
+    expect(payoutAddressesOf(`https://app.example/pay/tok_1?foo=1&payout=${OTHER}#payout=${MERCHANT}`)).toEqual([
+      MERCHANT,
+    ]);
+    // Bare fragment strings without a leading '#' still parse
+    expect(payoutAddressesOf(`payout=${MERCHANT}`)).toEqual([MERCHANT]);
+    expect(payoutAddressesOf(`lang=uk&payout=${MERCHANT}`)).toEqual([MERCHANT]);
+  });
+
   // Conflicting duplicate payout parameters must fail closed instead of picking the first or dropping pinning
   it('throws when a fragment contains conflicting payout parameters and allows identical duplicates', () => {
     expect(() => payoutAddressesOf(`#payout=${OTHER}&payout=${MERCHANT}`)).toThrow(/conflicting/i);
@@ -581,12 +594,76 @@ describe("an invoice's own address", () => {
       address: OWN,
       chainId: 'eip155:8453',
     });
-    // A page that cannot check it still matches the record: nothing is signed for
-    expect(await checkQuotePayee(ownQuote())).toEqual({ status: 'verified', signed: false });
+    // Without cryptographic verification of the meta-address signature and stealth derivation, fail closed
+    expect(await checkQuotePayee(ownQuote())).toEqual({ status: 'refused', reason: 'payee_unverified' });
     expect(await checkQuotePayee(ownQuote(), { verifyInvoiceAddress: async () => null })).toEqual({
-      status: 'verified',
-      signed: false,
+      status: 'refused',
+      reason: 'payee_unverified',
     });
+  });
+
+  it('refuses a forged invoiceAddress claiming a pinned payout address when no verifier can cryptographically confirm it', async () => {
+    const forged = ownQuote({
+      instructions: { ...evmQuote().instructions, to: OTHER } as CheckoutQuote['instructions'],
+      invoiceAddress: {
+        record: META_RECORD,
+        signature: '0xdeadbeef',
+        index: '0',
+        ephemeralPrivateKey: '0x00',
+      },
+    });
+    expect(await checkQuotePayee(forged, { addresses: [MERCHANT] })).toEqual({
+      status: 'refused',
+      reason: 'payee_unverified',
+    });
+    expect(
+      await checkQuotePayee(forged, {
+        addresses: [MERCHANT],
+        verifyInvoiceAddress: async () => null,
+      }),
+    ).toEqual({
+      status: 'refused',
+      reason: 'payee_unverified',
+    });
+  });
+
+  it('refuses cleanly without throwing on null or malformed solanaPayUrl, record, or record.chains', async () => {
+    const verify = vi.fn(async () => true);
+    const verifyInvoiceAddress = vi.fn(async () => true);
+    const solanaPayee = { record: { ...RECORD, chains: [SOLANA], address: SOL_MERCHANT }, signature: 'sig' };
+    await expect(checkQuotePayee(solanaQuote(null as unknown as string, solanaPayee), { verify })).resolves.toEqual({
+      status: 'refused',
+      reason: 'payee_mismatch',
+    });
+    await expect(
+      checkQuotePayee(ownQuote({ invoiceAddress: { record: null } as unknown as CheckoutQuote['invoiceAddress'] }), {
+        verifyInvoiceAddress,
+      }),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    await expect(
+      checkQuotePayee(
+        ownQuote({
+          invoiceAddress: {
+            ...ownQuote().invoiceAddress!,
+            record: { ...META_RECORD, chains: null as unknown as string[] },
+          },
+        }),
+        { verifyInvoiceAddress },
+      ),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    await expect(
+      checkQuotePayee(evmQuote({ payee: { record: null, signature: '0x' } as unknown as CheckoutQuote['payee'] }), {
+        verify,
+      }),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
+    await expect(
+      checkQuotePayee(
+        evmQuote({
+          payee: { record: { ...RECORD, chains: null as unknown as string[] }, signature: '0xsig' },
+        }),
+        { verify },
+      ),
+    ).resolves.toEqual({ status: 'refused', reason: 'payee_mismatch' });
   });
 
   // A server that swaps the address for one of its own has no one-time key that gives it from the signed meta-address
@@ -653,7 +730,10 @@ describe("an invoice's own address", () => {
     expect(await checkQuotePayee(badVersion, { verify })).toEqual({ status: 'refused', reason: 'payee_mismatch' });
     expect(verify).not.toHaveBeenCalled();
 
-    expect(await checkQuotePayee(evmQuote(), { verify, app: RECORD.app })).toEqual({ status: 'verified', signed: true });
+    expect(await checkQuotePayee(evmQuote(), { verify, app: RECORD.app })).toEqual({
+      status: 'verified',
+      signed: true,
+    });
     expect(await checkQuotePayee(evmQuote(), { verify, app: 'app_other' })).toEqual({
       status: 'refused',
       reason: 'payee_mismatch',

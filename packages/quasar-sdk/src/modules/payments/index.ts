@@ -44,10 +44,28 @@ const DOCUMENT_KINDS: ReadonlySet<string> = new Set<PaymentDocumentKind>(['invoi
  * leaves dots unencoded and allows path traversal within `baseUrl`.
  */
 const segment = (id: string): string => {
-  if (!id || id === '.' || id === '..') {
-    throw new Error(`[Quasar SDK] Invalid path segment: "${id}".`);
+  if (typeof id !== 'string' || !id || id === '.' || id === '..') {
+    throw new Error(`[Quasar SDK] Invalid path segment: "${String(id)}".`);
   }
   return encodeURIComponent(id);
+};
+
+const HTTP_PAY_URL = /^https?:\/\//i;
+
+/** Returns `url` trimmed when it is an absolute `http:` or `https:` URL free of ASCII control characters, or `null`. */
+const safeHttpPayUrl = (url: string): string | null => {
+  const trimmed = url.trim();
+  if (!trimmed || !HTTP_PAY_URL.test(trimmed)) return null;
+  for (let index = 0; index < trimmed.length; index++) {
+    const code = trimmed.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? trimmed : null;
+  } catch {
+    return null;
+  }
 };
 
 /** A date as the API takes it: ISO 8601. */
@@ -137,8 +155,13 @@ export class PaymentsModule {
 
   /** An invoice or a checkout whose payment link carries the pinned payout addresses (`#payout=`). */
   private pinned<T extends { payUrl: string | null }>(value: T): T {
-    if (this.payoutAddresses.length === 0 || !value.payUrl) return value;
-    return { ...value, payUrl: withPayoutAddresses(value.payUrl, this.payoutAddresses) };
+    if (!value?.payUrl) return value;
+    // Enforce http(s) before returning or appending #payout= so an untrusted API response cannot smuggle direct
+    // payment URIs (ethereum:, solana:) or script URLs (javascript:, data:) past payout pinning.
+    const safe = safeHttpPayUrl(value.payUrl);
+    if (!safe) return { ...value, payUrl: null };
+    if (this.payoutAddresses.length === 0) return safe === value.payUrl ? value : { ...value, payUrl: safe };
+    return { ...value, payUrl: withPayoutAddresses(safe, this.payoutAddresses) };
   }
 
   /** An invoice with its checkout, both payment links pinned. */

@@ -94,6 +94,21 @@ describe('handOffPayUrl', () => {
     expect(handOffPayUrl(null, [EVM])).toBeNull();
     expect(handOffPayUrl(undefined, [EVM])).toBeUndefined();
   });
+
+  it('rejects non-http(s) payUrl values to prevent direct payment URI or script smuggling', () => {
+    for (const unsafe of [
+      `ethereum:${EVM}@8453?value=1000000`,
+      'solana:9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM?amount=1',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      '//evil.example/pay/tok',
+      '/pay/tok',
+      `https://pay.example/pay/\ntok`,
+    ]) {
+      expect(handOffPayUrl(unsafe, [EVM])).toBeNull();
+      expect(handOffPayUrl(unsafe, undefined)).toBeNull();
+    }
+  });
 });
 
 describe('verifyInvoiceAddressWith', () => {
