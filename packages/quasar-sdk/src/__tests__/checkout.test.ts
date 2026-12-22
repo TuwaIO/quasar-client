@@ -4570,6 +4570,28 @@ describe('createCheckoutStore: a page left open', () => {
     checkout.getState().destroy();
   });
 
+  // The buyer left that choice, and the invoice moved on too: the price of before is no reason to offer a payment
+  it('keeps what an event said when the price of a choice left behind comes back', async () => {
+    answerReadsWith(view());
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.getState().selectMethod('ap_1');
+    checkout.getState().setPayer(QUOTE.payer);
+    let answer!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const quoting = checkout.getState().requestQuote();
+    checkout.getState().selectMethod('ap_2');
+    FakeEventSource.instances.at(-1)!.emit('status', {
+      ...signal('open', 5, { pendingPayments: 0, unresolvedPayments: 0 }),
+      unverifiedArrivals: [{ chainId: 'eip155:8453', txHash: '0xc1', amount: '5' }],
+    });
+    expect(checkout.getState().phase).toBe('unconfirmed');
+    answer(json(QUOTE));
+    expect(await quoting).toBeNull();
+    expect(checkout.getState()).toMatchObject({ phase: 'unconfirmed', error: { reason: 'payment_unverified' } });
+    checkout.getState().destroy();
+  });
+
   it('does not clobber a concurrent unconfirmed or underpaid phase when requestQuote resolves', async () => {
     answerReadsWith(view());
     const checkout = store();
@@ -4617,6 +4639,39 @@ describe('createCheckoutStore: a page left open', () => {
     expect(checkout.getState().phase).toBe('paid');
     checkout.getState().destroy();
   });
+
+  // The refusal asks to read the invoice again, and the buyer goes on choosing meanwhile: with the page left waiting for
+  // a price nobody asked for any more, only a reload got out
+  it.each([
+    ['another method', { methodId: 'ap_2' }, 'open', 'selectMethod'],
+    ['another wallet', { payer: 'eip155:8453:0x3333333333333333333333333333333333333333' }, 'open', 'selectMethod'],
+    ['another method for the rest', { methodId: 'ap_2' }, 'underpaid', 'underpaid'],
+  ] as const)(
+    'waits for no price once %s is chosen while the invoice is read again',
+    async (_, choice, status, phase) => {
+      const read = view({ invoice: { ...view().invoice, status } });
+      fetchMock.mockResolvedValueOnce(json(read));
+      const checkout = store();
+      await checkout.getState().load();
+      checkout.getState().selectMethod('ap_1');
+      checkout.getState().setPayer(QUOTE.payer);
+
+      let answer!: (response: Response) => void;
+      fetchMock
+        .mockResolvedValueOnce(json({ error: { code: 'buyer_required', message: 'Buyer details required' } }, 409))
+        .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      const quoting = checkout.getState().requestQuote();
+      await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+      if ('methodId' in choice) checkout.getState().selectMethod(choice.methodId);
+      else checkout.getState().setPayer(choice.payer);
+
+      answer(json(read));
+      expect(await quoting).toBeNull();
+      // Nor does the page name what refused the choice of before
+      expect(checkout.getState()).toMatchObject({ phase, error: null, quote: null });
+      checkout.getState().destroy();
+    },
+  );
 
   it('ignores a stale quote rejection after switching method and locking a newer quote', async () => {
     const method2 = { ...view().methods[0], id: 'ap_2', symbol: 'ETH', name: 'ETH on Base' };

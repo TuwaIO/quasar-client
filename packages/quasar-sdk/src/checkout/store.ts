@@ -2477,6 +2477,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (status) update({ phase: phaseOfStatus(status), error: null });
           return null;
         };
+        // The buyer changed wallets or the method meanwhile: the answer is about the last ones, whose page is gone. The page
+        // goes back to the choice, as nothing else would take it out of 'quoting'
+        const choiceChanged = () => {
+          if (get().payer === payer && get().methodId === methodId) return false;
+          if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
+          return true;
+        };
         try {
           const quote = await api.quote({
             methodId,
@@ -2486,11 +2493,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (destroyed || attempt !== quoteAttempt) return null;
           // The invoice settled meanwhile: its outcome stands, and nothing follows it any more
           if (settledMeanwhile()) return outcomeStands();
-          // The buyer changed wallets or the method meanwhile: this price is locked for the last ones, whose page is gone
-          if (get().payer !== payer || get().methodId !== methodId) {
-            if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
-            return null;
-          }
+          if (choiceChanged()) return null;
           // Only advance from 'quoting': concurrent SSE/poll or submission transitions (such as 'unconfirmed',
           // 'confirming', 'paid', or 'underpaid') must not be clobbered by a late quote response.
           if (get().phase !== 'quoting') return null;
@@ -2508,20 +2511,15 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           }
           if (destroyed || attempt !== quoteAttempt) return null;
           if (settledMeanwhile()) return outcomeStands();
-          // Ignore errors from a quote whose payer or method was already switched away from
-          if (get().payer !== payer || get().methodId !== methodId) {
-            if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
-            return null;
-          }
+          if (choiceChanged()) return null;
           const refusal = errorOf(error);
           // Quasar follows a payment of the invoice this page did not hand over: so does the page, and it says how it ended
           if (refusal.code === 'payment_on_its_way') adopt();
           await askedNow(error);
-          if (destroyed || attempt !== quoteAttempt || get().payer !== payer || get().methodId !== methodId) {
-            return null;
-          }
-          // Re-check after awaiting askedNow(): the invoice may have settled or left 'quoting' while reading the view.
+          // The same questions again: the invoice may have settled, and the buyer chosen another way, during that read
+          if (destroyed || attempt !== quoteAttempt) return null;
           if (settledMeanwhile()) return outcomeStands();
+          if (choiceChanged()) return null;
           if (get().phase !== 'quoting') return null;
           // The rest has no methods to go back to, and its outcome says why, what the payment step has no text for
           if (rest && !LEAVES_REST.has(refusal.code)) update({ error: refusal, phase: 'underpaid' });
