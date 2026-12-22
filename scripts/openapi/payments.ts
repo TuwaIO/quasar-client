@@ -1708,7 +1708,14 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         .nullable(),
       decimals: z.number(),
       symbol: z.string(),
-      lockedAt: z.string().nullable(),
+      lockedAt: z.string().nullable().openapi({
+        description:
+          'When the price was locked. The rest of an underpaid invoice keeps the time of its first price, whose rate it takes.',
+      }),
+      answeredAt: z.string().openapi({
+        description:
+          "The engine's clock when it answered: compare the times of the quote with it, not with the page's clock.",
+      }),
       expiresAt: z.string().nullable(),
       reference: z.string().nullable(),
       rates: z.unknown(),

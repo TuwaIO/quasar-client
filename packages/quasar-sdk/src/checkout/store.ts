@@ -310,8 +310,9 @@ export interface CheckoutState {
   /** Why the last action failed; cleared by the next one. */
   error: CheckoutError | null;
   /**
-   * How far this machine's clock is ahead of Quasar's, in milliseconds, as measured on the last price locked here; `0` until
-   * then and within a few seconds. Countdowns subtract it: a wrong clock must not end a price at once or keep an ended one live.
+   * How far this machine's clock is ahead of Quasar's, in milliseconds, as measured on the last price locked here or found
+   * by {@link CheckoutState.load}; `0` until then and within a few seconds. Countdowns subtract it: a wrong clock must not
+   * end a price at once or keep an ended one live.
    */
   clockSkewMs: number;
   /** The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before. */
@@ -647,6 +648,18 @@ const STREAM_SILENCE_MS = 45_000;
 
 /** A skew up to this is the way of the answer, not the machine's clock. */
 const CLOCK_SKEW_IGNORED_MS = 10_000;
+
+/**
+ * What Quasar's answer tells of this machine's clock.
+ *
+ * @param answeredAt - Quasar's time of the answer (ISO 8601); none from an engine that does not say it.
+ * @returns How far this clock is ahead, `0` within the way of the answer, or `undefined` when the answer does not tell.
+ */
+const clockSkewOf = (answeredAt: string | null | undefined): number | undefined => {
+  const skew = Date.now() - Date.parse(answeredAt ?? '');
+  if (!Number.isFinite(skew)) return undefined;
+  return Math.abs(skew) > CLOCK_SKEW_IGNORED_MS ? skew : 0;
+};
 
 /** Whether two expiries are of one price lock, however they are written. */
 const samePriceLock = (left: string | null, right: string | null) =>
@@ -2391,6 +2404,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             invoiceStatus: invoice.status,
             locale: invoice.locale,
             quote: view.quote,
+            clockSkewMs: clockSkewOf(view.quote?.answeredAt) ?? get().clockSkewMs,
             methodId: view.quote?.methodId ?? get().methodId,
             payer: view.quote?.payer ?? get().payer,
             invoicePaymentOnTheWay: (invoice.pendingPayments ?? 0) > 0,
@@ -2509,11 +2523,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           // Only advance from 'quoting': concurrent SSE/poll or submission transitions (such as 'unconfirmed',
           // 'confirming', 'paid', or 'underpaid') must not be clobbered by a late quote response.
           if (get().phase !== 'quoting') return null;
-          const skew = Date.now() - Date.parse(quote.lockedAt ?? '');
+          // An engine that does not say when it answered has just locked a first price. The rest of an underpaid invoice
+          // keeps the time of its first price: its age is no skew, and would make every countdown that much longer
+          const answeredAt = quote.answeredAt ?? (rest ? null : quote.lockedAt);
           update({
             quote,
             phase: get().invoicePaymentOnTheWay ? 'confirming' : 'awaitingPayment',
-            clockSkewMs: Number.isFinite(skew) && Math.abs(skew) > CLOCK_SKEW_IGNORED_MS ? skew : 0,
+            clockSkewMs: clockSkewOf(answeredAt) ?? get().clockSkewMs,
           });
           return quote;
         } catch (error) {

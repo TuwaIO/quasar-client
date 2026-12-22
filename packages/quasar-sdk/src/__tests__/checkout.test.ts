@@ -5066,6 +5066,63 @@ describe('createCheckoutStore: a page left open', () => {
     checkout.getState().destroy();
   });
 
+  // A rest keeps the time of the first price: taken for the time of the answer, the age of that price was the skew, and
+  // the countdown of the rest ran longer than the rest does
+  describe('the clock of the rest of an underpaid invoice', () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const invoice = { ...view().invoice, status: 'underpaid', amountPaid: '1000000' } as CheckoutView['invoice'];
+    const restOf = (answeredAt?: string) => ({ ...QUOTE, lockedAt: ago(10), ...(answeredAt && { answeredAt }) });
+    const opened = async (quote: object = restOf()) => {
+      answerReadsWith(view({ invoice, quote: quote as never }));
+      const checkout = store();
+      await checkout.getState().load();
+      return checkout;
+    };
+    const asked = async (checkout: ReturnType<typeof store>, quote: object) => {
+      checkout.setState({ methodId: 'ap_1', payer: QUOTE.payer } as never);
+      fetchMock.mockImplementationOnce(async () => json(quote));
+      await checkout.getState().requestQuote();
+      return checkout.getState().clockSkewMs;
+    };
+
+    it('is measured by the time Quasar answered', async () => {
+      const checkout = await opened();
+      expect(await asked(checkout, restOf(ago(0)))).toBe(0);
+      expect(await asked(checkout, restOf(ago(25)))).toBe(25 * 60_000);
+      checkout.getState().destroy();
+    });
+
+    it('stays as measured before where Quasar does not say it', async () => {
+      const checkout = await opened();
+      expect(await asked(checkout, restOf())).toBe(0);
+      checkout.setState({ clockSkewMs: 7 * 60_000 } as never);
+      expect(await asked(checkout, restOf())).toBe(7 * 60_000);
+      checkout.getState().destroy();
+    });
+
+    it('is measured on the price an opened page finds, and on each read after it', async () => {
+      const checkout = await opened(restOf(ago(25)));
+      expect(checkout.getState().clockSkewMs).toBe(25 * 60_000);
+      fetchMock.mockClear();
+      answerReadsWith(view({ invoice, quote: restOf(ago(0)) as never }));
+      await checkout.getState().load();
+      expect(checkout.getState().clockSkewMs).toBe(0);
+      checkout.getState().destroy();
+    });
+  });
+
+  it('takes the time Quasar answered over the time of the price', async () => {
+    answerReadsWith(view());
+    const checkout = store();
+    await checkout.getState().load();
+    checkout.setState({ methodId: 'ap_1', payer: QUOTE.payer } as never);
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    fetchMock.mockImplementationOnce(async () => json({ ...QUOTE, lockedAt: at(20), answeredAt: at(0) }));
+    await checkout.getState().requestQuote();
+    expect(checkout.getState().clockSkewMs).toBe(0);
+    checkout.getState().destroy();
+  });
+
   it('names the method a transaction was quoted for, and keeps it for the next load', async () => {
     answerReadsWith(view({ quote: QUOTE as never }));
     const stored = new Map<string, string>();

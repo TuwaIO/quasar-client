@@ -506,8 +506,13 @@ export interface CheckoutQuote {
   decimals: number;
   /** Token symbol. */
   symbol: string;
-  /** When it was locked. */
+  /** When it was locked. The rest of an underpaid invoice keeps the time of its first price, whose rate it takes. */
   lockedAt: string | null;
+  /**
+   * Quasar's clock when it gave this answer, by which a page can tell how far the clock of its machine is off
+   * (`clockSkewMs` of the store); older engines leave it out.
+   */
+  answeredAt?: string | null;
   /** When it expires; ask for a new quote after that. */
   expiresAt: string | null;
   /** The Solana Pay reference key. */
