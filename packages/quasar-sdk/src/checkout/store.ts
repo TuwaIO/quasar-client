@@ -483,7 +483,9 @@ export interface CheckoutState {
    *
    * @param signature - The 65-byte EIP-712 signature.
    * @returns Whether it was relayed; `phase` is then `confirming` and {@link CheckoutState.paymentOnTheWay} `true`.
-   *   `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`.
+   *   `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`. With no answer,
+   *   or a failure of Quasar's own (5xx), the transfer may have been sent: `phase` is `unconfirmed`. A refusal goes back
+   *   to the payment.
    */
   relay: (signature: string) => Promise<boolean>;
   /**
@@ -497,8 +499,9 @@ export interface CheckoutState {
    * @param signature - The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed smart wallet
    *   (ERC-1271).
    * @param send - Sends the call from a one-time account and resolves with the user operation's hash.
-   * @returns Whether it was sent; `phase` is then `confirming`. Quasar's refusals set `error`; an error of `send` is
-   *   thrown, with the phase as it was.
+   * @returns Whether it was sent; `phase` is then `confirming`. When Quasar refuses the signature or gives no answer,
+   *   `error` says so and the page is back at the payment: nothing was sent, and the same signature may be handed over
+   *   again. An error of `send` is thrown, with the phase as it was.
    */
   relayFromPage: (signature: string, send: (authorized: RelayAuthorized) => Promise<string>) => Promise<boolean>;
   /**
@@ -913,6 +916,15 @@ function retryable(error: unknown): boolean {
   if (error.code && RETRYABLE_REFUSALS.has(error.code)) return true;
   const { status } = error;
   return status === undefined || status === 408 || status === 429 || status >= 500;
+}
+
+/**
+ * Whether a failed request leaves open what the server did with it: it gave no answer, or failed by itself. A refusal,
+ * a limit of requests among them, says that it did nothing.
+ */
+function leftOpen(error: unknown): boolean {
+  const status = error instanceof QuasarSDKError ? error.status : undefined;
+  return status === undefined || status === 408 || status >= 500;
 }
 
 /** A payment key as Quasar lists it: EVM hashes in lower case, Solana signatures as they are. */
@@ -2477,6 +2489,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (status) update({ phase: phaseOfStatus(status), error: null });
           return null;
         };
+        // The buyer changed wallets or the method meanwhile: the answer is about the last ones, whose page is gone. The page
+        // goes back to the choice, as nothing else would take it out of 'quoting'
+        const choiceChanged = () => {
+          if (get().payer === payer && get().methodId === methodId) return false;
+          if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
+          return true;
+        };
         try {
           const quote = await api.quote({
             methodId,
@@ -2486,11 +2505,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (destroyed || attempt !== quoteAttempt) return null;
           // The invoice settled meanwhile: its outcome stands, and nothing follows it any more
           if (settledMeanwhile()) return outcomeStands();
-          // The buyer changed wallets or the method meanwhile: this price is locked for the last ones, whose page is gone
-          if (get().payer !== payer || get().methodId !== methodId) {
-            if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
-            return null;
-          }
+          if (choiceChanged()) return null;
           // Only advance from 'quoting': concurrent SSE/poll or submission transitions (such as 'unconfirmed',
           // 'confirming', 'paid', or 'underpaid') must not be clobbered by a late quote response.
           if (get().phase !== 'quoting') return null;
@@ -2508,20 +2523,15 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           }
           if (destroyed || attempt !== quoteAttempt) return null;
           if (settledMeanwhile()) return outcomeStands();
-          // Ignore errors from a quote whose payer or method was already switched away from
-          if (get().payer !== payer || get().methodId !== methodId) {
-            if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
-            return null;
-          }
+          if (choiceChanged()) return null;
           const refusal = errorOf(error);
           // Quasar follows a payment of the invoice this page did not hand over: so does the page, and it says how it ended
           if (refusal.code === 'payment_on_its_way') adopt();
           await askedNow(error);
-          if (destroyed || attempt !== quoteAttempt || get().payer !== payer || get().methodId !== methodId) {
-            return null;
-          }
-          // Re-check after awaiting askedNow(): the invoice may have settled or left 'quoting' while reading the view.
+          // The same questions again: the invoice may have settled, and the buyer chosen another way, during that read
+          if (destroyed || attempt !== quoteAttempt) return null;
           if (settledMeanwhile()) return outcomeStands();
+          if (choiceChanged()) return null;
           if (get().phase !== 'quoting') return null;
           // The rest has no methods to go back to, and its outcome says why, what the payment step has no text for
           if (rest && !LEAVES_REST.has(refusal.code)) update({ error: refusal, phase: 'underpaid' });
@@ -2648,10 +2658,8 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           handOver([relayed.userOpHash, relayed.txHash], relayed.txHash ?? null);
           return true;
         } catch (error) {
-          // A network or server failure may mean Quasar already broadcast the authorization: hold in unconfirmed
-          const uncertain =
-            retryable(error) && !(error instanceof QuasarSDKError && error.code === 'sponsorship_limit');
-          fail(error, uncertain ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
+          // Quasar may have sent the transfer before its answer was lost: the buyer checks before paying again
+          fail(error, leftOpen(error) ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
       },
@@ -2669,10 +2677,10 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             update({ phase });
             return get().relay(signature);
           }
-          // Hold in unconfirmed when the server answer is uncertain; explicit sponsorship_limit means nothing was sent
-          const uncertain =
-            retryable(error) && !(error instanceof QuasarSDKError && error.code === 'sponsorship_limit');
-          fail(error, uncertain ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
+          // Quasar was only asked to allow the call: nothing left the page, whatever became of the answer, and asked again
+          // Quasar answers the same call. So the page goes back to the payment, unless an event took it further meanwhile:
+          // what that event said (the invoice is paid, coin reached its address) is why nothing is to be paid now
+          if (get().phase === 'submitting') fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
         let userOpHash: string;
