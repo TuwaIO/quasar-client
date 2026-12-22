@@ -1176,27 +1176,100 @@ describe('createCheckoutStore', () => {
       checkout.getState().destroy();
     });
 
-    it('moves to unconfirmed instead of awaitingPayment when relay or authorizeRelay hits a network error', async () => {
+    // Quasar was only asked to allow the call, and nothing left the page: told to check the wallet first, a buyer whose
+    // request met a limit for a second had no way to pay
+    it.each([
+      [
+        'meets a limit',
+        () => json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429),
+        'rate_limited',
+      ],
+      [
+        'is paused',
+        () => json({ error: { code: 'checkout_paused', message: 'Try again soon' } }, 503),
+        'checkout_paused',
+      ],
+      ['fails with no word of its own', () => json({ message: 'Bad Gateway' }, 502), 'request_failed'],
+      ['does not answer', () => Promise.reject(new Error('network timeout')), 'request_failed'],
+    ])('goes back to the payment when Quasar %s, and takes the same signature again', async (_, answer, code) => {
       fetchMock
         .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
-        .mockRejectedValueOnce(new Error('network timeout'));
-      const checkout1 = store();
-      await checkout1.getState().load();
-      expect(await checkout1.getState().relay(signature)).toBe(false);
-      expect(checkout1.getState().phase).toBe('unconfirmed');
-      checkout1.getState().destroy();
-
-      fetchMock.mockReset();
-      fetchMock
-        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
-        .mockRejectedValueOnce(new Error('network timeout'));
-      const checkout2 = store();
-      await checkout2.getState().load();
+        .mockImplementationOnce(async () => answer());
+      const checkout = store();
+      await checkout.getState().load();
       const send = vi.fn(async () => '0xuserop');
-      expect(await checkout2.getState().relayFromPage(signature, send)).toBe(false);
+      expect(await checkout.getState().relayFromPage(signature, send)).toBe(false);
       expect(send).not.toHaveBeenCalled();
-      expect(checkout2.getState().phase).toBe('unconfirmed');
-      checkout2.getState().destroy();
+      expect(checkout.getState()).toMatchObject({
+        phase: 'awaitingPayment',
+        paymentOnTheWay: false,
+        quote: { methodId: 'ap_1' },
+        error: { code },
+      });
+
+      fetchMock.mockResolvedValueOnce(json(authorized));
+      expect(await checkout.getState().relayFromPage(signature, send)).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(checkout.getState()).toMatchObject({ phase: 'confirming', error: null });
+      checkout.getState().destroy();
+    });
+
+    // An engine of before sent the relay itself: only its own failure, or no answer, leaves open whether it did
+    it.each([
+      ['no answer', () => Promise.reject(new Error('network timeout')), 'unconfirmed', 'request_failed'],
+      [
+        'a failure of the engine',
+        () => json({ message: 'Internal Server Error' }, 500),
+        'unconfirmed',
+        'request_failed',
+      ],
+      [
+        'a refusal',
+        () => json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429),
+        'awaitingPayment',
+        'rate_limited',
+      ],
+    ])('after %s to a relay the engine sends itself, says what is known of it', async (_, answer, phase, code) => {
+      fetchMock
+        .mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never })))
+        .mockImplementationOnce(async () => answer());
+      const checkout = store();
+      await checkout.getState().load();
+      expect(await checkout.getState().relay(signature)).toBe(false);
+      expect(checkout.getState()).toMatchObject({ phase, error: { code } });
+      checkout.getState().destroy();
+    });
+
+    // What an event said meanwhile stands: here coin that reached the address, which the merchant checks first
+    it('offers no payment when an event took the page from it while Quasar was asked', async () => {
+      fetchMock.mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never }))).mockImplementationOnce(async () => {
+        FakeEventSource.instances.at(-1)!.emit('status', {
+          ...signal('open', 5, { pendingPayments: 0, unresolvedPayments: 0 }),
+          unverifiedArrivals: [{ chainId: 'eip155:8453', txHash: '0xc1', amount: '5' }],
+        });
+        return json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429);
+      });
+      const checkout = store();
+      await checkout.getState().load();
+      const send = vi.fn(async () => '0xuserop');
+      expect(await checkout.getState().relayFromPage(signature, send)).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+      expect(checkout.getState()).toMatchObject({ phase: 'unconfirmed', error: { code: 'payment_unconfirmed' } });
+      checkout.getState().payAgain();
+      expect(checkout.getState().phase).toBe('unconfirmed');
+      checkout.getState().destroy();
+    });
+
+    it('keeps the outcome of an invoice paid while Quasar was asked', async () => {
+      fetchMock.mockResolvedValueOnce(json(view({ quote: RELAY_QUOTE as never }))).mockImplementationOnce(async () => {
+        FakeEventSource.instances.at(-1)!.emit('status', signal('paid', 5));
+        return json({ error: { code: 'invoice_not_payable', message: 'The invoice is paid' } }, 409);
+      });
+      const checkout = store();
+      await checkout.getState().load();
+      expect(await checkout.getState().relayFromPage(signature, vi.fn())).toBe(false);
+      expect(checkout.getState()).toMatchObject({ phase: 'paid', error: null });
+      checkout.getState().destroy();
     });
 
     it('does not roll back a settled invoice when send throws after payment settled', async () => {
