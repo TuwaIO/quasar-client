@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentWebhookUnmatchedTransfer
 
-Defined in: [quasar-sdk/src/webhooks.ts:90](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L90)
+Defined in: [quasar-sdk/src/webhooks.ts:88](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L88)
 
 A transfer that reached the invoice's address without being tied to it by proof (`data.unmatchedTransfer` of
 `invoice.transfer_unmatched`): it paid nothing and the invoice stays as it was. It is a record of its own, which you
@@ -19,7 +19,7 @@ not tie it to the invoice either), `already_paid`, `quote_changed` or `too_many_
 
 > **amount**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:100](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L100)
+Defined in: [quasar-sdk/src/webhooks.ts:98](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L98)
 
 What it carried, in base units of its token.
 
@@ -29,7 +29,7 @@ What it carried, in base units of its token.
 
 > `optional` **chainId?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:98](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L98)
+Defined in: [quasar-sdk/src/webhooks.ts:96](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L96)
 
 CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave it out.
 
@@ -39,7 +39,7 @@ CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave 
 
 > **id**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L94)
+Defined in: [quasar-sdk/src/webhooks.ts:92](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L92)
 
 The unmatched transfer ([UnmatchedTransfer](?path=/docs/packages-quasar-sdk-server-interfaces-unmatchedtransfer--docs)).
 
@@ -49,7 +49,7 @@ The unmatched transfer ([UnmatchedTransfer](?path=/docs/packages-quasar-sdk-serv
 
 > `optional` **late?**: `true`
 
-Defined in: [quasar-sdk/src/webhooks.ts:113](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L113)
+Defined in: [quasar-sdk/src/webhooks.ts:111](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L111)
 
 It arrived after the invoice expired or was cancelled.
 
@@ -59,7 +59,7 @@ It arrived after the invoice expired or was cancelled.
 
 > **reason**: `"payer_mismatch"` \| `"payer_unconfirmed"` \| `"reference_missing"` \| `"already_paid"` \| `"quote_changed"` \| `"too_many_parts"` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:104](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L104)
+Defined in: [quasar-sdk/src/webhooks.ts:102](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L102)
 
 Why it is tied to no invoice.
 
@@ -69,7 +69,7 @@ Why it is tied to no invoice.
 
 > `optional` **screening?**: `object`
 
-Defined in: [quasar-sdk/src/webhooks.ts:119](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L119)
+Defined in: [quasar-sdk/src/webhooks.ts:117](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L117)
 
 Set when AML blocked a wallet that sent it: the reasons of the most serious of the screenings of the wallets that
 sent the transfer, then each sanction of another of those wallets. Whether it can still go back through Quasar:
@@ -89,7 +89,7 @@ sent the transfer, then each sanction of another of those wallets. Whether it ca
 
 > **senders**: `string`[]
 
-Defined in: [quasar-sdk/src/webhooks.ts:102](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L102)
+Defined in: [quasar-sdk/src/webhooks.ts:100](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L100)
 
 The wallets that sent it.
 
@@ -99,7 +99,7 @@ The wallets that sent it.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:96](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L96)
+Defined in: [quasar-sdk/src/webhooks.ts:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L94)
 
 Its transaction.
 
@@ -109,6 +109,6 @@ Its transaction.
 
 > `optional` **voided?**: `undefined`
 
-Defined in: [quasar-sdk/src/webhooks.ts:92](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L92)
+Defined in: [quasar-sdk/src/webhooks.ts:90](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L90)
 
 Not set: the transfer waits for its refund.

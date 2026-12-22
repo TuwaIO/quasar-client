@@ -187,12 +187,16 @@ export function withPayoutAddresses(payUrl: string, addresses: readonly string[]
   return `${base}#${rest ? `${rest}&${pins}` : pins}`;
 }
 
+/** What a link whose entries disagree pins: a word that is no address of any network, so every price is refused. */
+const CONFLICTING_PINS = 'conflicting';
+
 /**
  * The merchant's pinned payout addresses in the fragment of a payment link ({@link withPayoutAddresses}).
  *
  * @param hashOrUrl - The fragment (`location.hash`, with or without `#`) or the whole link.
- * @returns The addresses, or `undefined` when the link pins none.
- * @throws {Error} When the fragment contains multiple conflicting `payout` parameters.
+ * @returns The addresses, or `undefined` when the link pins none. When the link has several `payout` entries that
+ *   disagree, nobody can tell which one is the merchant's: the only entry returned is no address, and a checkout given
+ *   it refuses every price (`payee_not_pinned`).
  */
 export function payoutAddressesOf(hashOrUrl: string): string[] | undefined {
   const at = hashOrUrl.indexOf('#');
@@ -214,12 +218,13 @@ export function payoutAddressesOf(hashOrUrl: string): string[] | undefined {
       .filter(Boolean),
   );
   if (parsed.length > 1) {
-    // Fail closed on conflicting duplicates instead of taking the first entry or dropping pinning
+    // Neither the first entry nor no pins: whoever added an entry to the link would choose who is paid. No error either:
+    // a page reads its link while it renders
     const canonicalOf = (list: string[]) =>
       list.map((address) => (EVM_ADDRESS.test(address) ? address.toLowerCase() : address)).join(',');
     const expected = canonicalOf(parsed[0]);
     if (parsed.some((list) => canonicalOf(list) !== expected)) {
-      throw new Error('Conflicting payout address parameters in payment link fragment');
+      return [CONFLICTING_PINS];
     }
   }
   return parsed[0].length ? parsed[0] : undefined;

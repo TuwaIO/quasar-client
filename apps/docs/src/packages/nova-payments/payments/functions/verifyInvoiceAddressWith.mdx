@@ -6,10 +6,12 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **verifyInvoiceAddressWith**(`adapters`, `params`): `Promise`\<`boolean` \| `null`\>
 
-Defined in: [nova-payments/src/utils/payee.ts:79](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/payee.ts#L79)
+Defined in: [nova-payments/src/utils/payee.ts:82](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/payee.ts#L82)
 
-Checks an invoice's own address with the adapter of its chain family (`verifyInvoiceAddress`, EVM): the
-[InvoiceAddressVerifier](?path=/docs/packages-quasar-sdk-checkout-type-aliases-invoiceaddressverifier--docs) of a checkout over its adapters. Reads nothing from the network.
+Checks an invoice's own address (EVM, ERC-5564): the [InvoiceAddressVerifier](?path=/docs/packages-quasar-sdk-checkout-type-aliases-invoiceaddressverifier--docs) of a checkout over its adapters.
+An EVM adapter that checks such addresses (`verifyInvoiceAddress`) is asked. Without one the page checks the address
+itself: a page that shows QR codes only has no adapters, and such an address is the very one a QR code pays. Reads
+nothing from the network.
 
 ## Parameters
 
@@ -17,7 +19,7 @@ Checks an invoice's own address with the adapter of its chain family (`verifyInv
 
 readonly [`PaymentsAdapter`](?path=/docs/packages-nova-payments-payments-interfaces-paymentsadapter--docs)[] \| `undefined`
 
-The checkout's payment adapters.
+The checkout's payment adapters, if it has any.
 
 ### params
 
@@ -39,5 +41,5 @@ The invoice's address, the address of the quote's instructions and the network (
 
 `Promise`\<`boolean` \| `null`\>
 
-Whether the address comes from the signed meta-address, or `null` when no adapter of the family checks it
-  (which causes `checkQuotePayee` to fail closed with `payee_unverified`).
+Whether the address comes from the meta-address its payout wallet signed, or `null` on a network that is not
+  EVM and has no such addresses (`checkQuotePayee` refuses the price with `payee_unverified`).

@@ -295,7 +295,6 @@ describe('verifyWebhook', () => {
       reason: 'late' | 'aml' | 'quote_expired' | 'unverified_arrival' | null;
       txHash: string | null;
       chainId?: string | null;
-      senders?: string[];
       late?: true;
       transactionAddresses?: {
         address: string;

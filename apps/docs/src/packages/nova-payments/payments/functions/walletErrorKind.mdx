@@ -6,18 +6,18 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **walletErrorKind**(`error`): [`PaymentWalletErrorKind`](?path=/docs/packages-nova-payments-payments-type-aliases-paymentwalleterrorkind--docs)
 
-Defined in: [nova-payments/src/utils/walletErrors.ts:118](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L118)
+Defined in: [nova-payments/src/utils/walletErrors.ts:111](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L111)
 
 Why a wallet request failed, from the error the wallet library threw and the causes it wraps, whichever of them names
-it: EIP-1193 code `4001` and viem's `UserRejectedRequestError`, and the "user rejected" messages of Wallet Standard
-wallets, are `declined`. A request the wallet already has waiting (code `-32002`) is `alreadyPending`, also inside a
-failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the network of the payment is not in
-the wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code) and `ConnectorNotConnectedError`
-(that config has no connection of the wallet) are `unsupported`, as is a wallet that does not know the request (codes
-4200, -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are `wrongNetwork`; `SwitchChainError`,
-`SwitchChainNotSupportedError` and codes `4900` and `4901` (the wallet reaches no network, or not the network of the
-request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that the page never says a payment
-failed, or that a fee was spent, about a request that never left the wallet.
+it. A refusal in the wallet, as `isUserRejection` of `@tuwaio/orbit-core` reads it, is `declined`; an answer of a node
+that rejected the request or the transaction is not. A request the wallet already has waiting (code `-32002`) is
+`alreadyPending`, also inside a failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the
+network of the payment is not in the wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code)
+and `ConnectorNotConnectedError` (that config has no connection of the wallet) are `unsupported`, as is a wallet that
+does not know the request (codes 4200, -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are
+`wrongNetwork`; `SwitchChainError`, `SwitchChainNotSupportedError` and codes `4900` and `4901` (the wallet reaches no
+network, or not the network of the request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that
+the page never says a payment failed, or that a fee was spent, about a request that never left the wallet.
 
 Side effects: in development (`NODE_ENV` is `development`), a failure it cannot name logs to the console, and a
 `ConnectorNotConnectedError` logs a `console.error`: the app gave `NovaPaymentsProvider` an EVM adapter built on

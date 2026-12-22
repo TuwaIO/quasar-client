@@ -44,9 +44,9 @@ export type PaymentWebhookEventType =
 /**
  * What a review is about (`data.review` of `invoice.needs_review`): an invoice paid in a way that waits for your
  * decision. The money is already in your wallet: the status does not mean that TUWA has it. `reason` (`late`, `aml`,
- * `quote_expired`, `unverified_arrival`), its transaction (`txHash`) and network (`chainId`), the wallets that sent it
- * (`senders`) and whether it came late (`late`). Accept the payment with {@link PaymentsModule.acceptPayment} or refund
- * it; a refund to a wallet AML blocks now is refused (`sender_blocked`), and while a sanctions list names a wallet that
+ * `quote_expired`, `unverified_arrival`), its transaction (`txHash`) and network (`chainId`) and whether it came late
+ * (`late`). The wallets that sent the money are in `data.payments`, with every transfer credited to the invoice so far
+ * (`senders`). Accept the payment with {@link PaymentsModule.acceptPayment} or refund it; a refund to a wallet AML blocks now is refused (`sender_blocked`), and while a sanctions list names a wallet that
  * sent it, it is neither accepted nor refunded (`sender_sanctioned`; with AML off, by the record of an earlier
  * screening of the app). `unverified_arrival`: coin reached the invoice's own address or your payout wallet inside a
  * contract call, which Quasar cannot confirm, and nothing tells who sent it; check it in a block explorer and accept it
@@ -62,8 +62,6 @@ export interface PaymentWebhookReview {
   txHash: string | null;
   /** CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave it out. */
   chainId?: string | null;
-  /** The wallets that sent it. */
-  senders?: string[];
   /** It arrived after the invoice expired or was cancelled, or was handed over after `dueAt`. */
   late?: true;
   /**

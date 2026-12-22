@@ -210,21 +210,30 @@ EMPTY_LINE=
   });
 
   describe('resolveListenSecret', () => {
-    it('warns when --secret is passed on the command line and prefers environment variables when present', () => {
+    // A developer names another endpoint on the command line than the one of the project's file: the relay listened to
+    // the endpoint of the file and forwarded its events, and said nothing of it
+    it('takes the secret of the command line before the environment, and the environment before the file', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const everywhere = { cliSecret: 'whsec_cli', processEnvSecret: 'whsec_env', fileEnvSecret: 'whsec_file' };
 
-      expect(
-        resolveListenSecret({ cliSecret: 'whsec_cli', processEnvSecret: 'whsec_env', fileEnvSecret: 'whsec_file' }),
-      ).toBe('whsec_env');
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('QUASAR_WEBHOOK_SECRET'));
+      expect(resolveListenSecret(everywhere)).toBe('whsec_cli');
+      expect(resolveListenSecret({ ...everywhere, cliSecret: undefined })).toBe('whsec_env');
+      expect(resolveListenSecret({ fileEnvSecret: 'whsec_file' })).toBe('whsec_file');
+      expect(resolveListenSecret({})).toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    });
 
-      warnSpy.mockClear();
-      expect(resolveListenSecret({ cliSecret: 'whsec_cli' })).toBe('whsec_cli');
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('--secret'));
+    it('warns of a secret on the command line, and says when it replaces the one of the environment', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const said = () => String(warnSpy.mock.calls.at(-1)?.[0]);
 
-      warnSpy.mockClear();
-      expect(resolveListenSecret({ processEnvSecret: 'whsec_env' })).toBe('whsec_env');
-      expect(warnSpy).not.toHaveBeenCalled();
+      resolveListenSecret({ cliSecret: 'whsec_cli' });
+      expect(said()).toContain('process listings');
+      expect(said()).not.toContain('instead of');
+
+      resolveListenSecret({ cliSecret: 'whsec_cli', fileEnvSecret: 'whsec_file' });
+      expect(said()).toContain('instead of');
+      expect(said()).not.toContain('whsec_');
     });
   });
 });

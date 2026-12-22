@@ -56,7 +56,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // -------------------------------------------------------------------------
   // Enums and shared parts
   // -------------------------------------------------------------------------
-  const Currency = z.enum(['USD', 'EUR', 'UAH']).openapi('PaymentsCurrency', { description: 'Fiat currency.' });
+  const Currency = z.enum(['USD', 'EUR']).openapi('PaymentsCurrency', { description: 'Fiat currency.' });
   const Locale = z
     .enum(['en', 'uk', 'zh-CN', 'es', 'it', 'de'])
     .openapi('InvoiceLocale', { description: 'Language of the invoice, its documents and emails.' });
@@ -2532,7 +2532,6 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
             reason: z.enum(['late', 'aml', 'quote_expired', 'unverified_arrival']).nullable(),
             txHash: z.string().nullable(),
             chainId: z.string().nullable().openapi({ description: 'CAIP-2 chain of the transaction.' }),
-            senders: z.array(z.string()).optional(),
             late: z.literal(true).optional(),
             transactionAddresses: z.array(InvoiceArrivalAddress).optional().openapi({
               description:
@@ -2543,7 +2542,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           .optional()
           .openapi({
             description:
-              '`invoice.needs_review`: why (`reason`), its transaction and network, the senders, `late`, and for `unverified_arrival` the addresses its transaction shows. The money is already in your wallet: the status does not mean that TUWA has it.',
+              '`invoice.needs_review`: why (`reason`), its transaction and network, `late`, and for `unverified_arrival` the addresses its transaction shows. The wallets that sent the money are in `payments`, with every transfer credited so far. The money is already in your wallet: the status does not mean that TUWA has it.',
           }),
         unmatchedTransfer: z
           .union([

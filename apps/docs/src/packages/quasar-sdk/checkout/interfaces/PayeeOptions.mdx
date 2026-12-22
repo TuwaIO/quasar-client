@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PayeeOptions
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:117](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L117)
+Defined in: [quasar-sdk/src/checkout/payee.ts:118](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L118)
 
 How a checkout store checks the payee of each quote (`payee` of `createCheckoutStore`).
 
@@ -14,7 +14,7 @@ How a checkout store checks the payee of each quote (`payee` of `createCheckoutS
 
 > `optional` **addresses?**: readonly `string`[]
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:130](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L130)
+Defined in: [quasar-sdk/src/checkout/payee.ts:131](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L131)
 
 The merchant's own receiving addresses, from their integration rather than from Quasar: a quote paid to any other
 address is refused, whatever Quasar's database says. For an invoice's own address, the payout wallet that signed
@@ -26,7 +26,7 @@ its meta-address record must be among them. EVM addresses in any letter case.
 
 > `optional` **app?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:135](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L135)
+Defined in: [quasar-sdk/src/checkout/payee.ts:136](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L136)
 
 When given, the payout or meta-address record's `app` must equal this app ID, preventing a signed record of one
 app from being replayed on another.
@@ -37,7 +37,7 @@ app from being replayed on another.
 
 > `optional` **verify?**: [`PayeeVerifier`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payeeverifier--docs)
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:119](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L119)
+Defined in: [quasar-sdk/src/checkout/payee.ts:120](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L120)
 
 Checks the signature of the payout record. Without it the signature is not checked (`signed: false`).
 
@@ -47,7 +47,7 @@ Checks the signature of the payout record. Without it the signature is not check
 
 > `optional` **verifyInvoiceAddress?**: [`InvoiceAddressVerifier`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-invoiceaddressverifier--docs)
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:124](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L124)
+Defined in: [quasar-sdk/src/checkout/payee.ts:125](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L125)
 
 Checks an invoice's own address against its meta-address record. Required whenever `quote.invoiceAddress` is
 present: without a positive cryptographic verification, `checkQuotePayee` fails closed (`payee_unverified`).

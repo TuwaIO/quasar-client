@@ -58,11 +58,12 @@ export function sanitizeForTerminal(value: string): string {
 }
 
 /**
- * Resolves the webhook signing secret for `listen`, preferring `QUASAR_WEBHOOK_SECRET` from the environment or `.env`
- * file over `--secret` and warning when `--secret` is passed on the command line (arguments are visible in `ps`).
+ * Picks the webhook signing secret of `listen`: `--secret` first, as the one named for this run, then
+ * `QUASAR_WEBHOOK_SECRET` of the environment, then that of the `.env` file. Side effect: warns of `--secret` (other users
+ * of the computer see the arguments of a process), and says so when it replaces the secret of the environment.
  *
- * @param sources - Candidate secret values from CLI flags, process environment, and `.env` file.
- * @returns The selected secret, or `undefined` when none was configured.
+ * @param sources - The secrets of the command line, of the environment and of the `.env` file.
+ * @returns The secret, or `undefined` when there is none.
  */
 export function resolveListenSecret(sources: {
   cliSecret?: string;
@@ -71,11 +72,12 @@ export function resolveListenSecret(sources: {
 }): string | undefined {
   const envSecret = sources.processEnvSecret || sources.fileEnvSecret;
   if (sources.cliSecret) {
+    const replaces = envSecret && envSecret !== sources.cliSecret ? ' It is used instead of the one set there.' : '';
     console.warn(
-      `\x1b[33m[warn]\x1b[0m Passing --secret via command-line arguments exposes it in process listings. Prefer setting QUASAR_WEBHOOK_SECRET in your environment or .env file.`,
+      `\x1b[33m[warn]\x1b[0m Passing --secret via command-line arguments exposes it in process listings. Prefer setting QUASAR_WEBHOOK_SECRET in your environment or .env file.${replaces}`,
     );
   }
-  return envSecret || sources.cliSecret;
+  return sources.cliSecret || envSecret;
 }
 
 /**

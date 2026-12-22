@@ -86,7 +86,25 @@ describe('generated Quasar OpenAPI specification', () => {
     expect(rpcOp?.responses).toHaveProperty('502');
   });
 
-  it('includes UAH in the PaymentsCurrency OpenAPI schema', () => {
-    expect(spec.components?.schemas?.PaymentsCurrency?.enum).toEqual(['USD', 'EUR', 'UAH']);
+  // Quasar answers `invalid_request` to an invoice of an app in any other currency
+  it('names the currencies an app can invoice in', () => {
+    expect(spec.components?.schemas?.PaymentsCurrency?.enum).toEqual(['USD', 'EUR']);
+  });
+
+  // Quasar names the wallets that sent the money with each transfer (`data.payments`), never in the review itself
+  it('describes a review as Quasar sends it', () => {
+    const event = spec.components?.schemas?.PaymentWebhookEvent as unknown as {
+      properties: { data: { properties: Record<'review' | 'payments', { properties?: object; items?: object }> } };
+    };
+    const { review, payments } = event.properties.data.properties;
+    expect(Object.keys(review.properties ?? {})).toEqual([
+      'reason',
+      'txHash',
+      'chainId',
+      'late',
+      'transactionAddresses',
+      'screeningIncomplete',
+    ]);
+    expect(JSON.stringify(payments)).toContain('InvoicePayment');
   });
 });

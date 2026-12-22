@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { type InvoiceDetails, type PaymentsCurrency, Quasar, QuasarSDKError, type RefundParams } from '../index';
+import {
+  type CorrectInvoiceParams,
+  type InvoiceDetails,
+  type PaymentsCurrency,
+  Quasar,
+  QuasarSDKError,
+  type RefundParams,
+} from '../index';
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
@@ -709,8 +716,9 @@ describe('quasar.payments', () => {
     }
   });
 
-  it('includes UAH in PaymentsCurrency', () => {
-    expectTypeOf<'UAH'>().toExtend<PaymentsCurrency>();
+  // Quasar answers `invalid_request` to an invoice of an app in any other currency
+  it('names the currencies an app can invoice in', () => {
+    expectTypeOf<PaymentsCurrency>().toEqualTypeOf<'USD' | 'EUR'>();
   });
 
   it('sanitizes path traversal segments and separators in Content-Disposition filenames', async () => {
@@ -736,19 +744,28 @@ describe('quasar.payments', () => {
     expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('inv-1.pdf');
   });
 
-  it('sends Idempotency-Key on correctInvoice, replacePayLink, and refundUnmatchedTransfer when provided', async () => {
+  // Quasar reads `Idempotency-Key` when it issues an invoice and when it opens a refund of one. A key taken for another
+  // call would promise a retry that does nothing, while a second new link leaves the one just sent to the buyer dead
+  it('takes an idempotency key only where Quasar reads one', async () => {
     const checkout = { invoice: INVOICE, checkoutToken: 'tok_1', payUrl: INVOICE.payUrl };
     fetchMock
       .mockResolvedValueOnce(json({ ...checkout, replaced: { ...INVOICE, id: 'inv_0' } }))
       .mockResolvedValueOnce(json(checkout))
-      .mockResolvedValueOnce(json({ refund: { id: 'rf_1' }, instructions: {} }));
+      .mockResolvedValueOnce(json({ refund: { id: 'rf_1' }, instructions: {} }))
+      .mockResolvedValueOnce(json({ refund: { id: 'rf_2' }, instructions: {} }));
+    type Loose = Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const calls = quasar.payments as unknown as Loose;
 
-    await quasar.payments.correctInvoice('inv_0', { reason: 'Typo' } as never, { idempotencyKey: 'corr_1' });
-    await quasar.payments.replacePayLink('inv_1', { idempotencyKey: 'link_1' });
-    await quasar.payments.refundUnmatchedTransfer('ut_1', {}, { idempotencyKey: 'ut_ref_1' });
+    await calls.correctInvoice('inv_0', { reason: 'Typo' }, { idempotencyKey: 'corr_1' });
+    await calls.replacePayLink('inv_1', { idempotencyKey: 'link_1' });
+    await calls.refundUnmatchedTransfer('ut_1', {}, { idempotencyKey: 'ut_ref_1' });
+    await calls.refund('inv_1', {}, { idempotencyKey: 'ref_1' });
 
-    expect(sent(0).header('idempotency-key')).toBe('corr_1');
-    expect(sent(1).header('idempotency-key')).toBe('link_1');
-    expect(sent(2).header('idempotency-key')).toBe('ut_ref_1');
+    expect([0, 1, 2, 3].map((call) => sent(call).header('idempotency-key'))).toEqual([null, null, null, 'ref_1']);
+    expectTypeOf(quasar.payments.correctInvoice).parameters.toEqualTypeOf<[string, CorrectInvoiceParams]>();
+    expectTypeOf(quasar.payments.replacePayLink).parameters.toEqualTypeOf<[string]>();
+    expectTypeOf(quasar.payments.refundUnmatchedTransfer).parameters.toEqualTypeOf<
+      [string, Pick<RefundParams, 'to' | 'confirmReasons' | 'sendAtMost'>?]
+    >();
   });
 });

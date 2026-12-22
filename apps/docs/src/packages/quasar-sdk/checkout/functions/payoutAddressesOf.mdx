@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **payoutAddressesOf**(`hashOrUrl`): `string`[] \| `undefined`
 
-Defined in: [quasar-sdk/src/checkout/payee.ts:196](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L196)
+Defined in: [quasar-sdk/src/checkout/payee.ts:201](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/payee.ts#L201)
 
 The merchant's pinned payout addresses in the fragment of a payment link ([withPayoutAddresses](?path=/docs/packages-quasar-sdk-checkout-functions-withpayoutaddresses--docs)).
 
@@ -22,8 +22,6 @@ The fragment (`location.hash`, with or without `#`) or the whole link.
 
 `string`[] \| `undefined`
 
-The addresses, or `undefined` when the link pins none.
-
-## Throws
-
-When the fragment contains multiple conflicting `payout` parameters.
+The addresses, or `undefined` when the link pins none. When the link has several `payout` entries that
+  disagree, nobody can tell which one is the merchant's: the only entry returned is no address, and a checkout given
+  it refuses every price (`payee_not_pinned`).

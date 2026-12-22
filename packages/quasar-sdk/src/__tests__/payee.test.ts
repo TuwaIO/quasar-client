@@ -222,6 +222,9 @@ describe('checkQuotePayee', () => {
     const verify = vi.fn(async () => true);
     const base = validRelayTypedData();
     const cases = [
+      // Everything else as it should be: the wallet would sign another type than the one the page names
+      validRelayTypedData({ primaryType: 'EIP712Domain' }),
+      validRelayTypedData({ primaryType: 'ReceiveWithAuthorization' }),
       validRelayTypedData({
         primaryType: 'Permit',
         domain: { chainId: 1, verifyingContract: OTHER },
@@ -530,15 +533,31 @@ describe('the pinned payout addresses of a payment link', () => {
     expect(payoutAddressesOf(`lang=uk&payout=${MERCHANT}`)).toEqual([MERCHANT]);
   });
 
-  // Conflicting duplicate payout parameters must fail closed instead of picking the first or dropping pinning
-  it('throws when a fragment contains conflicting payout parameters and allows identical duplicates', () => {
-    expect(() => payoutAddressesOf(`#payout=${OTHER}&payout=${MERCHANT}`)).toThrow(/conflicting/i);
-    expect(() => payoutAddressesOf(`#payout=&payout=${MERCHANT}`)).toThrow(/conflicting/i);
+  // Nobody can tell which of two entries is the merchant's. A page reads them while it renders: an error thrown there
+  // breaks it, while a price that is refused says that the payment is stopped and nothing was sent
+  it('lets no address pass when the entries of a fragment disagree', async () => {
+    const refused = { status: 'refused', reason: 'payee_not_pinned' };
+    const solana = solanaQuote(`solana:${SOL_MERCHANT}?amount=0.000001&reference=ref`, undefined);
+    expect(await checkQuotePayee(evmQuote(), { addresses: [MERCHANT] })).toMatchObject({ status: 'verified' });
+    expect(await checkQuotePayee(solana, { addresses: [SOL_MERCHANT] })).toMatchObject({ status: 'verified' });
+    for (const [fragment, quote] of [
+      [`#payout=${OTHER}&payout=${MERCHANT}`, evmQuote()],
+      [`#payout=${MERCHANT}&payout=${OTHER}`, evmQuote()],
+      [`#payout=${MERCHANT}&payout=${MERCHANT},${OTHER}`, evmQuote()],
+      [`#payout=&payout=${MERCHANT}`, evmQuote()],
+      [`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT.toLowerCase()}`, solana],
+    ] as const) {
+      const addresses = payoutAddressesOf(fragment);
+      expect(await checkQuotePayee(quote, { addresses })).toEqual(refused);
+      // So does the phone the page hands its link over to
+      const link = withPayoutAddresses(`https://app.example/pay/tok_1${fragment}`, addresses ?? []);
+      expect(await checkQuotePayee(quote, { addresses: payoutAddressesOf(link) })).toEqual(refused);
+    }
+  });
+
+  it('reads the same addresses given twice as one entry', () => {
     expect(payoutAddressesOf(`#payout=${MERCHANT}&payout=${MERCHANT.toLowerCase()}`)).toEqual([MERCHANT]);
     expect(payoutAddressesOf(`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT}`)).toEqual([SOL_MERCHANT]);
-    expect(() => payoutAddressesOf(`#payout=${SOL_MERCHANT}&payout=${SOL_MERCHANT.toLowerCase()}`)).toThrow(
-      /conflicting/i,
-    );
   });
 });
 

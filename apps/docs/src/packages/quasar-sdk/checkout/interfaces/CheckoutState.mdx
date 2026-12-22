@@ -125,7 +125,7 @@ Whether the buyer ticked the merchant's consent (`checkout.consent`).
 
 > **destroy**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/store.ts:513](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L513)
+Defined in: [quasar-sdk/src/checkout/store.ts:516](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L516)
 
 Stops following the invoice (closes the event stream or the reads). Call it when the page goes away.
 
@@ -271,7 +271,7 @@ The chosen payment method.
 
 > **payAgain**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/store.ts:511](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L511)
+Defined in: [quasar-sdk/src/checkout/store.ts:514](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L514)
 
 Goes back to the payment from `unconfirmed`, once the buyer checked that the payment did not leave the wallet:
 `awaitingPayment` while the locked quote is valid, `underpaid` for the rest of an underpaid invoice, otherwise
@@ -414,7 +414,7 @@ The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before.
 
 > **relay**: (`signature`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:488](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L488)
+Defined in: [quasar-sdk/src/checkout/store.ts:490](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L490)
 
 Sends the payer's signature of `quote.gasless.relay.typedData` (`POST relay`): Quasar sends the transfer and the
 merchant pays the gas.
@@ -432,7 +432,9 @@ The 65-byte EIP-712 signature.
 `Promise`\<`boolean`\>
 
 Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentOnTheWay](#paymentontheway) `true`.
-  `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`.
+  `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`. With no answer,
+  or a failure of Quasar's own (5xx), the transfer may have been sent: `phase` is `unconfirmed`. A refusal goes back
+  to the payment.
 
 ***
 
@@ -440,7 +442,7 @@ Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentO
 
 > **relayFromPage**: (`signature`, `send`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:503](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L503)
+Defined in: [quasar-sdk/src/checkout/store.ts:506](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L506)
 
 Pays the quote without gas from the page's one-time account, and Quasar signs nothing for it: Quasar takes the
 payer's signature of `quote.gasless.relay.typedData` (`POST relay/authorize`) and answers the one call to make;
@@ -468,8 +470,9 @@ Sends the call from a one-time account and resolves with the user operation's ha
 
 `Promise`\<`boolean`\>
 
-Whether it was sent; `phase` is then `confirming`. Quasar's refusals set `error`; an error of `send` is
-  thrown, with the phase as it was.
+Whether it was sent; `phase` is then `confirming`. When Quasar refuses the signature or gives no answer,
+  `error` says so and the page is back at the payment: nothing was sent, and the same signature may be handed over
+  again. An error of `send` is thrown, with the phase as it was.
 
 ***
 

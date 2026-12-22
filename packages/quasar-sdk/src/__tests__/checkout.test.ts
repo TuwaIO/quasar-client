@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import { type CheckoutApi, checkoutHandOverKey, createCheckoutStore } from '../checkout';
 import type { CheckoutInvoice, CheckoutRejectedPayment, CheckoutStatusEvent, CheckoutView } from '../checkout/types';
+import { QuasarSDKError } from '../core/errors';
 
 // Node 26 has Web Storage of its own, which would carry the hand-overs of one test into the next
 beforeEach(() => {
@@ -1371,6 +1372,170 @@ describe('createCheckoutStore', () => {
     });
     expect(checkout.getState().paymasterUrl).toBe('sim://checkout/paymaster');
     expect(fetchMock).not.toHaveBeenCalled();
+    checkout.getState().destroy();
+  });
+});
+
+// Two answers may come in the other order than they were asked for: the page shows what was asked for last
+describe('createCheckoutStore: an answer that comes after a newer call', () => {
+  const PAYER = QUOTE.payer;
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** A call that waits for the test to answer it: `calls[n]` ends its call number `n`. */
+  function held<T>() {
+    const calls: { resolve: (value: T) => void; reject: (reason: unknown) => void }[] = [];
+    const call = vi.fn(() => new Promise<T>((resolve, reject) => calls.push({ resolve, reject })));
+    return { call, calls };
+  }
+
+  function setup(over: Partial<CheckoutApi> = {}, checkoutView: CheckoutView = view(), pollMs = 60_000) {
+    const api = {
+      view: vi.fn().mockResolvedValue(checkoutView),
+      quote: vi.fn().mockResolvedValue(QUOTE),
+      buyer: vi.fn(),
+      locale: vi.fn(),
+      submit: vi.fn(),
+      relay: vi.fn(),
+      authorizeRelay: vi.fn(),
+      url: (route: string) => `sim://checkout/${route}`,
+      ...over,
+    } as unknown as CheckoutApi;
+    return createCheckoutStore({ token: 'tok_1', api, EventSource: null, pollMs });
+  }
+
+  it('keeps the invoice of the latest load, whatever an earlier one answers', async () => {
+    const paid = view({ invoice: { ...view().invoice, status: 'paid' } });
+    for (const late of ['answer', 'failure'] as const) {
+      const { call, calls } = held<CheckoutView>();
+      const checkout = setup({ view: call });
+      const first = checkout.getState().load();
+      const second = checkout.getState().load();
+      calls[1].resolve(paid);
+      await second;
+      expect(checkout.getState()).toMatchObject({ phase: 'paid', invoiceStatus: 'paid' });
+
+      if (late === 'answer') calls[0].resolve(view());
+      else calls[0].reject(new Error('offline'));
+      await first;
+      expect(checkout.getState()).toMatchObject({ phase: 'paid', invoiceStatus: 'paid', error: null });
+      checkout.getState().destroy();
+    }
+  });
+
+  it('keeps waiting for the latest load when an earlier one fails first', async () => {
+    const { call, calls } = held<CheckoutView>();
+    const checkout = setup({ view: call });
+    const first = checkout.getState().load();
+    const second = checkout.getState().load();
+    calls[0].reject(new Error('offline'));
+    await first;
+    expect(checkout.getState()).toMatchObject({ phase: 'loading', error: null });
+    calls[1].resolve(view());
+    await second;
+    expect(checkout.getState().phase).toBe('selectMethod');
+    checkout.getState().destroy();
+  });
+
+  it('keeps the latest price, whatever an earlier request answers', async () => {
+    const early = { ...QUOTE, amountToSend: '1' };
+    for (const late of ['answer', 'failure'] as const) {
+      const { call, calls } = held<unknown>();
+      const checkout = setup({ quote: call as never });
+      await checkout.getState().load();
+      checkout.getState().selectMethod('ap_1');
+      checkout.getState().setPayer(PAYER);
+      const first = checkout.getState().requestQuote();
+      const second = checkout.getState().requestQuote();
+
+      // The earlier answer comes first: the page still waits for the price it asked for last
+      if (late === 'answer') calls[0].resolve(early);
+      else calls[0].reject(new Error('offline'));
+      expect(await first).toBeNull();
+      expect(checkout.getState()).toMatchObject({ phase: 'quoting', quote: null, error: null });
+
+      calls[1].resolve(QUOTE);
+      expect(await second).toMatchObject({ amountToSend: QUOTE.amountToSend });
+      expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', error: null });
+      expect(checkout.getState().quote?.amountToSend).toBe(QUOTE.amountToSend);
+      checkout.getState().destroy();
+    }
+  });
+
+  // The newer request got a price, so no payment is on its way any more. A page that went on following one would end it at
+  // the next read, tell the buyer that it may still arrive and offer no payment
+  it('follows no payment that only an earlier refusal told of', async () => {
+    const { call, calls } = held<unknown>();
+    const quiet = view({ invoice: { ...view().invoice, pendingPayments: 0, rejectedPayments: [] } });
+    const read = vi.fn().mockResolvedValue(quiet);
+    const checkout = setup({ quote: call as never, view: read }, quiet, 5);
+    await checkout.getState().load();
+    checkout.getState().selectMethod('ap_1');
+    checkout.getState().setPayer(PAYER);
+    const first = checkout.getState().requestQuote();
+    const second = checkout.getState().requestQuote();
+    calls[0].reject(new QuasarSDKError('On its way', 409, new Error('409'), { code: 'payment_on_its_way' }));
+    await first;
+    calls[1].resolve(QUOTE);
+    await second;
+    const reads = read.mock.calls.length;
+    await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(reads + 1));
+    expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', error: null });
+    checkout.getState().destroy();
+  });
+
+  // A refusal that asks for the buyer's details makes the store read the invoice once more: a newer price may come
+  // during that read
+  it('keeps the latest price when the read after an earlier refusal ends later', async () => {
+    const quotes = held<unknown>();
+    const views = held<CheckoutView>();
+    const checkout = setup({ quote: quotes.call as never, view: views.call });
+    const loading = checkout.getState().load();
+    views.calls[0].resolve(view());
+    await loading;
+    checkout.getState().selectMethod('ap_1');
+    checkout.getState().setPayer(PAYER);
+    const first = checkout.getState().requestQuote();
+    quotes.calls[0].reject(new QuasarSDKError('Your details first', 409, new Error('409'), { code: 'buyer_required' }));
+    await vi.waitFor(() => expect(views.calls).toHaveLength(2));
+
+    const second = checkout.getState().requestQuote();
+    quotes.calls[1].resolve(QUOTE);
+    await second;
+    expect(checkout.getState().phase).toBe('awaitingPayment');
+    views.calls[1].resolve(view());
+    expect(await first).toBeNull();
+    expect(checkout.getState()).toMatchObject({ phase: 'awaitingPayment', error: null });
+    checkout.getState().destroy();
+  });
+
+  it('opens no second signature window for a confirmation another one replaced', async () => {
+    const { call, calls } = held<unknown>();
+    const message = { payer: PAYER, proven: false, message: 'Pay invoice INV-2026-7', chainId: 'eip155:8453' };
+    const methods = [{ ...view().methods[0], gasless: 'off' as const, payerProof: 'before_quote' as const }];
+    const checkout = setup(
+      {
+        payerProofMessage: call as never,
+        payerProof: vi.fn().mockResolvedValue({ payer: PAYER, chainId: 'eip155:8453', kind: 'eoa' }) as never,
+      },
+      view({ methods, payerProofs: [] }),
+    );
+    await checkout.getState().load();
+    checkout.getState().selectMethod('ap_1');
+    checkout.getState().setPayer(PAYER);
+    const signFirst = vi.fn().mockResolvedValue('0xfirst');
+    const signSecond = vi.fn().mockResolvedValue('0xsecond');
+    const first = checkout.getState().confirmPayer(signFirst);
+    const second = checkout.getState().confirmPayer(signSecond);
+    calls[0].resolve(message);
+    expect(await first).toBe(false);
+    expect(signFirst).not.toHaveBeenCalled();
+    expect(checkout.getState()).toMatchObject({ payerProof: 'confirming', error: null });
+
+    calls[1].resolve(message);
+    expect(await second).toBe(true);
+    expect(signSecond).toHaveBeenCalledTimes(1);
+    expect(checkout.getState()).toMatchObject({ payerProof: 'confirmed', error: null });
+    await flush();
     checkout.getState().destroy();
   });
 });
