@@ -55,6 +55,18 @@ describe('client-side URL scheme filtering on checkout screens', () => {
     expect(hrefsOf(render(MethodScreen, {}))).toEqual([]);
   });
 
+  it.each(['terms', 'refundPolicy', 'privacy'] as const)('drops an unsafe %s link beside safe ones', (unsafe) => {
+    const safe = { terms: '/terms', refundPolicy: '/refunds', privacy: '/privacy' };
+    const links = Object.fromEntries(Object.entries(safe).map(([key, path]) => [key, `https://acme.example${path}`]));
+    const checkout = {
+      ...fixture.checkout,
+      merchant: { ...fixture.checkout.merchant, links: { ...links, [unsafe]: 'javascript:alert(1)' } },
+    } as typeof fixture.checkout;
+    expect(hrefsOf(render(SellerDetailsContent, { checkout, labels: defaultLabels }))).toEqual(
+      Object.entries(links).flatMap(([key, href]) => (key === unsafe ? [] : [href])),
+    );
+  });
+
   it('keeps valid https links while dropping only unsafe sibling links', () => {
     const checkout = {
       ...fixture.checkout,

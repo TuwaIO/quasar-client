@@ -327,42 +327,39 @@ export function useRefund({
     // before prompting the wallet, and a late sendTransfer still submits to the refund it paid
     const id = ++request.current;
     const isCurrent = () => request.current === id;
+    // Nothing waits in the wallet any more: neither its step stays on the window, nor the word that it still has a request
+    const settle = () => (isCurrent() ? setStatus('idle') : setWhy(null));
     const targetRefund = store.getState().refund;
     const targetAskedWith = store.getState().askedWith;
     const targetRefundId = targetRefund?.id;
     // The window may have stood open while the refund was withdrawn or sent elsewhere: a wallet asked now would pay out money
     // nobody asks for any more. Nothing goes out unless Quasar says that the refund still waits.
     if (!(await store.getState().recheck())) {
-      if (!isCurrent()) return;
+      if (!isCurrent()) return settle();
       const after = store.getState();
       const repriced = after.error?.code === 'refund_repriced';
       if (after.phase === 'awaitingTransfer' && !after.sentTransaction && !repriced) setProblem('unreachable');
       return;
     }
-    if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return;
+    if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
     try {
       if (wrongNetwork && adapter.switchChain) {
         setStatus('switching');
         await adapter.switchChain(chainId!);
       }
-      if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return;
+      if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
       setStatus('wallet');
       const hash = await adapter.sendTransfer({
         instructions: transfer,
         account: wallet.address,
         connection: wallet.connection,
       });
-      if (isCurrent()) setStatus('idle');
-      else setWhy(null);
+      settle();
       void handOver(hash, wallet, transfer, targetRefund, targetAskedWith);
       await store.getState().submit({ txHash: hash, from: wallet.address }, targetRefundId);
     } catch (error) {
-      if (isCurrent()) {
-        setStatus('idle');
-        setProblem(refundProblemOf(error));
-      } else {
-        setWhy(null);
-      }
+      settle();
+      if (isCurrent()) setProblem(refundProblemOf(error));
     }
   };
 

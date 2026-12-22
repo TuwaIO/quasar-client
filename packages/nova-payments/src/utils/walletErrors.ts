@@ -2,7 +2,7 @@
  * @file Why a wallet did not pay: the buyer declined, the wallet cannot do it, it is on another network, or it failed.
  */
 
-import { errorChain } from '@tuwaio/orbit-core';
+import { errorChain, isUserRejection } from '@tuwaio/orbit-core';
 
 /**
  * Why a wallet request did not go through: `declined` by the buyer, `unsupported` by the wallet, `wrongNetwork` when it
@@ -45,13 +45,6 @@ export class PaymentWalletError extends Error {
   }
 }
 
-// Wallet rejection codes: EIP-1193 4001, WalletConnect v2 5000, Ledger 27013 (0x6985), and ACTION_REJECTED
-const DECLINED_CODES: ReadonlySet<unknown> = new Set([4001, '4001', 'ACTION_REJECTED', 5000, '5000', 27013, '27013']);
-// Ledger hardware rejections also report statusCode 27013 (0x6985)
-const LEDGER_REJECTED_STATUS: ReadonlySet<unknown> = new Set([27013, '27013']);
-const DECLINED_MESSAGE =
-  /user (rejected|denied|declined|refused|cancell?ed)|(rejected|denied|declined|refused|cancell?ed) by (the )?user|approval denied|request (was )?rejected|denied (message|transaction) signature/i;
-const DECLINED_TEXT_FIELDS = ['message', 'shortMessage', 'details'] as const;
 // wagmi's errors: the chain is not in the wagmi config of the adapter, or that config has no connection of the wallet
 const CHAIN_NOT_CONFIGURED = 'ChainNotConfiguredError';
 const CONNECTOR_NOT_CONNECTED = 'ConnectorNotConnectedError';
@@ -98,15 +91,15 @@ function expandErrorChain(error: unknown): unknown[] {
 
 /**
  * Why a wallet request failed, from the error the wallet library threw and the causes it wraps, whichever of them names
- * it: EIP-1193 code `4001` and viem's `UserRejectedRequestError`, and the "user rejected" messages of Wallet Standard
- * wallets, are `declined`. A request the wallet already has waiting (code `-32002`) is `alreadyPending`, also inside a
- * failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the network of the payment is not in
- * the wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code) and `ConnectorNotConnectedError`
- * (that config has no connection of the wallet) are `unsupported`, as is a wallet that does not know the request (codes
- * 4200, -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are `wrongNetwork`; `SwitchChainError`,
- * `SwitchChainNotSupportedError` and codes `4900` and `4901` (the wallet reaches no network, or not the network of the
- * request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that the page never says a payment
- * failed, or that a fee was spent, about a request that never left the wallet.
+ * it. A refusal in the wallet, as `isUserRejection` of `@tuwaio/orbit-core` reads it, is `declined`; an answer of a node
+ * that rejected the request or the transaction is not. A request the wallet already has waiting (code `-32002`) is
+ * `alreadyPending`, also inside a failed switch: the buyer answers it there. wagmi's `ChainNotConfiguredError` (the
+ * network of the payment is not in the wagmi config of `paymentsEVMAdapter`; the buyer can still pay with the QR code)
+ * and `ConnectorNotConnectedError` (that config has no connection of the wallet) are `unsupported`, as is a wallet that
+ * does not know the request (codes 4200, -32601, -32004). `ConnectorChainMismatchError` and `ChainMismatchError` are
+ * `wrongNetwork`; `SwitchChainError`, `SwitchChainNotSupportedError` and codes `4900` and `4901` (the wallet reaches no
+ * network, or not the network of the request) are `switchFailed`; code `4100` is `notAuthorized`. Named apart so that
+ * the page never says a payment failed, or that a fee was spent, about a request that never left the wallet.
  *
  * Side effects: in development (`NODE_ENV` is `development`), a failure it cannot name logs to the console, and a
  * `ConnectorNotConnectedError` logs a `console.error`: the app gave `NovaPaymentsProvider` an EVM adapter built on
@@ -120,21 +113,7 @@ export function walletErrorKind(error: unknown): PaymentWalletErrorKind {
   const named = (test: (item: unknown) => boolean) => chain.find(test);
   const given = named((item) => item instanceof PaymentWalletError);
   if (given) return (given as PaymentWalletError).kind;
-  const declined = (item: unknown) => {
-    if (
-      DECLINED_CODES.has(field(item, 'code')) ||
-      LEDGER_REJECTED_STATUS.has(field(item, 'statusCode')) ||
-      field(item, 'name') === 'UserRejectedRequestError' ||
-      field(item, 'originalType') === 'UserRejectedRequestError'
-    ) {
-      return true;
-    }
-    return DECLINED_TEXT_FIELDS.some((key) => {
-      const text = field(item, key);
-      return typeof text === 'string' && DECLINED_MESSAGE.test(text);
-    });
-  };
-  if (named(declined)) return 'declined';
+  if (isUserRejection(error)) return 'declined';
   if (named((item) => field(item, 'code') === ALREADY_PENDING)) return 'alreadyPending';
   if (named((item) => field(item, 'name') === CHAIN_NOT_CONFIGURED || UNSUPPORTED_CODES.has(field(item, 'code')))) {
     return 'unsupported';

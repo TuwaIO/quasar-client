@@ -45,6 +45,27 @@ describe('walletErrorKind', () => {
     ).toBe('declined');
   });
 
+  // Nodes, bundlers and sequencers reject requests too. Read as the buyer's refusal, such an answer left the buyer on
+  // the same step with "you declined", which they had not done
+  it('tells the answer of a node from a refusal of the buyer', () => {
+    expect(walletErrorKind({ code: -32005, message: 'Request rejected: too many requests' })).toBe('failed');
+    expect(walletErrorKind({ code: -32000, message: 'Request rejected' })).toBe('failed');
+    expect(walletErrorKind(new Error('Failed', { cause: { code: -32003, message: 'Transaction rejected' } }))).toBe(
+      'failed',
+    );
+    expect(walletErrorKind(new Error("transaction rejected by paymaster's validatePaymasterUserOp"))).toBe('failed');
+    // The same short words with no code of a node are a wallet's
+    expect(walletErrorKind(new Error('Transaction rejected'))).toBe('declined');
+    expect(walletErrorKind(new Error('Transaction declined.'))).toBe('declined');
+  });
+
+  it('knows a refusal as Orbit does, in the fields and wrappers wallets and libraries use', () => {
+    expect(walletErrorKind({ code: '0x6985' })).toBe('declined');
+    expect(walletErrorKind({ name: 'UserRejectedError', message: 'x' })).toBe('declined');
+    expect(walletErrorKind({ message: 'x', error: { code: 4001 } })).toBe('declined');
+    expect(walletErrorKind({ reason: 'user rejected transaction' })).toBe('declined');
+  });
+
   // A wallet that does not know the request says so, instead of "something went wrong"
   it.each([4200, -32601, -32004])('knows a wallet that does not support the request (%i)', (code) => {
     expect(walletErrorKind({ code, message: 'Method not supported' })).toBe('unsupported');

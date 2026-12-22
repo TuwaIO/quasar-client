@@ -712,6 +712,67 @@ describe('useRefund', () => {
     store.getState().reset();
   });
 
+  // Nothing was asked of the wallet yet, so nothing waits in it
+  it('asks for no network either once the wait was closed while the refund was read again', async () => {
+    const { adapter, flow, get, store } = setup();
+    let resolveRecheck!: (value: never) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => (resolveRecheck = resolve)));
+    wallet = merchantWallet('eip155:1');
+    await flow().start({ mode: 'exact_received' });
+
+    const sending = flow().send();
+    flow().dismiss();
+    resolveRecheck(refund);
+    await sending;
+
+    expect(adapter.switchChain).not.toHaveBeenCalled();
+    expect(adapter.sendTransfer).not.toHaveBeenCalled();
+    expect(flow()).toMatchObject({ step: 'confirm', sending: false, problem: null });
+    store.getState().reset();
+  });
+
+  describe('while the wallet switches to the network of the payment', () => {
+    const switching = async () => {
+      const context = setup();
+      let switched!: () => void;
+      vi.mocked(context.adapter.switchChain!).mockImplementationOnce(
+        () => new Promise((resolve) => (switched = () => resolve(undefined))),
+      );
+      wallet = merchantWallet('eip155:1');
+      await context.flow().start({ mode: 'exact_received' });
+      const sending = context.flow().send();
+      await vi.waitFor(() => expect(context.adapter.switchChain).toHaveBeenCalledOnce());
+      expect(context.flow().step).toBe('switching');
+      return { ...context, sending, switched: () => switched() };
+    };
+
+    it('asks for no transfer once the wait was closed, and no longer says that the wallet has a request', async () => {
+      const { adapter, flow, sending, switched, store } = await switching();
+      flow().dismiss();
+      expect(flow().problem).toBe('stillInWallet');
+      switched();
+      await sending;
+      expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(flow()).toMatchObject({ step: 'confirm', sending: false, problem: null });
+      store.getState().reset();
+    });
+
+    // The window of the next refund stayed on "switching the network" with nothing to press
+    it('sends nothing for a refund the page left, and shows the step of the one it turned to', async () => {
+      const { adapter, flow, request, sending, switched, store } = await switching();
+      request.mockResolvedValueOnce({
+        refund: { ...(refund as object), id: 'rf_2', invoiceId: 'inv_2' } as never,
+        instructions,
+      });
+      await store.getState().start('inv_2', {});
+      switched();
+      await sending;
+      expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(flow()).toMatchObject({ step: 'confirm', sending: false, problem: null });
+      store.getState().reset();
+    });
+  });
+
   it('submits the transaction to the original refund even if the store switched to another refund while signing', async () => {
     const { adapter, flow, request, submit, store } = setup();
     const otherRefund = { ...(refund as object), id: 'rf_2', invoiceId: 'inv_2' } as never;
