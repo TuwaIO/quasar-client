@@ -113,6 +113,7 @@
   },
   "dependencies": {
     "@noble/curves": "^1.9.1",
+    "@noble/hashes": "^1.8.0",
     "framer-motion": "15.0.3",
     "ofetch": "^1.5.1",
     "uqr": "^0.1.3",

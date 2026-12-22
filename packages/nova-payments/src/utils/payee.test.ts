@@ -1,7 +1,8 @@
-import type { CheckoutQuote, PayoutRecord } from '@tuwaio/quasar-sdk/checkout';
+import type { CheckoutInvoiceAddress, CheckoutQuote, PayoutRecord } from '@tuwaio/quasar-sdk/checkout';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PaymentsAdapter } from '../adapters/types';
+import { OWN, OWN_ADDRESS, PAYOUT_WALLET } from '../testing/invoiceAddressFixture';
 import { handOffPayUrl, payeeStatus, payeeVerified, verifyInvoiceAddressWith, verifyPayeeWith } from './payee';
 
 const quote = { methodId: 'usdc-base' } as unknown as CheckoutQuote;
@@ -112,18 +113,37 @@ describe('handOffPayUrl', () => {
 });
 
 describe('verifyInvoiceAddressWith', () => {
-  const invoiceAddress = { index: '0' } as unknown as Parameters<typeof verifyInvoiceAddressWith>[1]['invoiceAddress'];
+  const BASE = 'eip155:8453';
 
-  it('asks the EVM adapter, and answers null where none checks the address', async () => {
+  it('asks the EVM adapter that checks the address', async () => {
     const verifyInvoiceAddress = vi.fn(async () => true);
     const adapters = [{ family: 'eip155', verifyInvoiceAddress } as unknown as PaymentsAdapter];
-    const params = { invoiceAddress, address: '0x1', chainId: 'eip155:8453' };
+    const params = { invoiceAddress: OWN_ADDRESS, address: '0x1', chainId: BASE };
     await expect(verifyInvoiceAddressWith(adapters, params)).resolves.toBe(true);
     expect(verifyInvoiceAddress).toHaveBeenCalledWith(params);
-    await expect(verifyInvoiceAddressWith([], params)).resolves.toBeNull();
+  });
+
+  // A page that shows QR codes only gives no adapters, one that pays on Solana gives no EVM one, and an adapter of the
+  // app's own may not know such addresses. All of them refused every price of an invoice with an address of its own, the
+  // very one that is paid by a QR code
+  it.each([
+    ['no adapters', undefined],
+    ['an empty list of them', []],
+    ["Solana's only", [{ family: 'solana' }]],
+    ['an EVM one that does not check it', [{ family: 'eip155' }]],
+  ])('checks the address in the page itself with %s', async (_, given) => {
+    const adapters = given as unknown as PaymentsAdapter[] | undefined;
+    const holds = (invoiceAddress: CheckoutInvoiceAddress, address: string) =>
+      verifyInvoiceAddressWith(adapters, { invoiceAddress, address, chainId: BASE });
+    await expect(holds(OWN_ADDRESS, OWN)).resolves.toBe(true);
+    await expect(holds(OWN_ADDRESS, OWN.toLowerCase())).resolves.toBe(true);
+    await expect(holds(OWN_ADDRESS, PAYOUT_WALLET)).resolves.toBe(false);
+    const record = { ...OWN_ADDRESS.record, address: '0x52908400098527886E0F7030069857D2E4169EE7' };
+    await expect(holds({ ...OWN_ADDRESS, record }, OWN)).resolves.toBe(false);
+  });
+
+  it('answers null for a network of another family', async () => {
+    const params = { invoiceAddress: OWN_ADDRESS, address: OWN, chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' };
     await expect(verifyInvoiceAddressWith(undefined, params)).resolves.toBeNull();
-    await expect(
-      verifyInvoiceAddressWith([{ family: 'eip155' } as unknown as PaymentsAdapter], params),
-    ).resolves.toBeNull();
   });
 });

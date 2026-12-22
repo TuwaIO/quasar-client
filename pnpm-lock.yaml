@@ -467,6 +467,9 @@ importers:
       '@noble/curves':
         specifier: ^1.9.1
         version: 1.9.1
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@tuwaio/nova-icons':
         specifier: 1.0.0-feat-payments-alpha.10.de601d8f
         version: 1.0.0-feat-payments-alpha.10.de601d8f(react@19.3.1)
@@ -582,6 +585,9 @@ importers:
       '@noble/curves':
         specifier: ^1.9.1
         version: 1.9.1
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
       framer-motion:
         specifier: 15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

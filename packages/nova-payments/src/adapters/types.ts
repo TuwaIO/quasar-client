@@ -147,7 +147,8 @@ export interface PaymentsAdapter {
    * Checks an invoice's own address (`quote.invoiceAddress`, ERC-5564), without the wallet: the address of the quote's
    * instructions must come from the meta-address of the payout wallet's signed record and the address's one-time key,
    * and the record must be signed by its wallet, an ordinary wallet whose signature is recovered in the page. The
-   * checkout shows the address and asks the wallet to pay only then. EVM only.
+   * checkout shows the address and asks the wallet to pay only then. EVM only. Without it the checkout checks the
+   * address in the page itself, the same way.
    *
    * @param params - The invoice's address as Quasar sent it, the address of the quote's instructions and the network
    *   (CAIP-2) of the quote.

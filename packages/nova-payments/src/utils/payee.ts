@@ -14,6 +14,7 @@ import {
 } from '@tuwaio/quasar-sdk/checkout';
 
 import type { PaymentsAdapter } from '../adapters/types';
+import { holdsInvoiceAddress } from './invoiceAddress';
 import { familyOf } from './methods';
 import { safeHttpUrl } from './safeHttpUrl';
 
@@ -68,21 +69,23 @@ export function verifyPayeeWith(
 }
 
 /**
- * Checks an invoice's own address with the adapter of its chain family (`verifyInvoiceAddress`, EVM): the
- * {@link InvoiceAddressVerifier} of a checkout over its adapters. Reads nothing from the network.
+ * Checks an invoice's own address (EVM, ERC-5564): the {@link InvoiceAddressVerifier} of a checkout over its adapters.
+ * An EVM adapter that checks such addresses (`verifyInvoiceAddress`) is asked. Without one the page checks the address
+ * itself: a page that shows QR codes only has no adapters, and such an address is the very one a QR code pays. Reads
+ * nothing from the network.
  *
- * @param adapters - The checkout's payment adapters.
+ * @param adapters - The checkout's payment adapters, if it has any.
  * @param params - The invoice's address, the address of the quote's instructions and the network (CAIP-2).
- * @returns Whether the address comes from the signed meta-address, or `null` when no adapter of the family checks it
- *   (which causes `checkQuotePayee` to fail closed with `payee_unverified`).
+ * @returns Whether the address comes from the meta-address its payout wallet signed, or `null` on a network that is not
+ *   EVM and has no such addresses (`checkQuotePayee` refuses the price with `payee_unverified`).
  */
-export function verifyInvoiceAddressWith(
+export async function verifyInvoiceAddressWith(
   adapters: readonly PaymentsAdapter[] | undefined,
   params: Parameters<InvoiceAddressVerifier>[0],
 ): Promise<boolean | null> {
-  const family = familyOf(params.chainId);
-  const verify = family ? adapters?.find((adapter) => adapter.family === family)?.verifyInvoiceAddress : undefined;
-  return verify ? verify(params) : Promise.resolve(null);
+  if (familyOf(params.chainId) !== 'eip155') return null;
+  const verify = adapters?.find((adapter) => adapter.family === 'eip155')?.verifyInvoiceAddress;
+  return verify ? verify(params) : holdsInvoiceAddress(params.invoiceAddress, params.address);
 }
 
 /**

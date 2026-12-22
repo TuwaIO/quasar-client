@@ -158,6 +158,7 @@
   },
   "dependencies": {
     "@noble/curves": "^1.9.1",
+    "@noble/hashes": "^1.8.0",
     "@tuwaio/nova-icons": "1.0.0-feat-payments-alpha.10.de601d8f",
     "uqr": "^0.1.3"
   }

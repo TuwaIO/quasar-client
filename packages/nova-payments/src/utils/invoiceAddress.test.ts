@@ -1,9 +1,11 @@
 import { secp256k1 } from '@noble/curves/secp256k1';
-import { keccak256, numberToHex } from 'viem';
-import { privateKeyToAddress } from 'viem/accounts';
+import { type CheckoutInvoiceAddress, metaAddressRecordText } from '@tuwaio/quasar-sdk/checkout';
+import { type Hex, keccak256, numberToHex } from 'viem';
+import { generatePrivateKey, privateKeyToAccount, privateKeyToAddress } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 
-import { invoiceAddressFrom } from './invoiceAddress';
+import { OWN, OWN_ADDRESS, PAYOUT_WALLET } from '../testing/invoiceAddressFixture';
+import { holdsInvoiceAddress, invoiceAddressFrom } from './invoiceAddress';
 
 /** Quasar's frozen vector: the meta-address of its test wallet, the one-time key of index 0 and its address. */
 const FROZEN = {
@@ -24,7 +26,7 @@ const SCOPELIFT = {
 describe('the address of an invoice of its own', () => {
   // The address Quasar derives is the address the page derives: the checkout shows it only then
   it('is the address Quasar derives from the meta-address and the one-time key', () => {
-    expect(invoiceAddressFrom(FROZEN.metaAddress, FROZEN.ephemeralPrivateKey)).toBe(FROZEN.address);
+    expect(invoiceAddressFrom(FROZEN.metaAddress, FROZEN.ephemeralPrivateKey)).toBe(FROZEN.address.toLowerCase());
   });
 
   // The merchant spends from the address with `k + s`: the page's address must be the one that key opens
@@ -36,14 +38,15 @@ describe('the address of an invoice of its own', () => {
       const secret = BigInt(keccak256(shared));
       const spending = (BigInt(SCOPELIFT.spendingPrivateKey) + secret) % secp256k1.CURVE.n;
       const expected = privateKeyToAddress(numberToHex(spending, { size: 32 }));
-      expect(invoiceAddressFrom(SCOPELIFT.metaAddress, r)).toBe(expected);
+      expect(invoiceAddressFrom(SCOPELIFT.metaAddress, r)).toBe(expected.toLowerCase());
     }
   });
 
   // A server that swaps the address cannot find a one-time key that gives its own from the signed meta-address
   it('is another address for another key, and none for a meta-address or a key that cannot be one', () => {
     const other = '0xda798b43f121542887649d6397efa7663f2f6c124efd4684d799773ae1c5e929';
-    expect(invoiceAddressFrom(FROZEN.metaAddress, other)).not.toBe(FROZEN.address);
+    expect(invoiceAddressFrom(FROZEN.metaAddress, other)).toMatch(/^0x[0-9a-f]{40}$/);
+    expect(invoiceAddressFrom(FROZEN.metaAddress, other)).not.toBe(FROZEN.address.toLowerCase());
     expect(invoiceAddressFrom(FROZEN.metaAddress.replace('st:eth:', 'st:sol:'), FROZEN.ephemeralPrivateKey)).toBeNull();
     expect(invoiceAddressFrom(FROZEN.metaAddress.slice(0, -2), FROZEN.ephemeralPrivateKey)).toBeNull();
     expect(invoiceAddressFrom(FROZEN.metaAddress, '0x1234')).toBeNull();
@@ -51,5 +54,71 @@ describe('the address of an invoice of its own', () => {
     // A viewing key that is no point of the curve
     const offCurve = `st:eth:0x${FROZEN.metaAddress.slice(9, 75)}02${'f'.repeat(64)}`;
     expect(invoiceAddressFrom(offCurve, FROZEN.ephemeralPrivateKey)).toBeNull();
+  });
+});
+
+describe('the check of the address an invoice of its own is paid to', () => {
+  /** The fixture's address, its record changed and signed by a wallet, the one it names unless another is given. */
+  const signedBy = async (key: Hex, change: Partial<CheckoutInvoiceAddress['record']> = {}) => {
+    const wallet = privateKeyToAccount(key);
+    const record = { ...OWN_ADDRESS.record, address: wallet.address, ...change };
+    return { ...OWN_ADDRESS, record, signature: await wallet.signMessage({ message: metaAddressRecordText(record) }) };
+  };
+
+  it('holds for any wallet that signed the record, whatever the letter case of the addresses', async () => {
+    for (let i = 0; i < 8; i++) {
+      const own = await signedBy(generatePrivateKey());
+      expect(holdsInvoiceAddress(own, OWN)).toBe(true);
+      const record = { ...own.record, address: own.record.address.toLowerCase() };
+      expect(record.address).not.toBe(own.record.address);
+      // The record is signed as it is written
+      expect(holdsInvoiceAddress({ ...own, record }, OWN)).toBe(false);
+    }
+    const key = generatePrivateKey();
+    const lower = await signedBy(key, { address: privateKeyToAddress(key).toLowerCase() });
+    expect(holdsInvoiceAddress(lower, OWN.toLowerCase())).toBe(true);
+  });
+
+  // The text a wallet signs counts its length in bytes, and a domain or a name may hold other letters than Latin ones
+  it('holds for a record with letters of more than one byte', async () => {
+    const own = await signedBy(generatePrivateKey(), { keyDomain: 'каса.example.com' });
+    expect(holdsInvoiceAddress(own, OWN)).toBe(true);
+  });
+
+  // Wallets end a signature with 27 or 28, some with 0 or 1
+  it('takes both ways wallets end a signature', () => {
+    const { signature } = OWN_ADDRESS;
+    expect(signature.slice(-2)).toBe('1c');
+    expect(holdsInvoiceAddress({ ...OWN_ADDRESS, signature: `${signature.slice(0, -2)}01` }, OWN)).toBe(true);
+    for (const end of ['1b', '00', '02', '1d', 'ff', '']) {
+      expect(holdsInvoiceAddress({ ...OWN_ADDRESS, signature: `${signature.slice(0, -2)}${end}` }, OWN)).toBe(false);
+    }
+  });
+
+  // Whoever could change Quasar's answer has no key of the payout wallet: nothing of the record, the address or the key
+  // can be another
+  it('does not hold once anything of it is changed, or missing', () => {
+    expect(holdsInvoiceAddress(OWN_ADDRESS, PAYOUT_WALLET)).toBe(false);
+    expect(holdsInvoiceAddress(OWN_ADDRESS, '')).toBe(false);
+    for (const change of [
+      { app: 'app_other' },
+      { chains: ['eip155:1'] },
+      { address: '0x52908400098527886E0F7030069857D2E4169EE7' },
+      { metaAddress: SCOPELIFT.metaAddress },
+      { issuedAt: '2026-11-16T12:00:00.000Z' },
+    ]) {
+      const record = { ...OWN_ADDRESS.record, ...change };
+      expect(holdsInvoiceAddress({ ...OWN_ADDRESS, record }, OWN)).toBe(false);
+    }
+    for (const change of [
+      { ephemeralPrivateKey: `0x${'1'.repeat(64)}` },
+      { ephemeralPrivateKey: undefined },
+      { signature: `0x${'0'.repeat(128)}1b` },
+      { signature: `0x${'f'.repeat(128)}1b` },
+      { signature: undefined },
+    ]) {
+      const own = { ...OWN_ADDRESS, ...change } as CheckoutInvoiceAddress;
+      expect(holdsInvoiceAddress(own, OWN)).toBe(false);
+    }
   });
 });

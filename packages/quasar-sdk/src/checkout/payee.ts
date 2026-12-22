@@ -101,11 +101,12 @@ export type PayeeVerifier = (params: {
 
 /**
  * Checks an invoice's own address: that `address` comes from the record's meta-address and the one-time key, and that
- * the record's signature is its payout wallet's, an ordinary wallet's. The EVM adapter of `@tuwaio/nova-payments` does it.
+ * the record's signature is its payout wallet's, an ordinary wallet's. The checkout of `@tuwaio/nova-payments` does it in
+ * the page, with or without a chain adapter.
  *
  * @param params - The invoice's address of the quote, the address of its instructions and the network (CAIP-2).
- * @returns Whether both hold, or `null` when this page cannot check them (no EVM adapter): `checkQuotePayee` refuses
- *   an unverified invoice address (`payee_unverified`).
+ * @returns Whether both hold, or `null` when this page cannot check them: `checkQuotePayee` refuses an unverified
+ *   invoice address (`payee_unverified`).
  */
 export type InvoiceAddressVerifier = (params: {
   invoiceAddress: CheckoutInvoiceAddress;
