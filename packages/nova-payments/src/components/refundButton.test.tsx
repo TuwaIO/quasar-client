@@ -169,7 +169,7 @@ describe('RefundButton', () => {
     expect(isSlow(null)).toBe(false);
   });
 
-  it('asks what to refund: an amount of the invoice currency (everything left when empty) or everything received', async () => {
+  it('asks what to refund: an amount of the invoice currency or everything received', async () => {
     const flow = flowOf({ step: 'amount' });
     let tree = render(AmountStep, {
       flow,
@@ -189,6 +189,22 @@ describe('RefundButton', () => {
     (button(tree, PrimaryButton).props.onClick as () => void)();
     await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith({ mode: 'fiat_value', amount: '12.5' }));
     expect(flow.preview).toHaveBeenCalledWith({ mode: 'fiat_value', amount: '12.5' });
+  });
+
+  // The field is a required one: left empty, it asked for everything left to refund, and nobody had said so
+  it.each(['', '  ', '0', '0.00', '-5', '1.234', 'all'])('does not go on with the amount "%s"', (typed) => {
+    const flow = flowOf({ step: 'amount' });
+    const props = { flow, labels: defaultLabels, locale: 'en', currency: 'USD', refundable: '20.00 USD' };
+    let tree = render(AmountStep, props);
+    const field = () => fixture.elements(tree).find((element) => element.props.inputMode === 'decimal')!;
+    (field().props.onChange as (event: unknown) => void)({ target: { value: typed } });
+    tree = render(AmountStep, props);
+    expect(button(tree, PrimaryButton).props.disabled).toBe(true);
+    // An empty field is not a wrong one: nobody typed anything yet
+    expect(field().props['aria-invalid']).toBe(typed.trim() ? true : undefined);
+
+    (button(tree, RadioCards).props.onChange as (key: string) => void)('exact_received');
+    expect(button(render(AmountStep, props), PrimaryButton).props.disabled).toBe(false);
   });
 
   // An app that knows what the payment was worth (a discount of the method took some off) starts the field with it: the

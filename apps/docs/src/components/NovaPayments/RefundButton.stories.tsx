@@ -272,7 +272,7 @@ const EVERYTHING: RefundRequest = { mode: 'exact_received', reason: 'Order cance
 /** The page of a paid invoice: "Refund" opens the window. */
 export const Button: Story = { args: { trigger: true } };
 
-/** What to refund: an amount of the invoice currency (everything left when empty) or the tokens received. */
+/** What to refund: an amount of the invoice currency or the tokens received. */
 export const Amount: Story = {};
 
 /** The app worked out the refund: the window asks for a wallet of the payment's network at once. */

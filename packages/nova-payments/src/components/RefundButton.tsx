@@ -874,8 +874,8 @@ interface RefundDraft {
 }
 
 /**
- * What to refund: an amount of the invoice currency (everything left when empty) or, where it can still go back as it
- * came, everything received.
+ * What to refund: an amount of the invoice currency or, where it can still go back as it came, everything received. An
+ * empty amount is not one: Quasar would take it for everything left to refund, which the merchant has to say.
  *
  * @internal
  */
@@ -914,14 +914,15 @@ export function AmountStep({
   const { amount, reason } = values;
   const mode = exactPossible ? values.mode : 'fiat_value';
   const ask = useAskRefund(flow);
-  const valid = mode === 'exact_received' || amount.trim() === '' || /^\d{1,12}(\.\d{1,2})?$/.test(amount.trim());
+  const typed = amount.trim();
+  const isAmount = /^\d{1,12}(\.\d{1,2})?$/.test(typed) && Number(typed) > 0;
   const modes = [
     { key: 'fiat_value', title: text.modeFiat, hint: formatLabel(text.modeFiatText, { currency }) },
     { key: 'exact_received', title: text.modeExact, hint: text.modeExactText },
   ] as const;
   const request = {
     mode,
-    ...(mode === 'fiat_value' && amount.trim() && { amount: amount.trim() }),
+    ...(mode === 'fiat_value' && { amount: typed }),
     ...(reason.trim() && { reason: reason.trim() }),
   };
   if (ask.moved) return movedScreen(ask.moved, ask, flow, labels, locale, true);
@@ -963,7 +964,7 @@ export function AmountStep({
                 inputMode="decimal"
                 value={amount}
                 placeholder="0.00"
-                aria-invalid={!valid || undefined}
+                aria-invalid={(typed !== '' && !isAmount) || undefined}
                 onChange={(event) => change({ amount: event.target.value.replace(',', '.') })}
                 className={cn(mono, field)}
               />
@@ -988,7 +989,11 @@ export function AmountStep({
         {flow.error && <ScreenError>{refusalText(flow.error, text)}</ScreenError>}
       </ScreenContent>
       <ScreenFooter>
-        <PrimaryButton busy={ask.checking} disabled={!valid} onClick={() => void ask.ask(request)}>
+        <PrimaryButton
+          busy={ask.checking}
+          disabled={mode === 'fiat_value' && !isAmount}
+          onClick={() => void ask.ask(request)}
+        >
           {text.continue}
         </PrimaryButton>
       </ScreenFooter>
