@@ -27,11 +27,27 @@ export interface SentRefundTransaction {
   from: string;
 }
 
+/** An address a payment came from, one of several ({@link RefundQuestion.senders}). */
+export interface RefundPayer {
+  /** The address, on the network of the payment. */
+  address: string;
+  /**
+   * What it sent, in base units of the asset of the payment (`symbol` and `decimals` of the question). Left out where
+   * Quasar does not know what this address alone sent.
+   */
+  amount?: string;
+  /**
+   * A contract, such as a pool, a router or an exchange, that did not confirm the invoice as its payer: a refund sent
+   * back to it may be lost. Show it, and do not offer it: a buyer who pays with a smart wallet gives its address.
+   */
+  contract?: true;
+}
+
 /**
  * What Quasar asks before it prepares a refund (`refund_destination_required`): where the refund goes. It prepares none
- * to a contract on its own, nor to an address that a FinCEN special measure or the app's own list names. Ask for the
- * refund again with the merchant's answer ({@link answerRefundQuestion}): another address, or, where there are
- * `reasons`, the same one all the same.
+ * to a contract on its own, nor to one of several addresses a payment came from, nor to an address that a FinCEN
+ * special measure or the app's own list names. Ask for the refund again with the merchant's answer
+ * ({@link answerRefundQuestion}): another address, or, where there are `reasons`, the same one all the same.
  */
 export interface RefundQuestion {
   /** The invoice of the refund. */
@@ -40,13 +56,28 @@ export interface RefundQuestion {
   params: RefundParams;
   /**
    * Why Quasar asks: `sender_is_contract` (the payment came from a contract, such as a pool, a router or an exchange,
-   * and a refund sent back to it may be lost: the merchant asks the buyer for an address), `special_measure` (TUWA
-   * attributes the address to an institution under a FinCEN special measure) or `merchant_list` (the app's own list of
-   * addresses it takes no money from holds the address).
+   * and a refund sent back to it may be lost: the merchant asks the buyer for an address), `several_senders` (the
+   * payment came from several addresses, `senders`, and Quasar cannot tell which of them is the buyer's: the merchant
+   * asks the buyer, and answers with one of them or another address), `special_measure` (TUWA attributes the address to
+   * an institution under a FinCEN special measure) or `merchant_list` (the app's own list of addresses it takes no money
+   * from holds the address). `unknown` is a reason this version of the package does not know: an address answers it.
    */
-  reason: 'sender_is_contract' | 'special_measure' | 'merchant_list';
+  reason: 'sender_is_contract' | 'several_senders' | 'special_measure' | 'merchant_list' | 'unknown';
   /** The contract that sent the payment, with `sender_is_contract`. */
   sender?: string;
+  /** The addresses the payment came from, the first to pay first, with `several_senders`: at most as many as Quasar names. */
+  senders?: RefundPayer[];
+  /** How many addresses the payment came from in all, those Quasar does not name included, with `several_senders`. */
+  accounts?: number;
+  /** The symbol of the asset of the amounts of `senders`, where there are any. */
+  symbol?: string;
+  /** The decimals of that asset. */
+  decimals?: number;
+  /**
+   * Whether the refund can only be of the whole payment (one on review, the overpaid excess), with `several_senders`:
+   * then the merchant cannot send a refund to each address.
+   */
+  mustBeWhole?: true;
   /** The address the refund would go to, with the other two reasons. */
   destination?: string;
   /**
@@ -350,12 +381,57 @@ function errorOf(error: unknown): CheckoutError {
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 const textsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter(isText) : []);
 
-/** What a refusal asks the merchant, or `null` when it asks nothing this package knows how to put to them. */
+/** The reasons of {@link RefundQuestion} this package has words for. */
+const KNOWN_REASONS: ReadonlySet<unknown> = new Set<RefundQuestion['reason']>([
+  'sender_is_contract',
+  'several_senders',
+  'special_measure',
+  'merchant_list',
+]);
+
+/** Who paid, as a refusal with the reason `several_senders` names them; what cannot be read is left out. */
+function payersOf(
+  details: Record<string, unknown>,
+): Pick<RefundQuestion, 'senders' | 'accounts' | 'symbol' | 'decimals' | 'mustBeWhole'> {
+  const { accounts, symbol, decimals, mustBeWhole } = details;
+  // An amount is read with its asset, or not at all
+  const asset =
+    isText(symbol) && Number.isInteger(decimals) && Number(decimals) >= 0
+      ? { symbol, decimals: Number(decimals) }
+      : null;
+  const senders = (Array.isArray(details.senders) ? details.senders : []).flatMap(
+    (entry: { address?: unknown; amount?: unknown; contract?: unknown } | null): RefundPayer[] => {
+      const { address, amount, contract } = entry ?? {};
+      if (!isText(address)) return [];
+      return [
+        {
+          address,
+          ...(asset && isText(amount) && /^\d+$/.test(amount) && { amount }),
+          ...(contract === true && { contract }),
+        },
+      ];
+    },
+  );
+  const counted = Number.isInteger(accounts) ? Number(accounts) : 0;
+  return {
+    senders,
+    accounts: Math.max(counted, senders.length),
+    ...asset,
+    ...(mustBeWhole === true && { mustBeWhole }),
+  };
+}
+
+/** What a refusal asks the merchant, or `null` when it asks nothing, or does not say why. */
 function questionOf(error: unknown, invoiceId: string, params: RefundParams): RefundQuestion | null {
   const { code, text } = errorOf(error);
   if (code !== 'refund_destination_required') return null;
-  const { reason, sender, destination, reasons, measures, listedAt } = detailsOf(error);
-  if (reason !== 'sender_is_contract' && reason !== 'special_measure' && reason !== 'merchant_list') return null;
+  const details = detailsOf(error);
+  const { reason, sender, destination, reasons, measures, listedAt } = details;
+  if (!isText(reason)) return null;
+  // Another address answers whatever Quasar asks. What a reason of a later Quasar has to confirm, nobody could say here
+  if (!KNOWN_REASONS.has(reason)) {
+    return { invoiceId, params, reason: 'unknown', reasons: [], institutions: [], ...(text !== undefined && { text }) };
+  }
   // One measure names one institution; two measures may name the same one
   const institutions = (Array.isArray(measures) ? measures : []).map(
     (entry: { measure?: { institution?: unknown } } | null) => entry?.measure?.institution,
@@ -363,7 +439,8 @@ function questionOf(error: unknown, invoiceId: string, params: RefundParams): Re
   return {
     invoiceId,
     params,
-    reason,
+    reason: reason as RefundQuestion['reason'],
+    ...(reason === 'several_senders' && payersOf(details)),
     ...(isText(sender) && { sender }),
     ...(isText(destination) && { destination }),
     reasons: textsOf(reasons),

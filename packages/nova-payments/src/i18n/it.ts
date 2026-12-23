@@ -511,6 +511,14 @@ export const itLabels: NovaPaymentsLabels = {
     askTitle: 'Dove va il rimborso',
     askContract:
       "Questo pagamento è arrivato da un contratto (un pool, un router o un exchange), non da un wallet. Un rimborso rimandato a quel contratto potrebbe andare perso: chiedi un indirizzo all'acquirente e inseriscilo.",
+    askSeveral:
+      "Questo pagamento è arrivato da più indirizzi e Quasar non può stabilire quale sia dell'acquirente. Un rimborso va a un solo indirizzo: chiedi all'acquirente dove inviarlo.",
+    askSplit: "Se l'acquirente vuole ricevere il denaro su più indirizzi, invia a ciascuno un rimborso separato.",
+    askSent: 'ha inviato {amount}',
+    askSentByContract: 'un contratto: un rimborso rimandato a quel contratto potrebbe andare perso',
+    askAnother: 'Altro indirizzo',
+    askMore: 'altri indirizzi: {count}',
+    askUnknown: "Quasar deve sapere dove va questo rimborso: chiedi un indirizzo all'acquirente e inseriscilo.",
     askSender: 'Inviato da',
     askAddress: 'Indirizzo di rimborso',
     askMeasure:

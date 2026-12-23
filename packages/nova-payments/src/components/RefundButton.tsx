@@ -3,6 +3,7 @@ import type { RefundPreview } from '@tuwaio/quasar-sdk';
 import {
   answerRefundQuestion,
   keptRefundHandOver,
+  type RefundPayer,
   type RefundQuestion,
   type RefundState,
   type RefundStore,
@@ -261,7 +262,12 @@ export function RefundSteps({
     const toClose = Boolean(params) && flow.step === 'amount';
     return (
       <QuestionStep
-        key={[question.reason, question.destination ?? question.sender, ...question.reasons].join('|')}
+        key={[
+          question.reason,
+          question.destination ?? question.sender,
+          ...(question.senders ?? []).map((sender) => sender.address),
+          ...question.reasons,
+        ].join('|')}
         flow={flow}
         question={question}
         labels={labels}
@@ -686,18 +692,24 @@ const field =
 const ruledOut = 'novapay:cursor-not-allowed novapay:opacity-70';
 
 /**
- * What the merchant answers about where a refund goes: another address, or the address Quasar asks about, confirmed.
+ * What the merchant answers about where a refund goes: another address, the address Quasar asks about, confirmed, or one
+ * of those the payment came from (`payer`: its address, or {@link ANOTHER} for the one typed in `to`).
  */
 interface RefundAnswer {
   to: string;
   confirmed: boolean;
+  payer?: string;
 }
 const NO_ANSWER: RefundAnswer = { to: '', confirmed: false };
+/** The option of the list that opens the field; no address reads so. */
+const ANOTHER = 'another';
 
 /** Why Quasar asks where a refund goes, a sentence for each finding, in the words of the app when it gave them. */
 const whyAsked = (question: RefundQuestion, text: NovaPaymentsLabels['refund']): string[] => {
   if (question.text !== undefined) return [question.text];
   if (question.reason === 'sender_is_contract') return [text.askContract];
+  if (question.reason === 'several_senders') return [text.askSeveral];
+  if (question.reason === 'unknown') return [text.askUnknown];
   const measures =
     question.reason !== 'special_measure'
       ? []
@@ -713,10 +725,72 @@ const whyAsked = (question: RefundQuestion, text: NovaPaymentsLabels['refund']):
 const focusHeading = (step: HTMLElement | null) => step?.querySelector<HTMLElement>('[data-novapay-heading]')?.focus();
 
 /**
+ * The addresses a payment came from, the first to pay first, and another one: the merchant chooses, and nothing is
+ * chosen for them. Each stands whole, as it is compared with what the buyer wrote, with what it sent where Quasar knows
+ * it. A contract that never confirmed the invoice is shown and not offered: a refund sent back to a pool or an exchange
+ * may be lost, and a buyer who pays with a smart wallet gives its address.
+ */
+function payerList({
+  question,
+  labels,
+  locale,
+  value,
+  onChange,
+}: {
+  question: RefundQuestion;
+  labels: NovaPaymentsLabels;
+  locale: string;
+  value: string | undefined;
+  onChange: (payer: string) => void;
+}) {
+  const text = labels.refund;
+  const { senders = [], accounts = 0, symbol = '', decimals = 0 } = question;
+  const more = accounts - senders.length;
+  const last = senders.at(-1);
+  return (
+    <RadioCards<RefundPayer>
+      label={text.askAddress}
+      items={[...senders, { address: ANOTHER }]}
+      value={value ?? null}
+      getKey={(payer) => payer.address}
+      onChange={onChange}
+      isDisabled={(payer) => payer.contract === true}
+      className="novapay:flex novapay:flex-col novapay:gap-2"
+      itemClassName={() => 'novapay:flex novapay:flex-col novapay:gap-0.5 novapay:px-3 novapay:py-2.5 novapay:text-xs'}
+      note={(payer) =>
+        // Those Quasar does not name, after the last it does
+        payer === last && more > 0 ? (
+          <span className="novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+            {formatLabel(text.askMore, { count: String(more) })}
+          </span>
+        ) : null
+      }
+    >
+      {({ address, amount, contract }) =>
+        address === ANOTHER ? (
+          <span className="novapay:font-semibold">{text.askAnother}</span>
+        ) : (
+          <>
+            <span className={cn(mono, 'novapay:break-all')}>{address}</span>
+            {amount !== undefined && (
+              <span className="novapay:text-[var(--tuwa-text-secondary)]">
+                {formatLabel(text.askSent, { amount: `${formatTokenAmount(amount, decimals, locale)} ${symbol}` })}
+              </span>
+            )}
+            {contract && <span className="novapay:text-[var(--tuwa-text-secondary)]">{text.askSentByContract}</span>}
+          </>
+        )
+      }
+    </RadioCards>
+  );
+}
+
+/**
  * Where the refund goes, when Quasar asks for it first: why it asks, and the answer. For a payment a contract sent, the
- * address the buyer gave the merchant; for an address that a special measure or the app's own list names, a box that
- * confirms the refund to it, or another address. A confirmation is of that address alone, so the two exclude each
- * other. Going on asks for the same refund with the answer, which Quasar may refuse or ask about too.
+ * address the buyer gave the merchant; for a payment that came from several addresses, one of them or another; for an
+ * address that a special measure or the app's own list names, a box that confirms the refund to it, or another address.
+ * A confirmation is of that address alone, so the two exclude each other. Going on asks for the same refund with the
+ * answer, which Quasar may refuse or ask about too.
  *
  * @internal
  */
@@ -744,7 +818,10 @@ export function QuestionStep({
   const id = useId();
   const ask = useAskRefund(flow);
   const { confirmed } = answer;
-  const named = answer.to.trim();
+  const choosing = question.reason === 'several_senders' && Boolean(question.senders?.length);
+  // The field stands for one answer of the list, and for the whole answer without one
+  const typing = !choosing || answer.payer === ANOTHER;
+  const named = typing ? answer.to.trim() : (answer.payer ?? '');
   const listed = question.reasons.length > 0;
   const ready = confirmed || named !== '';
   const submit = (event: FormEvent) => {
@@ -758,7 +835,9 @@ export function QuestionStep({
   const answers = useRef<HTMLFieldSetElement>(null);
   const toChange = Boolean(refused) && !ask.checking;
   useEffect(() => {
-    if (toChange) answers.current?.querySelector<HTMLElement>('input:enabled')?.focus();
+    if (!toChange) return;
+    const field = answers.current?.querySelector<HTMLElement>('input:enabled');
+    (field ?? answers.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]'))?.focus();
   }, [toChange]);
   if (ask.moved) return movedScreen(ask.moved, ask, flow, labels, locale, false);
   return (
@@ -799,7 +878,7 @@ export function QuestionStep({
                 disabled={named !== ''}
                 aria-labelledby={`${id}-confirm`}
                 aria-describedby={`${id}-listed`}
-                onChange={(event) => onAnswer({ to: answer.to, confirmed: event.target.checked })}
+                onChange={(event) => onAnswer({ ...answer, confirmed: event.target.checked })}
                 className="novapay:mt-0.5"
               />
               <span className="novapay:flex novapay:min-w-0 novapay:flex-col novapay:gap-1 novapay:text-xs">
@@ -822,34 +901,47 @@ export function QuestionStep({
               </span>
             </label>
           )}
-          <label htmlFor={`${id}-address`} className="novapay:flex novapay:flex-col novapay:gap-1 novapay:text-xs">
-            <span>
-              {text.askAddress}
-              {listed ? (
-                <span className="novapay:text-[var(--tuwa-text-secondary)]"> ({labels.buyer.optional})</span>
-              ) : (
-                <span aria-hidden="true" className="novapay:text-[var(--tuwa-error-text)]">
-                  {' '}
-                  *
-                </span>
-              )}
-            </span>
-            <input
-              id={`${id}-address`}
-              required={!listed}
-              disabled={confirmed}
-              value={answer.to}
-              maxLength={128}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? `${id}-refused` : undefined}
-              onChange={(event) => onAnswer({ to: event.target.value, confirmed })}
-              className={cn(mono, field, confirmed && ruledOut)}
-            />
-          </label>
+          {choosing &&
+            payerList({
+              question,
+              labels,
+              locale,
+              value: answer.payer,
+              onChange: (payer) => onAnswer({ ...answer, payer }),
+            })}
+          {typing && (
+            <label htmlFor={`${id}-address`} className="novapay:flex novapay:flex-col novapay:gap-1 novapay:text-xs">
+              <span>
+                {text.askAddress}
+                {listed ? (
+                  <span className="novapay:text-[var(--tuwa-text-secondary)]"> ({labels.buyer.optional})</span>
+                ) : (
+                  <span aria-hidden="true" className="novapay:text-[var(--tuwa-error-text)]">
+                    {' '}
+                    *
+                  </span>
+                )}
+              </span>
+              <input
+                id={`${id}-address`}
+                required={!listed}
+                disabled={confirmed}
+                value={answer.to}
+                maxLength={128}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? `${id}-refused` : undefined}
+                onChange={(event) => onAnswer({ ...answer, to: event.target.value })}
+                className={cn(mono, field, confirmed && ruledOut)}
+              />
+            </label>
+          )}
         </fieldset>
+        {question.reason === 'several_senders' && !question.mustBeWhole && (
+          <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">{text.askSplit}</p>
+        )}
         {refused && (
           <div id={`${id}-refused`}>
             <ScreenError>{refusalText(refused, text)}</ScreenError>

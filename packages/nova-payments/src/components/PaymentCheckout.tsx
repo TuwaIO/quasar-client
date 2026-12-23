@@ -415,7 +415,8 @@ export function PaymentCheckout({
   );
   const store = useCheckoutStore({
     token: activeToken,
-    baseUrl: baseUrl ?? settings.baseUrl,
+    // Empty as an unset variable of the environment, it does not take the place of the provider's
+    baseUrl: baseUrl || settings.baseUrl,
     api,
     EventSource,
     pollMs,

@@ -1000,9 +1000,10 @@ export interface RefundParams {
   /**
    * Where it goes instead of the wallet that paid: an address of the network of the payment
    * (`refund_destination_invalid` otherwise). Quasar asks for it with `refund_destination_required`, and
-   * `details.reason` says why: `sender_is_contract` (the payment came from a contract), or `special_measure` or
-   * `merchant_list` (a FinCEN special measure or the app's own list names the address the refund would go to:
-   * {@link RefundParams.confirmReasons} sends it there all the same).
+   * `details.reason` says why: `sender_is_contract` (the payment came from a contract), `several_senders` (it came from
+   * several addresses, `details.senders`, and Quasar cannot tell which of them is the buyer's: ask the buyer), or
+   * `special_measure` or `merchant_list` (a FinCEN special measure or the app's own list names the address the refund
+   * would go to: {@link RefundParams.confirmReasons} sends it there all the same).
    */
   to?: string;
   /**

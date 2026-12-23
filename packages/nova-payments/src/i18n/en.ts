@@ -495,6 +495,14 @@ export const defaultLabels: NovaPaymentsLabels = {
     askTitle: 'Where the refund goes',
     askContract:
       'This payment came from a contract (a pool, a router or an exchange), not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.',
+    askSeveral:
+      "This payment came from several addresses, and Quasar cannot tell which of them is the buyer's. A refund goes to one address only: ask the buyer where to send it.",
+    askSplit: 'If the buyer wants it back on several addresses, send a separate refund to each.',
+    askSent: 'sent {amount}',
+    askSentByContract: 'a contract: a refund sent back to it may be lost',
+    askAnother: 'Another address',
+    askMore: 'and {count} more',
+    askUnknown: 'Quasar needs to know where this refund goes: ask the buyer for an address and enter it.',
     askSender: 'Sent from',
     askAddress: 'Refund address',
     askMeasure:

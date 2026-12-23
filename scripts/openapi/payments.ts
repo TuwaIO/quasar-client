@@ -1389,10 +1389,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       .string()
       .optional()
       .openapi({
-        description: `Where it goes instead of ${contract} (\`refund_destination_required\` with \`error.reason\` \`sender_is_contract\`). An address of the network of the payment.`,
+        description: `Where it goes instead of ${contract} (\`refund_destination_required\` with \`error.reason\` \`sender_is_contract\` or \`several_senders\`). An address of the network of the payment.`,
       });
   const destinationRequired = (from: string) =>
-    `\`refund_destination_required\`: \`error.reason\` says why. \`sender_is_contract\`: ${from} came from a contract (\`error.sender\`), give \`to\`. \`special_measure\` or \`merchant_list\`: AML in \`block\` mode, and a FinCEN special measure or the app's own list names the address the refund would go to (\`error.destination\`, with \`error.reasons\`, \`error.measures\` and \`error.listedAt\`); give another address in \`to\`, or confirm the refund to this one with \`confirmReasons\``;
+    `\`refund_destination_required\`: \`error.reason\` says why. \`sender_is_contract\`: ${from} came from a contract (\`error.sender\`), give \`to\`. \`several_senders\`: ${from} came from several addresses (\`error.senders\`, \`error.accounts\` in all), and Quasar cannot tell which of them is the buyer's; ask the buyer, and give one of them or another address in \`to\`. \`error.mustBeWhole\` says that this refund cannot be sent in parts. \`special_measure\` or \`merchant_list\`: AML in \`block\` mode, and a FinCEN special measure or the app's own list names the address the refund would go to (\`error.destination\`, with \`error.reasons\`, \`error.measures\` and \`error.listedAt\`); give another address in \`to\`, or confirm the refund to this one with \`confirmReasons\``;
   const DESTINATION_INVALID = '`refund_destination_invalid` (`to` is not an address of the network of the payment)';
   const REFUND_UNPRICED =
     '`price_unavailable`: no fresh price for the refund now; `chain_unavailable`: the network could not be read to tell whether the sender is a contract. Try again later, or give `to` for the second.';

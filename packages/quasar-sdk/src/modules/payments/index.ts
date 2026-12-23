@@ -438,8 +438,9 @@ export class PaymentsModule {
    *   (a payment that needs review is refunded whole) (400), `invoice_not_found` (404), an invoice that cannot be
    *   refunded (`invoice_not_refundable`, `exact_refund_needs_whole_invoice`, `payment_unknown`) (409),
    *   `refund_destination_required` (409: say where it goes; `details.reason` is `sender_is_contract` when the payment
-   *   came from a contract, give `to`, and `special_measure` or `merchant_list` when a FinCEN special measure or the
-   *   app's own list names the address, `details.destination`: give another one in `to`, or ask again with
+   *   came from a contract, give `to`; `several_senders` when it came from several addresses, `details.senders`, give
+   *   the one the buyer names or another in `to`; and `special_measure` or `merchant_list` when a FinCEN special measure
+   *   or the app's own list names the address, `details.destination`: give another one in `to`, or ask again with
    *   `details.reasons` as `confirmReasons`), `refund_destination_invalid` (400: `to` is not an address of the network
    *   of the payment), `nothing_overpaid`, `excess_refunded` or `excess_refund_under_way` (409, `details.refundId`) for
    *   the excess, `refund_may_have_landed` (409: an earlier refund's transaction may have reached the buyer; check it),

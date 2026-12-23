@@ -520,6 +520,16 @@ export const deLabels: NovaPaymentsLabels = {
     askTitle: 'Wohin die Erstattung geht',
     askContract:
       'Diese Zahlung kam von einem Smart Contract (einem Pool, einem Router oder einer Börse), nicht von einem Wallet. Eine dorthin zurückgesendete Erstattung kann verloren gehen: Bitten Sie den Käufer um eine Adresse und geben Sie sie ein.',
+    askSeveral:
+      'Diese Zahlung kam von mehreren Adressen, und Quasar kann nicht feststellen, welche davon dem Käufer gehört. Eine Erstattung geht nur an eine Adresse: Fragen Sie den Käufer, wohin Sie sie senden sollen.',
+    askSplit:
+      'Wenn der Käufer das Geld auf mehreren Adressen zurückhaben möchte, senden Sie an jede eine eigene Erstattung.',
+    askSent: 'hat {amount} gesendet',
+    askSentByContract: 'ein Smart Contract: Eine dorthin zurückgesendete Erstattung kann verloren gehen',
+    askAnother: 'Andere Adresse',
+    askMore: 'und {count} weitere',
+    askUnknown:
+      'Quasar muss wissen, wohin diese Erstattung geht: Bitten Sie den Käufer um eine Adresse und geben Sie sie ein.',
     askSender: 'Gesendet von',
     askAddress: 'Erstattungsadresse',
     askMeasure:
@@ -566,7 +576,7 @@ export const deLabels: NovaPaymentsLabels = {
     creditNote: 'Rechnungskorrektur',
     done: 'Fertig',
     failedShort:
-      'Ein Teil der Rückerstattung hat den Käufer erreicht. Senden Sie sie erneut: Es geht nur der fehlende Betrag.',
+      'Ein Teil der Erstattung hat den Käufer erreicht. Senden Sie sie erneut: Es geht nur der fehlende Betrag.',
     failedTitle: 'Die Erstattung ist fehlgeschlagen',
     failedWithdrawnTitle: 'Sie haben die Erstattung zurückgezogen',
     failedCancelledTitle: 'Sie haben die Erstattung abgebrochen',
@@ -579,7 +589,7 @@ export const deLabels: NovaPaymentsLabels = {
     failedNotFound:
       'Die Transaktion wurde nicht rechtzeitig gefunden oder wurde ersetzt: Sie kann trotzdem angekommen sein.',
     failedDropped: 'Die Transaktion wurde im Netzwerk nicht gefunden: Sie kann trotzdem angekommen sein.',
-    failedTooEarly: 'Die Transaktion ist älter als die Zahlung und gehört nicht zu dieser Rückerstattung.',
+    failedTooEarly: 'Die Transaktion ist älter als die Zahlung und gehört nicht zu dieser Erstattung.',
     failedNoTransfer: 'Die Transaktion hat nichts an das Ziel-Wallet gesendet, was Quasar sehen könnte.',
     failedMayHaveLandedWarning:
       'Diese Erstattung hat den Käufer möglicherweise erreicht. Wenn die erste Erstattung den Käufer erreicht hat, erstattet eine neue doppelt. Prüfen Sie Ihr Wallet, bevor Sie bestätigen.',

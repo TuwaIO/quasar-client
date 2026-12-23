@@ -14,9 +14,10 @@ Options of the [Quasar](?path=/docs/packages-quasar-sdk-server-classes-quasar--d
 
 > `optional` **baseUrl?**: `string`
 
-Defined in: [quasar-sdk/src/types.ts:20](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/types.ts#L20)
+Defined in: [quasar-sdk/src/types.ts:23](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/types.ts#L23)
 
-Base URL of the Quasar API: Quasar Cloud or your self-hosted server. Defaults to [BASE\_API\_URL](?path=/docs/packages-quasar-sdk-server-variables-base-api-url--docs).
+Base URL of the Quasar API: Quasar Cloud or your self-hosted server. Defaults to [BASE\_API\_URL](?path=/docs/packages-quasar-sdk-server-variables-base-api-url--docs), also when it is
+empty.
 
 ***
 
@@ -35,7 +36,7 @@ Quasar dashboard uses it to call its own server; apps leave it unset.
 
 > `optional` **payoutAddresses?**: readonly `string`[]
 
-Defined in: [quasar-sdk/src/types.ts:29](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/types.ts#L29)
+Defined in: [quasar-sdk/src/types.ts:32](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/types.ts#L32)
 
 Your own receiving addresses, pinned in every payment link the SDK returns (`payUrl`, in the `#payout=` fragment):
 the payment page refuses a payment to any other address, whatever Quasar's database says. Set them from your own
@@ -59,6 +60,6 @@ Secret key of your Quasar app (`sk_live_...` for a live app, `sk_test_...` for a
 
 > `optional` **timeout?**: `number`
 
-Defined in: [quasar-sdk/src/types.ts:22](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/types.ts#L22)
+Defined in: [quasar-sdk/src/types.ts:25](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/types.ts#L25)
 
 Request timeout in milliseconds. Defaults to `10000`.

@@ -16,7 +16,10 @@ export interface QuasarConfig {
    * Quasar dashboard uses it to call its own server; apps leave it unset.
    */
   internalSecret?: string;
-  /** Base URL of the Quasar API: Quasar Cloud or your self-hosted server. Defaults to {@link BASE_API_URL}. */
+  /**
+   * Base URL of the Quasar API: Quasar Cloud or your self-hosted server. Defaults to {@link BASE_API_URL}, also when it is
+   * empty.
+   */
   baseUrl?: string;
   /** Request timeout in milliseconds. Defaults to `10000`. */
   timeout?: number;

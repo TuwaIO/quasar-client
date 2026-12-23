@@ -507,6 +507,15 @@ export const esLabels: NovaPaymentsLabels = {
     askTitle: 'Adónde va el reembolso',
     askContract:
       'Este pago vino de un contrato (un pool, un router o un exchange), no de una billetera. Un reembolso devuelto a ese contrato puede perderse: pide una dirección al comprador e introdúcela.',
+    askSeveral:
+      'Este pago vino de varias direcciones y Quasar no puede determinar cuál de ellas es del comprador. Un reembolso va a una sola dirección: pregunta al comprador adónde enviarlo.',
+    askSplit:
+      'Si el comprador quiere recibir el dinero en varias direcciones, envía un reembolso por separado a cada una.',
+    askSent: 'envió {amount}',
+    askSentByContract: 'un contrato: un reembolso devuelto a él puede perderse',
+    askAnother: 'Otra dirección',
+    askMore: 'y {count} más',
+    askUnknown: 'Quasar necesita saber adónde va este reembolso: pide una dirección al comprador e introdúcela.',
     askSender: 'Enviado desde',
     askAddress: 'Dirección de reembolso',
     askMeasure:
@@ -552,7 +561,7 @@ export const esLabels: NovaPaymentsLabels = {
     refunded: 'Reembolsado',
     creditNote: 'Nota de crédito',
     done: 'Listo',
-    failedShort: 'Parte del reembolso llegó al comprador. Envíe el reembolso de nuevo: solo se envía lo que falta.',
+    failedShort: 'Parte del reembolso llegó al comprador. Envía el reembolso de nuevo: solo se envía lo que falta.',
     failedTitle: 'El reembolso falló',
     failedWithdrawnTitle: 'Retiraste el reembolso',
     failedCancelledTitle: 'Cancelaste el reembolso',
