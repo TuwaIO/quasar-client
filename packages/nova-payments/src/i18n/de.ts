@@ -576,7 +576,7 @@ export const deLabels: NovaPaymentsLabels = {
     creditNote: 'Rechnungskorrektur',
     done: 'Fertig',
     failedShort:
-      'Ein Teil der Rückerstattung hat den Käufer erreicht. Senden Sie sie erneut: Es geht nur der fehlende Betrag.',
+      'Ein Teil der Erstattung hat den Käufer erreicht. Senden Sie sie erneut: Es geht nur der fehlende Betrag.',
     failedTitle: 'Die Erstattung ist fehlgeschlagen',
     failedWithdrawnTitle: 'Sie haben die Erstattung zurückgezogen',
     failedCancelledTitle: 'Sie haben die Erstattung abgebrochen',

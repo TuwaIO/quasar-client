@@ -561,7 +561,7 @@ export const esLabels: NovaPaymentsLabels = {
     refunded: 'Reembolsado',
     creditNote: 'Nota de crédito',
     done: 'Listo',
-    failedShort: 'Parte del reembolso llegó al comprador. Envíe el reembolso de nuevo: solo se envía lo que falta.',
+    failedShort: 'Parte del reembolso llegó al comprador. Envía el reembolso de nuevo: solo se envía lo que falta.',
     failedTitle: 'El reembolso falló',
     failedWithdrawnTitle: 'Retiraste el reembolso',
     failedCancelledTitle: 'Cancelaste el reembolso',
