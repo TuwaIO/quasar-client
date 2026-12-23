@@ -972,7 +972,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     })
     .openapi('UnmatchedTransfer', {
       description:
-        'A transfer that reached the address of an invoice without being tied to it by proof: it paid nothing and the invoice stays as it was. The money is in your wallet: refund it as a whole to the wallet that sent it.',
+        'A transfer that reached the address of an invoice without being tied to it by proof: it paid nothing and the invoice stays as it was. The money is in your wallet: refund it as a whole to the wallet that sent it, or to the address the buyer gives you when a contract or several wallets sent it.',
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkUnmatchedTransfer: z.ZodType<UnmatchedTransfer> = UnmatchedTransfer;
@@ -1532,13 +1532,13 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     '/unmatched-transfers/{id}/refund',
     'Refunds',
     'Refund an unmatched transfer',
-    'The whole transfer back to the wallet that sent it; send it from your wallet, then submit the transaction. Used by `quasar.payments.refundUnmatchedTransfer`.',
+    'The whole transfer back to the wallet that sent it, or to the address in `to`; send it from your wallet, then submit the transaction. Used by `quasar.payments.refundUnmatchedTransfer`.',
     {
       request: {
         params: idParam('id', 'Unmatched transfer ID.'),
         body: json(
           z.object({
-            to: destinationField('its sender: needed when a contract sent it'),
+            to: destinationField('its sender: needed when a contract or several wallets sent it'),
             sendAtMost: sendAtMostField(),
             confirmReasons: confirmReasonsField(),
           }),

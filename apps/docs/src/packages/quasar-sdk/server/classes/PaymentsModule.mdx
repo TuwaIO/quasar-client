@@ -745,7 +745,7 @@ The refund and what to send where.
 
 Defined in: [quasar-sdk/src/modules/payments/index.ts:600](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L600)
 
-Asks for the refund of an unmatched transfer, the whole of it to the wallet that sent it
+Asks for the refund of an unmatched transfer, the whole of it to the wallet that sent it or to the address in `to`
 (`POST /v1/payments/unmatched-transfers/:id/refund`): send it from your wallet, then hand the transaction over with
 [PaymentsModule.submitRefund](#submitrefund). The refund's `unmatchedTransfer` names the transfer, which becomes
 `refunding`, then `refunded` once the refund is confirmed.
@@ -762,10 +762,10 @@ The unmatched transfer.
 
 `Pick`\<[`RefundParams`](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs), `"to"` \| `"confirmReasons"` \| `"sendAtMost"`\> = `{}`
 
-`to`: where it goes instead of its sender, needed when a contract sent it; `confirmReasons`: the
-  reasons you send it in spite of, as [RefundParams.confirmReasons](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#confirmreasons) of a refund of an invoice; `sendAtMost`:
-  for a transfer in the network's coin sent back from the invoice address that got it, the most the address can
-  send after the gas it pays from what it holds, as [RefundParams.sendAtMost](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#sendatmost).
+`to`: where it goes instead of its sender, needed when a contract or several wallets sent it;
+  `confirmReasons`: the reasons you send it in spite of, as [RefundParams.confirmReasons](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#confirmreasons) of a refund of an
+  invoice; `sendAtMost`: for a transfer in the network's coin sent back from the invoice address that got it, the
+  most the address can send after the gas it pays from what it holds, as [RefundParams.sendAtMost](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs#sendatmost).
 
 #### Returns
 

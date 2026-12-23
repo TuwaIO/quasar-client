@@ -83,10 +83,11 @@ export interface PaymentWebhookReview {
 /**
  * A transfer that reached the invoice's address without being tied to it by proof (`data.unmatchedTransfer` of
  * `invoice.transfer_unmatched`): it paid nothing and the invoice stays as it was. It is a record of its own, which you
- * refund as a whole to the wallet that sent it ({@link PaymentsModule.refundUnmatchedTransfer}): `reason` is
- * `payer_mismatch` (another wallet than the one the quote was for), `payer_unconfirmed` (the quoted wallet never
- * confirmed the invoice), `reference_missing` (a Solana Pay transfer without the invoice's reference whose amount does
- * not tie it to the invoice either), `already_paid`, `quote_changed` or `too_many_parts`.
+ * refund as a whole ({@link PaymentsModule.refundUnmatchedTransfer}): to the wallet that sent it, or to the address the
+ * buyer gives you when a contract or several wallets sent it (`senders`). `reason` is `payer_mismatch` (another wallet
+ * than the one the quote was for), `payer_unconfirmed` (the quoted wallet never confirmed the invoice),
+ * `reference_missing` (a Solana Pay transfer without the invoice's reference whose amount does not tie it to the invoice
+ * either), `already_paid`, `quote_changed` or `too_many_parts`.
  */
 export interface PaymentWebhookUnmatchedTransfer {
   /** Not set: the transfer waits for its refund. */

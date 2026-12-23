@@ -1125,8 +1125,9 @@ export type UnmatchedTransferStatus = 'awaiting_refund' | 'refunding' | 'refunde
  * than the one the quote was for (`payer_mismatch`), from the quoted wallet that never confirmed the invoice
  * (`payer_unconfirmed`), or a Solana Pay transfer without the invoice's reference whose amount alone does not tie it to
  * the invoice (`reference_missing`). It paid nothing and the invoice stays as it was; the money is in your wallet, and
- * you refund it as a whole to the wallet that sent it with {@link PaymentsModule.refundUnmatchedTransfer}. When the
- * same transaction is proven to pay an invoice, Quasar voids the record (`voided`, `voidedBy`).
+ * you refund it as a whole with {@link PaymentsModule.refundUnmatchedTransfer}: to the wallet that sent it, or to the
+ * address the buyer gives you when a contract or several wallets sent it. When the same transaction is proven to pay an
+ * invoice, Quasar voids the record (`voided`, `voidedBy`).
  */
 export interface UnmatchedTransfer {
   /** Unmatched transfer ID. */

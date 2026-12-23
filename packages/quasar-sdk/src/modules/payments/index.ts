@@ -575,16 +575,16 @@ export class PaymentsModule {
   }
 
   /**
-   * Asks for the refund of an unmatched transfer, the whole of it to the wallet that sent it
+   * Asks for the refund of an unmatched transfer, the whole of it to the wallet that sent it or to the address in `to`
    * (`POST /v1/payments/unmatched-transfers/:id/refund`): send it from your wallet, then hand the transaction over with
    * {@link PaymentsModule.submitRefund}. The refund's `unmatchedTransfer` names the transfer, which becomes
    * `refunding`, then `refunded` once the refund is confirmed.
    *
    * @param unmatchedTransferId - The unmatched transfer.
-   * @param params - `to`: where it goes instead of its sender, needed when a contract sent it; `confirmReasons`: the
-   *   reasons you send it in spite of, as {@link RefundParams.confirmReasons} of a refund of an invoice; `sendAtMost`:
-   *   for a transfer in the network's coin sent back from the invoice address that got it, the most the address can
-   *   send after the gas it pays from what it holds, as {@link RefundParams.sendAtMost}.
+   * @param params - `to`: where it goes instead of its sender, needed when a contract or several wallets sent it;
+   *   `confirmReasons`: the reasons you send it in spite of, as {@link RefundParams.confirmReasons} of a refund of an
+   *   invoice; `sendAtMost`: for a transfer in the network's coin sent back from the invoice address that got it, the
+   *   most the address can send after the gas it pays from what it holds, as {@link RefundParams.sendAtMost}.
    * @returns The refund and what to send where.
    * @throws {QuasarSDKError} `send_at_most_coin_only` (`sendAtMost` for a token) or `refund_destination_invalid` (`to`
    *   is not an address of the network of the transfer) (400); `unmatched_transfer_not_found` (404);
