@@ -227,8 +227,10 @@ const EvmTransactionSchema = BaseTransactionSchema.extend({
 // PHANTOM TYPE CHECK: Enforces 1:1 alignment with pulsar-core EvmTransaction
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _checkEvmTx: z.ZodType<EvmTransaction> = EvmTransactionSchema;
+/** What a browser keeps for itself of a transaction: Quasar neither reads it nor answers with it. */
+type OfTheBrowser = 'mightHaveLanded';
 // The check above lets a field pulsar-core gained go undescribed: this one names it
-type Undescribed<Of, Schema extends z.ZodTypeAny> = Exclude<keyof Of, keyof z.infer<Schema>>;
+type Undescribed<Of, Schema extends z.ZodTypeAny> = Exclude<keyof Of, keyof z.infer<Schema> | OfTheBrowser>;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _evmTxDescribed: Record<Undescribed<EvmTransaction, typeof EvmTransactionSchema>, never> = {};
 

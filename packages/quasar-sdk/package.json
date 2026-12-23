@@ -104,8 +104,8 @@
     }
   },
   "devDependencies": {
-    "@tuwaio/pulsar-core": "1.0.0-feat-payments-alpha.4.4c218d9",
-    "@tuwaio/siwx-react": "1.0.0-feat-payments-alpha.5.63de111",
+    "@tuwaio/pulsar-core": "1.0.0-feat-payments-alpha.5.27bdc9b",
+    "@tuwaio/siwx-react": "1.0.0-feat-payments-alpha.6.37e8101",
     "tsup": "^9.0.0",
     "typescript": "6.0.3",
     "zustand": "^5.1.0"
