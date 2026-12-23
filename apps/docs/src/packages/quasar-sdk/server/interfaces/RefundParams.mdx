@@ -24,7 +24,7 @@ Amount in the invoice currency; everything left when omitted. Leave it out with 
 
 > `optional` **confirmReasons?**: `string`[]
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1014](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1014)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1015](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1015)
 
 The reasons you send the refund in spite of: every one of the `details.reasons` of a `refund_destination_required`
 whose `details.reason` is `special_measure` or `merchant_list`. `fincen:<measure>`: TUWA attributes the address to
@@ -60,7 +60,7 @@ Why; printed on the credit note.
 
 > `optional` **sendAtMost?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1022](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1022)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1023](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1023)
 
 For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
 its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,
@@ -74,10 +74,11 @@ what was set aside for the fee; a larger number changes nothing. A refund in a t
 
 > `optional` **to?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1007](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1007)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1008](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1008)
 
 Where it goes instead of the wallet that paid: an address of the network of the payment
 (`refund_destination_invalid` otherwise). Quasar asks for it with `refund_destination_required`, and
-`details.reason` says why: `sender_is_contract` (the payment came from a contract), or `special_measure` or
-`merchant_list` (a FinCEN special measure or the app's own list names the address the refund would go to:
-[RefundParams.confirmReasons](#confirmreasons) sends it there all the same).
+`details.reason` says why: `sender_is_contract` (the payment came from a contract), `several_senders` (it came from
+several addresses, `details.senders`, and Quasar cannot tell which of them is the buyer's: ask the buyer), or
+`special_measure` or `merchant_list` (a FinCEN special measure or the app's own list names the address the refund
+would go to: [RefundParams.confirmReasons](#confirmreasons) sends it there all the same).

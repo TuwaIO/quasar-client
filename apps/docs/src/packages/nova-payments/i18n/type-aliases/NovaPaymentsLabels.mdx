@@ -2167,6 +2167,12 @@ Heading of the amount step (default: `What to refund`)
 
 Label of the address the merchant names (default: `Refund address`)
 
+#### askAnother
+
+> **askAnother**: `string`
+
+The choice of the list that opens the field for an address (default: `Another address`)
+
 #### askConfirm
 
 > **askConfirm**: `string`
@@ -2204,6 +2210,12 @@ refund, to this address or to another.`)
 The same when Quasar names no institution (default: `TUWA attributes the refund address to an institution under a
 FinCEN special measure: name another address, or confirm the refund to this one.`)
 
+#### askMore
+
+> **askMore**: `string`
+
+After the list, when more addresses paid than Quasar names; `{count}` (default: `and {count} more`)
+
 #### askOwnList
 
 > **askOwnList**: `string`
@@ -2217,11 +2229,44 @@ you do not accept money from. Name another address, or confirm the refund to thi
 
 Row of the contract that sent the payment (default: `Sent from`)
 
+#### askSent
+
+> **askSent**: `string`
+
+Under an address of the list; `{amount}`, such as `30.00 USDC` (default: `sent {amount}`)
+
+#### askSentByContract
+
+> **askSentByContract**: `string`
+
+Under a contract of the list, which cannot be chosen (default: `a contract: a refund sent back to it may be lost`)
+
+#### askSeveral
+
+> **askSeveral**: `string`
+
+Why it asks: `several_senders` (default: `This payment came from several addresses, and Quasar cannot tell which
+of them is the buyer's. A refund goes to one address only: ask the buyer where to send it.`)
+
+#### askSplit
+
+> **askSplit**: `string`
+
+Under the list of those addresses, where a refund may be of a part (default: `If the buyer wants it back on several
+addresses, send a separate refund to each.`)
+
 #### askTitle
 
 > **askTitle**: `string`
 
 Heading when Quasar asks where the refund goes before it prepares it (default: `Where the refund goes`)
+
+#### askUnknown
+
+> **askUnknown**: `string`
+
+Why it asks, for a reason this version of the package does not know (default: `Quasar needs to know where this
+refund goes: ask the buyer for an address and enter it.`)
 
 #### balance
 

@@ -27,7 +27,8 @@ interface RefundSimulation {
   /** The price moved since the payment, so the amount takes another number of tokens. */
   moved?: boolean;
   /**
-   * What Quasar asks about before it prepares a refund: a contract that sent the payment, or an address a list names.
+   * What Quasar asks about before it prepares a refund: a contract that sent the payment, the several addresses it came
+   * from, or an address a list names.
    */
   asks?: keyof typeof ASKED;
 }
@@ -62,6 +63,17 @@ const BUYER = '0xAb8483F64d9C6d1EcF9b849Ae677dD3315835cb2';
 /** What Quasar wants to know before it prepares a refund, as the details of its refusal say it. */
 const ASKED = {
   contract: { reason: 'sender_is_contract', sender: PAYMENT.base.to },
+  several: {
+    reason: 'several_senders',
+    accounts: 4,
+    senders: [
+      { address: BUYER, amount: '12000000' },
+      { address: PAYMENT.base.to, amount: '5000000', contract: true },
+      { address: '0x4B20993Bc481177ec7E8f571ceCaE8A9e22C02db', amount: '2000000' },
+    ],
+    symbol: 'USDC',
+    decimals: 6,
+  },
   specialMeasure: {
     reason: 'special_measure',
     destination: LISTED,
@@ -254,7 +266,7 @@ const meta: Meta<typeof SimulatedRefund> = {
   argTypes: {
     chain: { control: 'inline-radio', options: ['base', 'solana'] },
     outcome: { control: 'inline-radio', options: ['confirmed', 'failed', 'notTaken'] },
-    asks: { control: 'select', options: [undefined, 'contract', 'specialMeasure', 'ownList'] },
+    asks: { control: 'select', options: [undefined, 'contract', 'several', 'specialMeasure', 'ownList'] },
     connection: { control: false },
   },
 };
@@ -300,6 +312,37 @@ export const PaidByContract: Story = {
     await expect(await page.findByText(/not an address of the network/, {}, { timeout: 5000 })).toBeVisible();
     await userEvent.clear(address);
     await userEvent.type(address, BUYER);
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await expect(await page.findByText('the address you named', {}, { timeout: 5000 })).toBeVisible();
+  },
+};
+
+/**
+ * The payment came from several addresses, and Quasar cannot tell which of them is the buyer's: the merchant chooses the
+ * one the buyer names, or enters another. A contract among them is shown and cannot be chosen.
+ */
+export const PaidFromSeveralAddresses: Story = {
+  args: { asks: 'several', wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await page.findByRole('textbox', { name: /Amount/ }), '10.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    const list = await page.findByRole('radiogroup', { name: 'Refund address' }, { timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Where the refund goes' })).toHaveFocus();
+    const [first, contract, last, another] = within(list).getAllByRole('radio');
+    for (const option of [first, contract, last, another]) await expect(option).not.toBeChecked();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await userEvent.click(contract, { pointerEventsCheck: 0 });
+    await expect(contract).not.toBeChecked();
+    // The keyboard goes past the contract
+    await userEvent.click(first);
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(last).toBeChecked();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(another).toBeChecked();
+    await expect(page.getByRole('textbox', { name: /Refund address/ })).toBeVisible();
+    await userEvent.click(last);
+    await expect(page.queryByRole('textbox', { name: /Refund address/ })).toBeNull();
     await userEvent.click(page.getByRole('button', { name: 'Continue' }));
     await expect(await page.findByText('the address you named', {}, { timeout: 5000 })).toBeVisible();
   },

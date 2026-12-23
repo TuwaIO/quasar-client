@@ -989,11 +989,95 @@ describe('createRefundStore', () => {
 
     it.each([
       ['a route that passes no details on', undefined],
-      ['a reason this package does not know', { reason: 'new_reason', sender: POOL }],
+      ['details that name no reason', { sender: POOL }],
     ])('asks nothing of %s: the refusal is all it knows', async (_, details) => {
       const store = storeOf({ request: vi.fn().mockRejectedValue(asks(details)) });
       await store.getState().start('inv_1');
       expect(store.getState()).toMatchObject({ question: null, error: { code: 'refund_destination_required' } });
+    });
+
+    // An address answers whatever Quasar asks: left without the question, a page made with an older version of this
+    // package had nowhere to give one, and the refund could not go on
+    it('asks for an address where it does not know the reason, and for nothing to confirm', async () => {
+      const later = { reason: 'new_reason', sender: POOL, destination: LISTED, reasons: ['new:reason'] };
+      const store = storeOf({ request: vi.fn().mockRejectedValue(asks(later)) });
+      await store.getState().start('inv_1', PARAMS);
+      expect(store.getState().question).toEqual({
+        invoiceId: 'inv_1',
+        params: PARAMS,
+        reason: 'unknown',
+        reasons: [],
+        institutions: [],
+      });
+    });
+
+    describe('of a payment that came from several wallets', () => {
+      const several = (extra: Record<string, unknown> = {}) =>
+        asks({
+          reason: 'several_senders',
+          accounts: 3,
+          senders: [{ address: BUYER, amount: '30000000' }, { address: LISTED }, { address: POOL, contract: true }],
+          symbol: 'USDC',
+          decimals: 6,
+          ...extra,
+        });
+      const askedBy = async (refusal: QuasarSDKError) => {
+        const store = storeOf({ request: vi.fn().mockRejectedValue(refusal) });
+        await store.getState().start('inv_1', PARAMS);
+        return store.getState().question;
+      };
+
+      it('names the wallets, what each sent where Quasar knows it, and which one is a contract', async () => {
+        expect(await askedBy(several())).toEqual({
+          invoiceId: 'inv_1',
+          params: PARAMS,
+          reason: 'several_senders',
+          accounts: 3,
+          senders: [{ address: BUYER, amount: '30000000' }, { address: LISTED }, { address: POOL, contract: true }],
+          symbol: 'USDC',
+          decimals: 6,
+          reasons: [],
+          institutions: [],
+        });
+      });
+
+      // The page formats an amount with the asset it is of: half of that breaks it, or shows another number
+      it('leaves out what it cannot read, and never a wallet with it', async () => {
+        const senders = [
+          { address: BUYER, amount: '-1', contract: 'yes' },
+          { address: LISTED, amount: 30 },
+          null,
+          { amount: '5' },
+          { address: '' },
+        ];
+        expect((await askedBy(several({ senders })))?.senders).toEqual([{ address: BUYER }, { address: LISTED }]);
+        for (const unread of [{ symbol: undefined }, { decimals: 1.5 }, { decimals: '6' }, { decimals: -1 }]) {
+          const question = await askedBy(several(unread));
+          expect(question?.senders?.map(({ address }) => address)).toEqual([BUYER, LISTED, POOL]);
+          expect(question?.senders?.some((sender) => 'amount' in sender)).toBe(false);
+          expect(question).not.toHaveProperty('symbol');
+          expect(question).not.toHaveProperty('decimals');
+        }
+      });
+
+      it.each([
+        ['left out', undefined],
+        ['less than the wallets it names', 1],
+        ['no number', 'three'],
+      ])('counts the wallets it names where their number is %s', async (_, accounts) => {
+        expect(await askedBy(several({ accounts }))).toMatchObject({ accounts: 3 });
+      });
+
+      // One on review goes back whole: a page that says how to refund each address would promise what Quasar refuses
+      it('says where the refund can only be of the whole payment', async () => {
+        expect(await askedBy(several({ mustBeWhole: true }))).toMatchObject({ mustBeWhole: true });
+        expect(await askedBy(several({ mustBeWhole: 'no' }))).not.toHaveProperty('mustBeWhole');
+      });
+
+      it('is answered with one of them as with any address', async () => {
+        const question = await askedBy(several());
+        expect(answerRefundQuestion(question!, LISTED)).toEqual({ ...PARAMS, to: LISTED });
+      });
     });
 
     it('stays while its answer is refused for another reason, which the page shows on it', async () => {

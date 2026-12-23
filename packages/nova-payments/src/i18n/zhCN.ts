@@ -460,6 +460,14 @@ export const zhCNLabels: NovaPaymentsLabels = {
     askTitle: '退款去向',
     askContract:
       '这笔付款来自合约（资金池、路由合约或交易所），而不是钱包。退回该合约的款项可能丢失：请向买方索取地址并填写。',
+    askSeveral:
+      '这笔付款来自多个地址，Quasar 无法确定其中哪个属于买方。一笔退款只能退至一个地址：请询问买方应退至哪个地址。',
+    askSplit: '如果买方希望退至多个地址，请向每个地址分别发送一笔退款。',
+    askSent: '由此转出 {amount}',
+    askSentByContract: '合约：退回该合约的款项可能丢失',
+    askAnother: '其他地址',
+    askMore: '另有 {count} 个',
+    askUnknown: 'Quasar 需要知道这笔退款的去向：请向买方索取地址并填写。',
     askSender: '付款来源',
     askAddress: '退款地址',
     askMeasure:

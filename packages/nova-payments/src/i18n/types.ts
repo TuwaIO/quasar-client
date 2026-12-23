@@ -1078,6 +1078,29 @@ export type NovaPaymentsLabels = {
      * not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.`)
      */
     askContract: string;
+    /**
+     * Why it asks: `several_senders` (default: `This payment came from several addresses, and Quasar cannot tell which
+     * of them is the buyer's. A refund goes to one address only: ask the buyer where to send it.`)
+     */
+    askSeveral: string;
+    /**
+     * Under the list of those addresses, where a refund may be of a part (default: `If the buyer wants it back on several
+     * addresses, send a separate refund to each.`)
+     */
+    askSplit: string;
+    /** Under an address of the list; `{amount}`, such as `30.00 USDC` (default: `sent {amount}`) */
+    askSent: string;
+    /** Under a contract of the list, which cannot be chosen (default: `a contract: a refund sent back to it may be lost`) */
+    askSentByContract: string;
+    /** The choice of the list that opens the field for an address (default: `Another address`) */
+    askAnother: string;
+    /** After the list, when more addresses paid than Quasar names; `{count}` (default: `and {count} more`) */
+    askMore: string;
+    /**
+     * Why it asks, for a reason this version of the package does not know (default: `Quasar needs to know where this
+     * refund goes: ask the buyer for an address and enter it.`)
+     */
+    askUnknown: string;
     /** Row of the contract that sent the payment (default: `Sent from`) */
     askSender: string;
     /** Label of the address the merchant names (default: `Refund address`) */

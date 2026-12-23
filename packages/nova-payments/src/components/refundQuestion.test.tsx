@@ -19,6 +19,7 @@ const fixture = await import('../testing/checkoutFixture');
 const { ChainLink, CheckBox, DetailRow, PrimaryButton, ScreenContent, ScreenError, SecondaryButton } =
   await import('./ScreenParts');
 const { AmountStep, ConfirmStep, FailedStep, QuestionStep, RefundSteps, refusalText } = await import('./RefundButton');
+const { RadioCards } = await import('./RadioCards');
 
 type Props = Record<string, unknown>;
 const text = defaultLabels.refund;
@@ -51,6 +52,23 @@ const ownList: RefundQuestion = {
   reasons: ['merchant:listed'],
   institutions: [],
   listedAt: '2026-12-01T09:30:00.000Z',
+};
+
+const SECOND = '0x5555555555555555555555555555555555555555';
+const several: RefundQuestion = {
+  invoiceId: 'inv_1',
+  params: PARAMS,
+  reason: 'several_senders',
+  accounts: 5,
+  senders: [
+    { address: BUYER, amount: '30000000' },
+    { address: POOL, amount: '15500000', contract: true },
+    { address: SECOND },
+  ],
+  symbol: 'USDC',
+  decimals: 6,
+  reasons: [],
+  institutions: [],
 };
 
 /** A refund Quasar asks about: the window stays on the amount step, and the refusal is the question's. */
@@ -155,6 +173,148 @@ describe('where a refund goes, when Quasar asks for it first', () => {
     // The same refund, to the address: looked at first, as any refund of an amount
     await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith({ ...PARAMS, to: BUYER }));
     expect(flow.preview).toHaveBeenCalledWith({ ...PARAMS, to: BUYER });
+  });
+
+  // The whole refund went to the first address, and nobody was told
+  describe('of a payment that came from several addresses', () => {
+    type Payer = { address: string };
+    /** The list as the step shows it: its options in order, and the text of each. */
+    const listOf = (tree: unknown) => {
+      const cards = one(tree, RadioCards)!;
+      const { items, getKey, isDisabled, children, note } = cards.props as unknown as {
+        items: Payer[];
+        getKey: (item: Payer) => string;
+        isDisabled: (item: Payer) => boolean;
+        children: (item: Payer, selected: boolean) => unknown;
+        note: (item: Payer) => unknown;
+      };
+      return {
+        cards,
+        keys: items.map(getKey),
+        off: items.filter(isDisabled).map(getKey),
+        texts: items.map((item) => fixture.text(children(item, false))),
+        notes: items.map((item) => fixture.text(note(item))),
+        choose: (index: number) => (cards.props.onChange as (key: string) => void)(getKey(items[index])),
+      };
+    };
+    /** The step with an answer, as `RefundSteps` keeps it. */
+    const answering = (flow: RefundFlow) => {
+      let answer: unknown = { to: '', confirmed: false };
+      const onAnswer = (next: unknown) => (answer = next);
+      return () => question(flow, { answer, onAnswer });
+    };
+
+    it('lists them whole, with what each sent where Quasar knows it, and chooses none', () => {
+      const tree = question(flowOf(several));
+      expect(fixture.text(tree)).toContain(text.askSeveral);
+      const { cards, keys, texts, notes } = listOf(tree);
+      expect(cards.props).toMatchObject({ value: null, label: text.askAddress });
+      expect(keys.slice(0, 3)).toEqual([BUYER, POOL, SECOND]);
+      // Shortened, two addresses read the same: the merchant compares it with what the buyer wrote
+      expect(texts[0]).toBe(`${BUYER}sent 30.00 USDC`);
+      expect(texts[1]).toContain('sent 15.50 USDC');
+      expect(texts[1]).toContain(text.askSentByContract);
+      expect(texts[2]).toBe(SECOND);
+      expect(texts[3]).toBe(text.askAnother);
+      // Two more paid whom Quasar does not name: they stand after the last address, not after the other choice
+      expect(notes).toEqual(['', '', 'and 2 more', '']);
+      expect(field(tree)).toBeUndefined();
+      expect(one(tree, PrimaryButton)?.props.disabled).toBe(true);
+      expect(one(tree, DetailRow)).toBeUndefined();
+    });
+
+    it('says nothing of more addresses where it lists them all', () => {
+      expect(listOf(question(flowOf({ ...several, accounts: 3 }))).notes).toEqual(['', '', '', '']);
+    });
+
+    it('sends the refund to the address the merchant chooses', async () => {
+      const flow = flowOf(several);
+      const step = answering(flow);
+      listOf(step()).choose(2);
+      const tree = step();
+      expect(listOf(tree).cards.props.value).toBe(SECOND);
+      expect(field(tree)).toBeUndefined();
+      expect(one(tree, PrimaryButton)?.props.disabled).toBe(false);
+      submit(tree);
+      await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith({ ...PARAMS, to: SECOND }));
+    });
+
+    // A pool or an exchange: Quasar refunds none on one press. The address of a smart wallet the buyer gives by hand
+    it('shows a contract and does not offer it', () => {
+      expect(listOf(question(flowOf(several))).off).toEqual([POOL]);
+    });
+
+    it('takes another address, in a field of its own', async () => {
+      const flow = flowOf(several);
+      const step = answering(flow);
+      listOf(step()).choose(3);
+      let tree = step();
+      expect(field(tree).props).toMatchObject({ required: true, value: '' });
+      expect(one(tree, PrimaryButton)?.props.disabled).toBe(true);
+      (field(tree).props.onChange as (event: unknown) => void)({ target: { value: LISTED } });
+      tree = step();
+      submit(tree);
+      await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith({ ...PARAMS, to: LISTED }));
+    });
+
+    // Typed, then left for an address of the list: what is in the hidden field goes nowhere
+    it('sends what is chosen last, not what was typed before', async () => {
+      const flow = flowOf(several);
+      const step = answering(flow);
+      listOf(step()).choose(3);
+      (field(step()).props.onChange as (event: unknown) => void)({ target: { value: LISTED } });
+      listOf(step()).choose(0);
+      submit(step());
+      await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith({ ...PARAMS, to: BUYER }));
+      // Back at the other choice, what was typed is there
+      listOf(step()).choose(3);
+      expect(field(step()).props.value).toBe(LISTED);
+    });
+
+    it('says how to refund several of them only where a refund may be of a part', () => {
+      expect(fixture.text(question(flowOf(several)))).toContain(text.askSplit);
+      expect(fixture.text(question(flowOf({ ...several, mustBeWhole: true })))).not.toContain(text.askSplit);
+      expect(fixture.text(question(flowOf(contract)))).not.toContain(text.askSplit);
+    });
+
+    it('asks for an address where Quasar names none of them', () => {
+      const tree = question(flowOf({ ...several, senders: [] }));
+      expect(one(tree, RadioCards)).toBeUndefined();
+      expect(fixture.text(tree)).toContain(text.askSeveral);
+      expect(field(tree).props.required).toBe(true);
+    });
+
+    it('starts anew with another list', () => {
+      const asked = window(flowOf(several));
+      const key = asked.step()!.key;
+      const next = window(flowOf({ ...several, senders: [{ address: BUYER }, { address: SECOND }] }));
+      expect(next.step()!.key).not.toBe(key);
+    });
+
+    it('gives the focus back to the address Quasar refused', () => {
+      const refused = { code: 'sender_blocked', message: 'x', status: 409 };
+      const answer = { to: '', confirmed: false, payer: BUYER };
+      const tree = question(flowOf(several), { answer });
+      const chosen = { focus: vi.fn() };
+      const querySelector = vi.fn((selector: string) => (selector.startsWith('input') ? null : chosen));
+      const fields = fixture.elements(tree).find((element) => element.type === 'fieldset')!;
+      (fields.props.ref as { current: unknown }).current = { querySelector };
+      question(flowOf(several, { error: refused }), { answer });
+      expect(querySelector).toHaveBeenCalledWith('[role="radio"][aria-checked="true"]');
+      expect(chosen.focus).toHaveBeenCalledOnce();
+    });
+  });
+
+  // A later Quasar may ask for a reason of its own: an address answers it as well
+  it('asks for an address where it does not know the reason', async () => {
+    const later: RefundQuestion = { ...contract, reason: 'unknown', sender: undefined };
+    const flow = flowOf(later);
+    const tree = question(flow, { answer: { to: BUYER, confirmed: false } });
+    expect(fixture.text(tree)).toContain(text.askUnknown);
+    expect(one(tree, CheckBox)).toBeUndefined();
+    expect(field(tree).props.required).toBe(true);
+    submit(tree);
+    await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith({ ...PARAMS, to: BUYER }));
   });
 
   it('asks nothing of Quasar without an answer, whatever submits the form', () => {

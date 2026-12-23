@@ -520,6 +520,16 @@ export const deLabels: NovaPaymentsLabels = {
     askTitle: 'Wohin die Erstattung geht',
     askContract:
       'Diese Zahlung kam von einem Smart Contract (einem Pool, einem Router oder einer Börse), nicht von einem Wallet. Eine dorthin zurückgesendete Erstattung kann verloren gehen: Bitten Sie den Käufer um eine Adresse und geben Sie sie ein.',
+    askSeveral:
+      'Diese Zahlung kam von mehreren Adressen, und Quasar kann nicht feststellen, welche davon dem Käufer gehört. Eine Erstattung geht nur an eine Adresse: Fragen Sie den Käufer, wohin Sie sie senden sollen.',
+    askSplit:
+      'Wenn der Käufer das Geld auf mehreren Adressen zurückhaben möchte, senden Sie an jede eine eigene Erstattung.',
+    askSent: 'hat {amount} gesendet',
+    askSentByContract: 'ein Smart Contract: Eine dorthin zurückgesendete Erstattung kann verloren gehen',
+    askAnother: 'Andere Adresse',
+    askMore: 'und {count} weitere',
+    askUnknown:
+      'Quasar muss wissen, wohin diese Erstattung geht: Bitten Sie den Käufer um eine Adresse und geben Sie sie ein.',
     askSender: 'Gesendet von',
     askAddress: 'Erstattungsadresse',
     askMeasure:

@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundState
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:66](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L66)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:97](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L97)
 
 The state and actions of [createRefundStore](?path=/docs/packages-quasar-sdk-checkout-functions-createrefundstore--docs).
 
@@ -14,7 +14,7 @@ The state and actions of [createRefundStore](?path=/docs/packages-quasar-sdk-che
 
 > **askedWith**: [`RefundParams`](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:89](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L89)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:120](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L120)
 
 What [RefundState.refund](#refund) was asked for with through [RefundState.start](#start), the merchant's answer to
 [RefundState.question](#question) included: the same refund asked for again after it failed needs the same answer, and a
@@ -27,7 +27,7 @@ a refund that came back, or one continued with [RefundState.resume](#resume) wit
 
 > **dropQuestion**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:151](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L151)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:182](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L182)
 
 Leaves what Quasar asks unanswered, and what the last try was refused with: nothing is asked for.
 
@@ -41,7 +41,7 @@ Leaves what Quasar asks unanswered, and what the last try was refused with: noth
 
 > **error**: [`CheckoutError`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkouterror--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:74](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L74)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:105](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L105)
 
 Why the last action failed; cleared by the next one.
 
@@ -51,7 +51,7 @@ Why the last action failed; cleared by the next one.
 
 > **instructions**: [`RefundStart`](?path=/docs/packages-quasar-sdk-server-interfaces-refundstart--docs)\[`"instructions"`\] \| `null`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:72](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L72)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:103](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L103)
 
 What to send where: chain, asset, recipient (`to` of the refund) and amount in base units.
 
@@ -61,7 +61,7 @@ What to send where: chain, asset, recipient (`to` of the refund) and amount in b
 
 > **keepFollowing**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:149](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L149)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:180](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L180)
 
 Reads the refund again after [RefundState.stopFollowing](#stopfollowing), while it is `confirming`.
 
@@ -75,7 +75,7 @@ Reads the refund again after [RefundState.stopFollowing](#stopfollowing), while 
 
 > **phase**: [`RefundPhase`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-refundphase--docs)
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:68](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L68)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:99](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L99)
 
 Where the refund stands.
 
@@ -85,7 +85,7 @@ Where the refund stands.
 
 > **preview**: (`invoiceId`, `params?`) => `Promise`\<[`RefundPreview`](?path=/docs/packages-quasar-sdk-server-interfaces-refundpreview--docs) \| `null`\>
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:102](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L102)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:133](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L133)
 
 What a refund would send, through the option `preview`: nothing is asked for.
 
@@ -115,7 +115,7 @@ The preview; `null` without the option, or when it failed (`error` says why).
 
 > **question**: [`RefundQuestion`](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundquestion--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:82](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L82)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:113](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L113)
 
 What Quasar asks before it prepares the refund, when [RefundState.start](#start) or [RefundState.preview](#preview) was
 refused with `refund_destination_required` and its details; nothing was asked for then. It stays while an answer to
@@ -129,7 +129,7 @@ it (`to` or `confirmReasons`) is looked at or refused for another reason, such a
 
 > **recheck**: () => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:134](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L134)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:165](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L165)
 
 Reads the refund again before a wallet is asked to send it. A window can stay open while the refund is withdrawn or sent
 elsewhere, and a wallet asked then would pay out money nobody asks for any more. What it finds shows in `phase`. A
@@ -151,7 +151,7 @@ known then, and while `sentTransaction` holds a transaction already sent for it.
 
 > **refund**: [`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:70](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L70)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:101](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L101)
 
 The refund, once asked for.
 
@@ -161,7 +161,7 @@ The refund, once asked for.
 
 > **reset**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:153](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L153)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:184](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L184)
 
 Stops following and returns to `idle`.
 
@@ -175,7 +175,7 @@ Stops following and returns to `idle`.
 
 > **resume**: (`refund`, `instructions`, `askedWith?`) => `void`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:122](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L122)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:153](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L153)
 
 Continues a refund that waits for its transaction (asked for earlier, or through the API).
 
@@ -210,7 +210,7 @@ What it was asked for with, when the app knows: it asked for the refund itself. 
 
 > **sentTransaction**: [`SentRefundTransaction`](?path=/docs/packages-quasar-sdk-checkout-interfaces-sentrefundtransaction--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:94](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L94)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:125](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L125)
 
 The transaction the wallet sent for this refund that Quasar has not recorded yet. While it is set, never ask a
 wallet again: hand it over with [RefundState.submit](#submit), or the buyer is refunded twice.
@@ -221,7 +221,7 @@ wallet again: hand it over with [RefundState.submit](#submit), or the buyer is r
 
 > **start**: (`invoiceId`, `params?`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:113](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L113)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:144](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L144)
 
 Asks for a refund of an invoice through `request`. When a transaction sent for an earlier refund of the invoice was
 not handed over, that refund comes back instead (`sentTransaction`), or is followed when Quasar recorded it after all;
@@ -254,7 +254,7 @@ Whether it was asked for or came back; `phase` is then `awaitingTransfer` (`conf
 
 > **stopFollowing**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:147](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L147)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:178](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L178)
 
 Stops reading the refund and keeps everything else, for when the window goes away.
 
@@ -268,7 +268,7 @@ Stops reading the refund and keeps everything else, for when the window goes awa
 
 > **submit**: (`params`, `refundId?`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:145](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L145)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:176](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L176)
 
 Hands over the refund transaction through `submit`, then follows the refund through `get` until it is final. The
 transaction stays in `sentTransaction`, and in [RefundStoreOptions.handOverStorage](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstoreoptions--docs#handoverstorage), until Quasar has recorded
