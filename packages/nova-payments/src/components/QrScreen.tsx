@@ -30,6 +30,10 @@ import {
   SecondaryButton,
 } from './ScreenParts';
 
+/** A part of the line under the amount, with its "·" in the space before it. */
+const qrPart =
+  "novapay:relative novapay:pl-4 novapay:whitespace-nowrap novapay:before:absolute novapay:before:left-1 novapay:before:content-['·']";
+
 /**
  * The phone hand-off of an EVM method: on desktop, the QR code of the payment page; on a mobile browser, copy-link
  * guidance for opening the page in a wallet app's built-in browser with an optional QR toggle for a second device.
@@ -184,22 +188,22 @@ export function QrScreen() {
                 />
               </span>
             </div>
-            {/* Each part in one piece with its "·", wrapping only between them: the address broke over two lines with a
-                "·" at the start of the second */}
+            {/* Each part in one piece, wrapping only between them. The "·" stands in the gap before a part, and the clip
+                takes that of the first part of each row: no row begins or ends with one */}
             <div
               data-qr-line
               className={cn(
                 mono,
-                'novapay:flex novapay:flex-wrap novapay:items-center novapay:gap-x-1 novapay:gap-y-0.5 novapay:text-[var(--tuwa-text-secondary)]',
+                'novapay:-ml-4 novapay:flex novapay:flex-wrap novapay:items-center novapay:gap-y-0.5 novapay:text-[var(--tuwa-text-secondary)] novapay:[clip-path:inset(-4px_-4px_-4px_13px)]',
               )}
             >
-              <span data-qr-part className="novapay:whitespace-nowrap">
-                {instructions.symbol} ·
+              <span data-qr-part className={qrPart}>
+                {instructions.symbol}
               </span>
-              <span data-qr-part className="novapay:whitespace-nowrap">
-                {network} ·
+              <span data-qr-part className={qrPart}>
+                {network}
               </span>
-              <span data-qr-part className="novapay:whitespace-nowrap">
+              <span data-qr-part className={qrPart}>
                 <ChainLink hash={instructions.to} chainId={instructionsChainId(instructions)} address />
               </span>
             </div>

@@ -160,14 +160,16 @@ describe('the line under the amount of the QR code', () => {
       .elements(line!.props.children)
       .filter((element) => element.props['data-qr-part'] !== undefined);
     expect(parts).toHaveLength(3);
-    for (const part of parts) expect(classesOf(part)).toContain('novapay:whitespace-nowrap');
-    const text = (part: (typeof parts)[number]) =>
-      ([] as unknown[])
-        .concat(part.props.children)
-        .filter((child) => typeof child === 'string')
-        .join('');
-    expect(text(parts[0])).toMatch(/^SOL\s·$/);
-    expect(text(parts[1])).toMatch(/·$/);
+    // The "·" stands before each part, in the gap to the one before it, and the clip of the line takes the first of each
+    // row: written after a part, it was left hanging at the end of the row whose next part had gone to the row below
+    for (const part of parts) {
+      expect(classesOf(part)).toEqual(
+        expect.arrayContaining(['novapay:whitespace-nowrap', "novapay:before:content-['·']", 'novapay:pl-4']),
+      );
+      expect(JSON.stringify(part.props.children)).not.toContain('·');
+    }
+    expect(classesOf(line)).toContain('novapay:-ml-4');
+    expect(classesOf(line).some((name) => name.startsWith('novapay:[clip-path:inset('))).toBe(true);
   });
 });
 

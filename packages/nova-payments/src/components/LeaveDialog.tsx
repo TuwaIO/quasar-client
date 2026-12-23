@@ -8,7 +8,7 @@ import { PrimaryButton, SecondaryButton } from './ScreenParts';
 
 /**
  * The question when the buyer closes the checkout before anything is sent: the invoice stays open until its deadline,
- * reopened from the email or the seller's site, and the price lock ends. It is a Nova dialog of its own, over
+ * reopened from the email or the seller's site, and the price lock ends, where there is one. It is a Nova dialog of its own, over
  * the checkout: one backdrop dims the whole screen, the checkout and its frame included (a layer inside the checkout
  * left its frame sharp around the dimmed content); on a phone it slides up from the bottom like the other Nova dialogs.
  * "Stay and pay", Escape or a click outside keep the checkout and give the focus back where it was, "Leave" closes it.
@@ -20,7 +20,7 @@ import { PrimaryButton, SecondaryButton } from './ScreenParts';
  * @returns The question, over the checkout.
  */
 export function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
-  const { checkout, labels, locale } = useCheckoutContext();
+  const { checkout, labels, locale, state } = useCheckoutContext();
   const headingId = useId();
   const textId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -59,7 +59,11 @@ export function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: 
           <p id={textId} className="novapay:m-0 novapay:text-xs">
             {due ? formatLabel(labels.leave.text, { date: due }) : labels.leave.textNoDate}
           </p>
-          <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">{labels.leave.price}</p>
+          {state.quote && (
+            <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+              {labels.leave.price}
+            </p>
+          )}
           <PrimaryButton onClick={onStay}>{labels.leave.stay}</PrimaryButton>
           <SecondaryButton onClick={onLeave}>{labels.leave.leave}</SecondaryButton>
         </div>
