@@ -292,7 +292,8 @@ export const PaidByContract: Story = {
   args: { asks: 'contract', wallet: METAMASK_ON_BASE_SEPOLIA },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole('button', { name: 'Continue' }));
+    await userEvent.type(await page.findByRole('textbox', { name: /Amount/ }), '10.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
     const address = await page.findByRole('textbox', { name: /Refund address/ }, { timeout: 5000 });
     await expect(page.getByRole('heading', { name: 'Where the refund goes' })).toHaveFocus();
     await userEvent.type(address, 'not an address{Enter}');
