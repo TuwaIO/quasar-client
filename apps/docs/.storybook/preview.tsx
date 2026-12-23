@@ -13,6 +13,7 @@ import { DEFAULT_LOCALE } from '../i18n/locale';
 import { PageTranslationContext } from '../i18n/pageTranslation';
 import { StoryLocaleRoot } from '../i18n/StoryLocaleRoot';
 import { useStorybookLocale } from '../i18n/useStorybookLocale';
+import { holdAnchor } from './anchor';
 import { DocsFooter } from './DocsFooter';
 import {
   DARK_MEDIA_QUERY,
@@ -172,6 +173,8 @@ const ThemedDocsContainer = ({ children, context }: any) => {
   const theme = usePreviewTheme();
   const locale = useStorybookLocale();
   const [inSelectedLanguage, setInSelectedLanguage] = useState(false);
+  // Once a page: Storybook draws this container anew for each of them
+  useEffect(() => holdAnchor(), []);
 
   return (
     <DocsContainer context={context} theme={theme === 'dark' ? tuwaDarkTheme : tuwaTheme}>
