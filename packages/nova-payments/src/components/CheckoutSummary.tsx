@@ -414,7 +414,7 @@ function PageOrderLine({ line }: { line: CheckoutView['invoice']['lineItems'][nu
   const amount = formatFiat(minorToDecimal(line.netMinor), locale);
   const unit = formatFiat(line.unitPrice, locale);
   return (
-    <li className={cn(pageRow, 'novapay:text-[13px]')}>
+    <li className={cn(pageRow, 'novapay:items-baseline novapay:text-[13px]')}>
       <span className="novapay:flex novapay:min-w-0 novapay:flex-col">
         <span className="novapay:break-words">{line.name}</span>
         {line.description && (

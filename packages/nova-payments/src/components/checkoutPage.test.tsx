@@ -116,6 +116,15 @@ describe('the order on its own page', () => {
     expect(lineOf(line('Discount', '1', '3.00', '200'))).toContain('1 × 3.00');
   });
 
+  // Two typefaces in one row: set from its top, the amount stood three pixels above the name
+  it('sets the amount of a line on the baseline of its name', () => {
+    onPage({ lineItems: [line('Plain')], totalMinor: line('Plain').netMinor });
+    unmount();
+    const row = inside(named(inside(named(panel(), 'PageOrderCard')), 'PageOrderLine'));
+    const [item] = fixture.elements(row);
+    expect(String((item.props as { className?: string }).className)).toContain('novapay:items-baseline');
+  });
+
   it('steps the total down as it grows', () => {
     expect(heroAmountClass('3.00')).toBe('novapay:text-[36px]');
     expect(heroAmountClass('1,234.50')).toBe('novapay:text-[30px]');
