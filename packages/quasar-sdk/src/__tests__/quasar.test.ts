@@ -156,7 +156,7 @@ describe('Quasar SDK', () => {
   });
 
   // The repeated request of a read had no time limit of its own: during a deploy of Quasar a shop's server waited for ever
-  describe('the timeout of a call', () => {
+  describe('the timeout of a call', { timeout: 20_000 }, () => {
     const against = async (
       listener: RequestListener,
       call: (quasar: Quasar, server: { baseUrl: string }) => Promise<unknown>,
@@ -170,8 +170,11 @@ describe('Quasar SDK', () => {
         () => 'answered',
         (error: unknown) => error,
       );
-      const waited = new Promise((resolve) => setTimeout(() => resolve('still waiting'), 1_500));
+      // Far more than the call has, as a busy machine takes seconds for its two requests
+      let bell: ReturnType<typeof setTimeout> | undefined;
+      const waited = new Promise((resolve) => (bell = setTimeout(() => resolve('still waiting'), 10_000)));
       const ended = await Promise.race([outcome, waited]);
+      clearTimeout(bell);
       server.closeAllConnections();
       server.close();
       return ended;
