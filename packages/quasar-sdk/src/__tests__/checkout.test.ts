@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { type CheckoutApi, checkoutHandOverKey, createCheckoutStore } from '../checkout';
+import { checkoutApi } from '../checkout/api';
 import type { CheckoutInvoice, CheckoutRejectedPayment, CheckoutStatusEvent, CheckoutView } from '../checkout/types';
+import { BASE_API_URL } from '../constants';
 import { QuasarSDKError } from '../core/errors';
 
 // Node 26 has Web Storage of its own, which would carry the hand-overs of one test into the next
@@ -189,6 +191,29 @@ describe('createCheckoutStore', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  // A variable of the environment that is set to nothing reads as an empty string: the calls then went to the site the
+  // checkout stood on, while the client on the server went to Quasar Cloud
+  it.each([
+    ['left out', undefined],
+    ['empty', ''],
+  ])('calls Quasar Cloud where its address is %s', async (_, baseUrl) => {
+    fetchMock.mockImplementation(async () => json(view()));
+    const checkout = createCheckoutStore({
+      token: 'tok_1',
+      baseUrl,
+      pollMs: 1_000,
+      EventSource: FakeEventSource as never,
+    });
+    await checkout.getState().load();
+    await checkoutApi('tok_1', baseUrl).view();
+    const called = fetchMock.mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    expect(called).toEqual(Array(2).fill(`${BASE_API_URL}/v1/payments/checkout/tok_1`));
+    expect(FakeEventSource.instances.map(({ url }) => url)).toEqual([
+      `${BASE_API_URL}/v1/payments/checkout/tok_1/events`,
+    ]);
+    checkout.getState().destroy();
   });
 
   it('opens the checkout and starts where the invoice stands', async () => {

@@ -38,11 +38,13 @@ export const checkoutPath = (token: string, route = '') => {
  * The checkout routes of one checkout token. Every call throws `QuasarSDKError` (with the Payments `code`) on a refusal.
  *
  * @param token - The checkout token.
- * @param baseUrl - The Quasar API.
+ * @param customBaseUrl - The Quasar API; Quasar Cloud when left out or empty, as an unset variable of the environment is.
  * @returns The calls.
  * @internal
  */
-export function checkoutApi(token: string, baseUrl: string = BASE_API_URL): CheckoutApi {
+export function checkoutApi(token: string, customBaseUrl?: string): CheckoutApi {
+  // Empty, the calls went to the site the checkout stands on
+  const baseUrl = customBaseUrl || BASE_API_URL;
   const call = async <T>(route: string, body?: object, timeout = REQUEST_TIMEOUT_MS): Promise<T> => {
     try {
       return await ofetch<T>(checkoutPath(token, route), {

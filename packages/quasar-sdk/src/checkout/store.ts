@@ -4,7 +4,6 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { BASE_API_URL } from '../constants';
 import { type QuasarRequestIssue, QuasarSDKError } from '../core/errors';
 import type { Buyer, InvoiceLocale, InvoiceStatus } from '../modules/payments/types';
 import { checkoutApi } from './api';
@@ -543,7 +542,7 @@ export type EventSourceConstructor = new (url: string) => EventSourceLike;
 export interface CheckoutStoreOptions {
   /** The checkout token of the invoice (from its `checkoutToken` or the end of its `payUrl`). */
   token: string;
-  /** The Quasar API. Defaults to {@link BASE_API_URL}. */
+  /** The Quasar API. Defaults to Quasar Cloud (`BASE_API_URL`), also when it is empty. */
   baseUrl?: string;
   /** How often to read the invoice when there is no event stream, in milliseconds. Defaults to `5000`. */
   pollMs?: number;
@@ -1390,7 +1389,7 @@ function errorOf(error: unknown): CheckoutError {
  * ```
  */
 export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStore {
-  const api = options.api ?? checkoutApi(options.token, options.baseUrl ?? BASE_API_URL);
+  const api = options.api ?? checkoutApi(options.token, options.baseUrl);
   const pollMs = options.pollMs ?? 5_000;
   const EventSourceClass =
     options.EventSource === undefined
