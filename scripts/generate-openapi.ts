@@ -199,6 +199,17 @@ const EvmTransactionSchema = BaseTransactionSchema.extend({
     description:
       'Hash of the transaction that replaced this one (`status` `Replaced`); for a Safe transaction, the `safeTxHash` of the one executed instead.',
   }),
+  replacedReason: z.enum(['repriced', 'cancelled', 'replaced', 'unknown']).optional().openapi({
+    description:
+      'What took the nonce of this one (`status` `Replaced`): `repriced` is the same transaction with higher fees, `cancelled` sends nothing to the sender, `replaced` is any other transaction, `unknown` was not found. Quasar reads it on the chain: sent with a sync, it is not taken.',
+  }),
+  replaces: IndexedHexSchema.optional().openapi({
+    description: 'Hash of the transaction this one replaced, when it is a speed-up of it.',
+  }),
+  sender: IndexedHexSchema.optional().openapi({
+    description:
+      'The sender as the chain reports it, which owns the nonce: another address than `from`, the wallet, for a relayed transaction. Quasar reads it on the chain: sent with a sync, it is not taken.',
+  }),
   to: IndexedHexSchema.optional().openapi({ description: "Recipient's address or contract address." }),
   value: z.string().max(256).optional().openapi({ description: 'Native currency amount in wei.' }),
   bundlerUrl: z
@@ -216,6 +227,10 @@ const EvmTransactionSchema = BaseTransactionSchema.extend({
 // PHANTOM TYPE CHECK: Enforces 1:1 alignment with pulsar-core EvmTransaction
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _checkEvmTx: z.ZodType<EvmTransaction> = EvmTransactionSchema;
+// The check above lets a field pulsar-core gained go undescribed: this one names it
+type Undescribed<Of, Schema extends z.ZodTypeAny> = Exclude<keyof Of, keyof z.infer<Schema>>;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _evmTxDescribed: Record<Undescribed<EvmTransaction, typeof EvmTransactionSchema>, never> = {};
 
 // --- Solana Transaction ---
 const SolanaTransactionSchema = BaseTransactionSchema.extend({
@@ -240,6 +255,8 @@ const SolanaTransactionSchema = BaseTransactionSchema.extend({
 // PHANTOM TYPE CHECK: Enforces 1:1 alignment with pulsar-core SolanaTransaction
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _checkSolanaTx: z.ZodType<SolanaTransaction> = SolanaTransactionSchema;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _solanaTxDescribed: Record<Undescribed<SolanaTransaction, typeof SolanaTransactionSchema>, never> = {};
 
 // --- Starknet Transaction (reserved in pulsar-core; Quasar has no Starknet tracker) ---
 const StarknetTransactionSchema = BaseTransactionSchema.extend({
@@ -257,6 +274,8 @@ const StarknetTransactionSchema = BaseTransactionSchema.extend({
 // PHANTOM TYPE CHECK: Enforces 1:1 alignment with pulsar-core StarknetTransaction
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _checkStarknetTx: z.ZodType<StarknetTransaction> = StarknetTransactionSchema;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _starknetTxDescribed: Record<Undescribed<StarknetTransaction, typeof StarknetTransactionSchema>, never> = {};
 
 // --- Unified Transaction (discriminated union) ---
 const TransactionSchema = z
