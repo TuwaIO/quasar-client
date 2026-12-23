@@ -18,7 +18,7 @@ import {
 } from 'viem';
 import { entryPoint08Address } from 'viem/account-abstraction';
 import { baseSepolia } from 'viem/chains';
-import { recoverAuthorizationAddress } from 'viem/utils';
+import { recoverAddress, recoverAuthorizationAddress } from 'viem/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { walletErrorKind } from '../utils/walletErrors';
@@ -41,6 +41,7 @@ interface UserOperation {
   maxFeePerGas: Hex;
   maxPriorityFeePerGas: Hex;
   paymaster?: Address;
+  signature: Hex;
   eip7702Auth?: { address: Address; chainId: Hex; nonce: Hex; r: Hex; s: Hex; yParity: Hex };
 }
 
@@ -49,6 +50,9 @@ let requests: { url: string; method: string; params: unknown[] }[] = [];
 
 /** What the paymaster route answers; a method set to an `Error` answers a JSON-RPC refusal. */
 let routeAnswers: Record<string, unknown> = {};
+
+/** How the request to the route ends for a method, instead of an answer of `routeAnswers`. */
+let routeEnds: Record<string, () => Promise<Response>> = {};
 
 const gasPrice = (maxFeePerGas: bigint, maxPriorityFeePerGas: bigint) => ({
   maxFeePerGas: numberToHex(maxFeePerGas),
@@ -106,6 +110,11 @@ const NODE_ANSWERS: Record<string, unknown> = {
   },
 };
 
+const rpcRefusal = (code: number, message: string) =>
+  new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code, message } }), {
+    headers: { 'content-type': 'application/json' },
+  });
+
 const rpcAnswer = (id: unknown, result: unknown) =>
   new Response(
     JSON.stringify(
@@ -120,12 +129,14 @@ beforeEach(() => {
   requests = [];
   reads = [];
   routeAnswers = { ...ROUTE };
+  routeEnds = {};
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: unknown, init?: { body?: unknown }) => {
       const url = String(input instanceof Request ? input.url : input);
       const body = JSON.parse(String(init?.body)) as { id: number; method: string; params?: unknown[] };
       requests.push({ url, method: body.method, params: body.params ?? [] });
+      if (url === PAYMASTER && routeEnds[body.method]) return routeEnds[body.method]();
       const answers = url === PAYMASTER ? routeAnswers : url === NODE ? NODE_ANSWERS : null;
       if (!answers || !(body.method in answers)) throw new Error(`Unexpected request ${body.method} to ${url}`);
       const answer = answers[body.method];
@@ -133,7 +144,10 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const adapter = () =>
   paymentsEVMAdapter(createConfig({ chains: [baseSepolia], transports: { [baseSepolia.id]: http(NODE) } }));
@@ -220,6 +234,42 @@ describe('paymentsEVMAdapter: the one-time account of a gasless payment', () => 
     const send = adapter().sendOneTimeRelay!;
     await expect(send({ chainId: 'eip155:84532', call: CALL, paymasterUrl: PAYMASTER })).rejects.toThrow('no_quote');
     expect(routeRequests('eth_sendUserOperation')).toEqual([]);
+  });
+
+  // The money may be on its way by then. Said to be unsent, it was paid a second time with "Pay with gas instead"
+  it.each([
+    ['the connection broke', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the route did not hear from the bundler', async () => rpcRefusal(-32603, 'The paymaster could not be reached')],
+    ['a proxy answered for Quasar', async () => new Response('Bad gateway', { status: 502 })],
+  ])('gives the hash of the operation it sent when nobody says what became of it: %s', async (_name, end) => {
+    routeEnds.eth_sendUserOperation = end;
+    const send = adapter().sendOneTimeRelay!;
+    const hash = (await send({ chainId: 'eip155:84532', call: CALL, paymasterUrl: PAYMASTER })) as Hex;
+    const requested = routeRequests('eth_sendUserOperation');
+    expect(requested).toHaveLength(1);
+    const [op] = requested[0].params as [UserOperation];
+    // What the one-time key signed is the hash of the operation: the one the bundler and the entry point name it by
+    await expect(recoverAddress({ hash, signature: op.signature })).resolves.toBe(getAddress(op.sender));
+  });
+
+  it.each([
+    ['Quasar', async () => rpcRefusal(-32000, 'The merchant does not sponsor this operation (quote_changed)')],
+    ['the bundler', async () => rpcRefusal(-32500, 'AA25 invalid account nonce')],
+    ['the limit of requests', async () => new Response('Too many requests', { status: 429 })],
+  ])('throws the refusal of %s: nothing was sent', async (_name, end) => {
+    routeEnds.eth_sendUserOperation = end;
+    const send = adapter().sendOneTimeRelay!;
+    await expect(send({ chainId: 'eip155:84532', call: CALL, paymasterUrl: PAYMASTER })).rejects.toThrow();
+    expect(routeRequests('eth_sendUserOperation')).toHaveLength(1);
+  });
+
+  it('waits for the answer as long as the route waits for the bundler', async () => {
+    vi.useFakeTimers();
+    routeEnds.eth_sendUserOperation = () =>
+      new Promise((resolve) => setTimeout(() => resolve(rpcAnswer(1, USER_OP_HASH)), 15_000));
+    const sent = adapter().sendOneTimeRelay!({ chainId: 'eip155:84532', call: CALL, paymasterUrl: PAYMASTER });
+    await vi.advanceTimersByTimeAsync(16_000);
+    await expect(sent).resolves.toBe(USER_OP_HASH);
   });
 
   it('refuses a network the app has not configured', async () => {

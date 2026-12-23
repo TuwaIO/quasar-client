@@ -294,6 +294,29 @@ export interface TransactionWebhookEvent {
   sentAt?: string;
   /** The `payload` of the Pulsar transaction. */
   metadata?: unknown;
+  /**
+   * With `status` `Replaced`: the hash of the transaction that took its place. For a Safe transaction, the `safeTxHash`
+   * of the one executed instead. Left out when Quasar could not find it (`replacedReason` `unknown`).
+   */
+  replacedTxHash?: string;
+  /**
+   * With `status` `Replaced`: what took its place. `repriced`: the same transaction with higher fees, so what it did
+   * happened there; `cancelled`: a transfer of nothing to the sender, so it did not happen; `replaced`: any other
+   * transaction; `unknown`: one Quasar could not find.
+   */
+  replacedReason?: 'repriced' | 'cancelled' | 'replaced' | 'unknown';
+  /**
+   * The Payments invoice the transaction pays, or `null` for one that pays none. This field, `amlStatus` and
+   * `amlRiskScore` are sent for a transaction that pays an invoice, or whose sender the app has screened.
+   */
+  appInvoiceId?: string | null;
+  /**
+   * What the AML check of the sender found: `passed`, `flagged`, `failed` (it could not be made), `pending`, or
+   * `not_applicable` when the app screens nobody.
+   */
+  amlStatus?: 'not_applicable' | 'pending' | 'passed' | 'flagged' | 'failed' | null;
+  /** `"100"` when the check flagged the sender, else `"0"`; `null` while there is no result. */
+  amlRiskScore?: string | null;
 }
 
 /** A verified webhook body: a payment event or a transaction webhook. Tell them apart with {@link isPaymentWebhookEvent}. */

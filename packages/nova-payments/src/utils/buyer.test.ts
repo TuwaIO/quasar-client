@@ -51,6 +51,12 @@ describe('buyer details', () => {
     });
   });
 
+  it('leaves out what was typed for a field the form shows no more', () => {
+    const typed = { email: 'a@b.co', name: 'Acme SL', taxId: 'B12345678', registrationNumber: '77' };
+    expect(cleanBuyer(typed, buyerFields('email', false))).toEqual({ email: 'a@b.co' });
+    expect(cleanBuyer(typed, buyerFields('email', true))).toEqual(typed);
+  });
+
   it('lists the countries under their names in the language of the page, sorted', () => {
     const options = countryOptions('uk');
     expect(options.find((option) => option.code === 'DE')?.name).toBe('Німеччина');

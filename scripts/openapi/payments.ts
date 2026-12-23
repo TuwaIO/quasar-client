@@ -34,13 +34,24 @@ import type {
   UnmatchedTransfer,
 } from '../../packages/quasar-sdk/src';
 import type {
+  CheckoutPayment,
   CheckoutQuote,
   CheckoutRejectedPayment,
+  CheckoutReview,
   CheckoutStatusEvent,
   CheckoutView,
   PayerProofConfirmation,
   PayerProofMessage,
 } from '../../packages/quasar-sdk/src/checkout';
+
+/**
+ * The fields of a type its description leaves out. The checks against `z.ZodType` let an optional field pass, so one that Quasar
+ * sends stood in the SDK and not in the description: {@link NOTHING} fits only when none is left out.
+ */
+type LeftOut<Type, Schema extends z.ZodTypeAny> = { [Field in Exclude<keyof Type, keyof z.infer<Schema>>]: never };
+const NOTHING = {};
+/** `true` when a description names every value of a union; otherwise the values it leaves out, which `true` does not fit. */
+type NamesAll<Union, Named> = [Exclude<Union, Named>] extends [never] ? true : Exclude<Union, Named>;
 
 const P = '/v1/payments';
 const dateTime = (description: string) => z.string().openapi({ format: 'date-time', description });
@@ -221,6 +232,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkSeller: z.ZodType<InvoiceSeller> = InvoiceSeller;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeSeller: LeftOut<InvoiceSeller, typeof InvoiceSeller> = NOTHING;
 
   const Invoice = z
     .object({
@@ -348,6 +361,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // PHANTOM TYPE CHECK: Enforces alignment with the Invoice type of @tuwaio/quasar-sdk
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoice: z.ZodType<Invoice> = Invoice;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoice: LeftOut<Invoice, typeof Invoice> = NOTHING;
   registry.register('Invoice', Invoice);
 
   // A refund in the coin sent from an invoice address pays the gas of its transaction from what the address holds
@@ -373,7 +388,11 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       mode: z.enum(['fiat_value', 'exact_received', 'excess']).openapi({
         description: `\`fiat_value\` (an amount in the invoice currency at the price of the day), \`exact_received\` (the payment as it came) or \`excess\` (the overpaid excess alone, as it came: no credit note, no refunded total, the invoice keeps its status). ${lessFeeSentence}`,
       }),
-      cryptoAmount: z.string(),
+      cryptoAmount: z.string().openapi({ description: 'What has to arrive, in base units.' }),
+      amountToSend: z.string().optional().openapi({
+        description:
+          'What to send, in base units, as `instructions.amount` says it: `cryptoAmount`, and for a token that takes a fee on transfers more by that fee, so that `cryptoAmount` arrives.',
+      }),
       networkFee: z.string().nullable().optional().openapi({
         description:
           'What was set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds (`sendAtMost`), the most that fee can cost, in base units: `cryptoAmount` is that much less than the refund was priced at. `null` for any other refund.',
@@ -419,6 +438,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkRefund: z.ZodType<Refund> = Refund;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeRefund: LeftOut<Refund, typeof Refund> = NOTHING;
   registry.register('Refund', Refund);
 
   const InvoicePayment = z
@@ -452,6 +473,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoicePayment: z.ZodType<InvoicePayment> = InvoicePayment;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoicePayment: LeftOut<InvoicePayment, typeof InvoicePayment> = NOTHING;
 
   // The asset of an amount that may be in another one than the invoice asks for, as Quasar names it
   const namedAsset = z.object({
@@ -487,6 +510,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('InvoiceAttempt', { description: 'A transaction that was tied to an invoice and did not pay it.' });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceAttempt: z.ZodType<InvoiceAttempt> = InvoiceAttempt;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoiceAttempt: LeftOut<InvoiceAttempt, typeof InvoiceAttempt> = NOTHING;
 
   const InvoiceWalletConfirmation = z
     .object({
@@ -526,6 +551,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceWalletConfirmation: z.ZodType<InvoiceWalletConfirmation> = InvoiceWalletConfirmation;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoiceWalletConfirmation: LeftOut<InvoiceWalletConfirmation, typeof InvoiceWalletConfirmation> = NOTHING;
 
   const ArrivalAddressRole = z.enum(['tx_from', 'tx_to', 'tx_self', 'user_operation']).openapi('ArrivalAddressRole', {
     description:
@@ -550,6 +577,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceArrivalAddress: z.ZodType<InvoiceArrivalAddress> = InvoiceArrivalAddress;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoiceArrivalAddress: LeftOut<InvoiceArrivalAddress, typeof InvoiceArrivalAddress> = NOTHING;
 
   const ArrivalScreeningIncomplete = z
     .object({
@@ -562,6 +591,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkArrivalScreeningIncomplete: z.ZodType<ArrivalScreeningIncomplete> = ArrivalScreeningIncomplete;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeArrivalScreeningIncomplete: LeftOut<ArrivalScreeningIncomplete, typeof ArrivalScreeningIncomplete> =
+    NOTHING;
 
   const InvoiceOtherAsset = z
     .object({
@@ -588,6 +620,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceOtherAsset: z.ZodType<InvoiceOtherAsset> = InvoiceOtherAsset;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoiceOtherAsset: LeftOut<InvoiceOtherAsset, typeof InvoiceOtherAsset> = NOTHING;
 
   const InvoiceUnverifiedArrival = z
     .object({
@@ -630,6 +664,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceUnverifiedArrival: z.ZodType<InvoiceUnverifiedArrival> = InvoiceUnverifiedArrival;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoiceUnverifiedArrival: LeftOut<InvoiceUnverifiedArrival, typeof InvoiceUnverifiedArrival> = NOTHING;
 
   const InvoiceTransfersPastCap = z
     .object({
@@ -682,6 +718,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkTransfersPastCap: z.ZodType<InvoiceTransfersPastCap> = InvoiceTransfersPastCap;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeTransfersPastCap: LeftOut<InvoiceTransfersPastCap, typeof InvoiceTransfersPastCap> = NOTHING;
 
   const InvoiceDetails = Invoice.extend({
     refunds: z
@@ -726,16 +764,22 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   }).openapi('InvoiceDetails');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkInvoiceDetails: z.ZodType<InvoiceDetails> = InvoiceDetails;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoiceDetails: LeftOut<InvoiceDetails, typeof InvoiceDetails> = NOTHING;
 
   const InvoiceWithCheckout = z
     .object({ invoice: Invoice, checkoutToken: z.string().nullable(), payUrl: z.string().nullable() })
     .openapi('InvoiceWithCheckout');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkWithCheckout: z.ZodType<InvoiceWithCheckout> = InvoiceWithCheckout;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeWithCheckout: LeftOut<InvoiceWithCheckout, typeof InvoiceWithCheckout> = NOTHING;
 
   const InvoiceCorrection = InvoiceWithCheckout.extend({ replaced: Invoice }).openapi('InvoiceCorrection');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkCorrection: z.ZodType<InvoiceCorrection> = InvoiceCorrection;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeCorrection: LeftOut<InvoiceCorrection, typeof InvoiceCorrection> = NOTHING;
 
   const listOf = <T extends z.ZodType>(item: T, name: string) =>
     z
@@ -761,6 +805,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('InvoiceDocumentRef');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkDocumentRef: z.ZodType<InvoiceDocumentRef> = InvoiceDocumentRef;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeDocumentRef: LeftOut<InvoiceDocumentRef, typeof InvoiceDocumentRef> = NOTHING;
   const InvoiceDocumentList = listOf(InvoiceDocumentRef, 'InvoiceDocumentList');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkDocumentList: z.ZodType<PaymentsList<InvoiceDocumentRef>> = InvoiceDocumentList;
@@ -809,6 +855,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkLedger: z.ZodType<InvoiceLedger> = InvoiceLedger;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeLedger: LeftOut<InvoiceLedger, typeof InvoiceLedger> = NOTHING;
 
   const RefundStart = z
     .object({
@@ -825,12 +873,18 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('RefundStart', { description: 'The refund and the transfer to make from your wallet.' });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkRefundStart: z.ZodType<RefundStart> = RefundStart;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeRefundStart: LeftOut<RefundStart, typeof RefundStart> = NOTHING;
 
   const RefundPreview = z
     .object({
       amount: z.string(),
       currency: z.string(),
-      cryptoAmount: z.string().openapi({ description: 'What the refund would send now, in base units.' }),
+      cryptoAmount: z.string().openapi({ description: 'What would arrive now, in base units.' }),
+      amountToSend: z.string().optional().openapi({
+        description:
+          'What the refund would send now, in base units: `cryptoAmount`, and for a token that takes a fee on transfers more by that fee.',
+      }),
       symbol: z.string(),
       decimals: z.number(),
       received: z.string().nullable().openapi({ description: 'What the payment brought, in base units.' }),
@@ -849,6 +903,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('RefundPreview');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkRefundPreview: z.ZodType<RefundPreview> = RefundPreview;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeRefundPreview: LeftOut<RefundPreview, typeof RefundPreview> = NOTHING;
 
   const UnmatchedTransferStatus = z.enum(['awaiting_refund', 'refunding', 'refunded', 'voided']);
   const UnmatchedTransfer = z
@@ -902,6 +958,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkUnmatchedTransfer: z.ZodType<UnmatchedTransfer> = UnmatchedTransfer;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeUnmatchedTransfer: LeftOut<UnmatchedTransfer, typeof UnmatchedTransfer> = NOTHING;
   const UnmatchedTransfers = z.object({ unmatchedTransfers: z.array(UnmatchedTransfer) });
   const UnmatchedTransferPage = z
     .object({
@@ -932,6 +990,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('PaymentQuote');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkQuote: z.ZodType<PaymentQuote> = PaymentQuote;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeQuote: LeftOut<PaymentQuote, typeof PaymentQuote> = NOTHING;
 
   const PaymentMethod = z
     .object({
@@ -953,6 +1013,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('PaymentMethod');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkMethod: z.ZodType<PaymentMethod> = PaymentMethod;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeMethod: LeftOut<PaymentMethod, typeof PaymentMethod> = NOTHING;
 
   // -------------------------------------------------------------------------
   // Merchant routes
@@ -1635,6 +1697,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         .string()
         .optional()
         .openapi({ description: 'The transaction the checkout handed over, when this one replaced it (sped up).' }),
+      replacedBy: z.string().optional().openapi({
+        description: 'What took the place of a `cancelled` payment: the transaction the wallet cancelled it with.',
+      }),
       movedMoney: z.literal(true).optional().openapi({
         description:
           'Set when the transaction succeeded on chain without paying the invoice (`no_matching_transfer`, `reference_missing`, `too_early`, `tx_already_used`, `payer_mismatch`, `payer_unconfirmed`, `native_from_contract_unverifiable`, `invoice_not_payable`, `below_minimum`, `too_many_transfers`, `too_many_parts`, `quote_changed`), or Quasar has not recorded it yet (`settlement_failed`): it may have moved money, final or not. Never tell the buyer that it did not go through or that nothing was charged, and offer no plain second payment: say that this transaction does not pay the invoice (for `payer_mismatch` and `payer_unconfirmed`: that the merchant returns it to the wallet that sent it; for `settlement_failed`: that Quasar has not recorded it yet, and that it tries again daily only while `rechecked`; never offer a second payment for it), and to contact the merchant if money left the wallet.',
@@ -1643,10 +1708,43 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         description:
           'Set while Quasar still reads the transaction again: a rejection for `not_found`, `timeout` or `replaced` of a payment Quasar learned of within the last 24 hours that nothing has resolved since (still unresolved after the 24 hours, it is closed with the final reason `unresolved_after_24h`), or a `settlement_failed` one Quasar still settles again daily (for 30 days after it learned of the payment). Only then may the page promise that Quasar checks the payment again. Any other rejection that is not `final` (a relay operation lost, `transaction_failed`, a transfer from another wallet…) is never read again: ask the buyer to contact the merchant with the transaction hash if money left the wallet.',
       }),
+      unmatched: z.literal(true).optional().openapi({
+        description:
+          'Set when Quasar recorded the transfer as an unmatched transfer, which the merchant can refund to the wallet that sent it; the invoice does not change. Promise a refund only then.',
+      }),
+      otherInvoice: z.string().optional().openapi({
+        description:
+          'The invoice of the merchant the transaction is credited to or recorded on, when Quasar names it. With `unmatched` it is tied to that invoice and does not pay it.',
+      }),
     })
     .openapi('CheckoutRejectedPayment');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkRejectedPayment: z.ZodType<CheckoutRejectedPayment> = RejectedPayment;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeRejectedPayment: LeftOut<CheckoutRejectedPayment, typeof RejectedPayment> = NOTHING;
+
+  const ReviewReason = z.enum(['screening', 'late', 'overpaid', 'quote_expired', 'unverified_arrival']);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _allReviewReasons: NamesAll<CheckoutReview['reason'], z.infer<typeof ReviewReason>> = true;
+
+  const UnverifiedArrivals = z
+    .array(
+      z
+        .object({
+          chainId: z.string().openapi({ description: 'CAIP-2 chain.' }),
+          amount: z.string().nullable().openapi({
+            description: 'What arrived, in base units of the coin; `null` when Quasar could not tell.',
+          }),
+          blockNumber: z.string().openapi({ description: 'The block it arrived in.' }),
+          at: z.string().openapi({ description: 'When Quasar recorded it.' }),
+        })
+        .openapi('CheckoutUnverifiedArrival'),
+    )
+    .optional()
+    .openapi({
+      description:
+        "Coin that reached the invoice's own address inside a contract's call (an exchange's batch withdrawal, a Safe), which Quasar cannot confirm, the latest first: the money arrived and the merchant checks it. While one is listed, offer no payment and never say that nothing was charged. Empty again once the merchant said that it is no payment of the invoice. Coin under 1% of what the quote asks for is not listed.",
+    });
   const PayoutRecord = z
     .object({
       version: z.literal(1),
@@ -1783,6 +1881,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('CheckoutQuote', { description: 'A quote locked to the payer until `expiresAt`.' });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkCheckoutQuote: z.ZodType<CheckoutQuote> = CheckoutQuote;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeCheckoutQuote: LeftOut<CheckoutQuote, typeof CheckoutQuote> = NOTHING;
 
   const CheckoutView = z
     .object({
@@ -1861,18 +1961,19 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         originWallet: z.string().nullable().openapi({
           description: 'The wallet that paid an underpaid invoice first, the only one that pays the rest.',
         }),
-        review: z
-          .object({ reason: z.enum(['screening', 'late', 'overpaid', 'quote_expired']) })
-          .nullable()
-          .openapi({
-            description:
-              'Why a payment waits for, or was flagged to, the seller. `screening`: the sender did not pass the AML check (also a late one). A transfer Quasar could tie to no invoice never puts the invoice under review: it is a rejected payment with `unmatched`, which the seller returns to the wallet that sent it.',
-          }),
+        review: z.object({ reason: ReviewReason }).nullable().openapi({
+          description:
+            "Why a payment waits for, or was flagged to, the seller. `screening`: the sender did not pass the AML check (also a late one). `unverified_arrival`: a contract sent the coin to the invoice's own address, or to the payout wallet, inside its own call (an exchange withdrawal, a Safe, a smart account), which Quasar cannot confirm: the seller checks it. A transfer Quasar could tie to no invoice never puts the invoice under review: it is a rejected payment with `unmatched`, which the seller returns to the wallet that sent it.",
+        }),
         refundedTotalMinor: z.string().nullable().openapi({ description: 'Refunded, in minor units (cents).' }),
         payments: z
           .array(
             z.object({
               txKey: z.string().openapi({ description: 'The transaction: its hash, or its Solana signature.' }),
+              original: z.string().optional().openapi({
+                description:
+                  'The hash the checkout handed over, when this transaction replaced it (sped up in the wallet).',
+              }),
               chainId: z.string().nullable().openapi({ description: 'CAIP-2 chain of the transfer.' }),
               amount: z
                 .string()
@@ -1916,6 +2017,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         unresolvedPayments: z.number().optional().openapi({
           description:
             'Payments of the invoice that may still arrive: tracked transactions neither verified nor rejected for good (also one stuck past the 25 minutes `pendingPayments` counts, and one rejected with `not_found`, `timeout` or `replaced`), which Quasar reads again for 24 hours after it learned of them and then closes (`unresolved_after_24h`), gasless relays still sending, and claims of this invoice on a transaction another invoice handed over first that Quasar has not decided yet. While it is above 0, do not offer a plain second payment and never tell the buyer that nothing was charged.',
+        }),
+        unverifiedArrivals: UnverifiedArrivals,
+        paidAt: z.string().nullable().optional().openapi({
+          description: 'When the invoice was paid; `null` until then.',
         }),
         onTimeTxKeys: z.array(z.string()).optional().openapi({
           description:
@@ -1989,6 +2094,13 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('CheckoutView', { description: 'What a checkout token opens.' });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkCheckoutView: z.ZodType<CheckoutView> = CheckoutView;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeCheckoutInvoice: LeftOut<CheckoutView['invoice'], typeof CheckoutView.shape.invoice> = NOTHING;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeCheckoutPayment: LeftOut<
+    CheckoutPayment,
+    ReturnType<typeof CheckoutView.shape.invoice.shape.payments.unwrap>['element']
+  > = NOTHING;
 
   const tokenParam = z.object({ token: z.string().openapi({ description: 'The checkout token of the invoice.' }) });
   const checkout = (
@@ -2081,6 +2193,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('PayerProofMessage');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkPayerProofMessage: z.ZodType<PayerProofMessage> = PayerProofMessageSchema;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholePayerProofMessage: LeftOut<PayerProofMessage, typeof PayerProofMessageSchema> = NOTHING;
   const PayerProofSchema = z
     .object({
       object: z.literal('payer_proof'),
@@ -2093,6 +2207,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('PayerProof');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkPayerProof: z.ZodType<PayerProofConfirmation> = PayerProofSchema;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholePayerProof: LeftOut<PayerProofConfirmation, typeof PayerProofSchema> = NOTHING;
   const payerProofErrors = {
     400: invalid(
       '`payer_chain_mismatch` (not an account on an EVM network the invoice is offered on), `origin_required` (no `Origin` and no dashboard URL to name the site)',
@@ -2399,6 +2515,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         .number()
         .optional()
         .openapi({ description: 'Payments that may still arrive, with no time limit (see `CheckoutInvoice`).' }),
+      unverifiedArrivals: UnverifiedArrivals,
       onTimeTxKeys: z
         .array(z.string())
         .optional()
@@ -2407,6 +2524,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('CheckoutStatusEvent');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkStatusEvent: z.ZodType<CheckoutStatusEvent> = StatusEvent;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeStatusEvent: LeftOut<CheckoutStatusEvent, typeof StatusEvent> = NOTHING;
   checkout(
     'get',
     '/events',
@@ -2461,6 +2580,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     });
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkExcludedArrival: z.ZodType<PaymentWebhookExcludedArrival> = PaymentWebhookExcludedArrivalSchema;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeExcludedArrival: LeftOut<PaymentWebhookExcludedArrival, typeof PaymentWebhookExcludedArrivalSchema> =
+    NOTHING;
 
   const PaymentWebhookEvent = z
     .object({
@@ -2596,6 +2718,8 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     .openapi('PaymentWebhookEvent');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _checkWebhook: z.ZodType<PaymentWebhookEvent> = PaymentWebhookEvent;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeWebhook: LeftOut<PaymentWebhookEvent, typeof PaymentWebhookEvent> = NOTHING;
   registry.registerWebhook({
     method: 'post',
     path: 'payment-event',

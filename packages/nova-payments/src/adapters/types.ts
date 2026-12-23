@@ -213,7 +213,9 @@ export interface PaymentsAdapter {
    * buyer's wallet is not asked again; the key is never stored or sent anywhere.
    *
    * @param params - The chain (CAIP-2), the call and the checkout's paymaster URL.
-   * @returns The hash of the user operation.
+   * @returns The hash of the user operation, also when nobody answered the send (the network, a failing server): the
+   *   operation may be on its way, so the page follows it and offers no second payment.
+   * @throws When nothing was sent: the paymaster or the bundler refused the operation, or it was never put together.
    */
   sendOneTimeRelay?: (params: {
     chainId: string;

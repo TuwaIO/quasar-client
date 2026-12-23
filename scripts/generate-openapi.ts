@@ -195,7 +195,10 @@ const EvmTransactionSchema = BaseTransactionSchema.extend({
     .optional()
     .openapi({ description: 'EIP-1559 max priority fee per gas (wei).' }),
   nonce: z.number().optional().openapi({ description: 'Transaction nonce.' }),
-  replacedTxHash: IndexedHexSchema.optional().openapi({ description: 'Hash of the transaction this one replaced.' }),
+  replacedTxHash: IndexedHexSchema.optional().openapi({
+    description:
+      'Hash of the transaction that replaced this one (`status` `Replaced`); for a Safe transaction, the `safeTxHash` of the one executed instead.',
+  }),
   to: IndexedHexSchema.optional().openapi({ description: "Recipient's address or contract address." }),
   value: z.string().max(256).optional().openapi({ description: 'Native currency amount in wei.' }),
   bundlerUrl: z

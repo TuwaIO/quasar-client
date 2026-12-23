@@ -165,7 +165,9 @@ export function usePayment({
           account: kept.account,
           connectorType: kept.connectorType,
         });
-        void store.getState().submit({ txKey, connectorType: kept.connectorType, methodId: kept.methodId });
+        void store
+          .getState()
+          .submit({ txKey, from: kept.account, connectorType: kept.connectorType, methodId: kept.methodId });
       },
     });
   }, [invoiceId, adapter, store]);

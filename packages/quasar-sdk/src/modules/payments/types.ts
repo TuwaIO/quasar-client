@@ -144,11 +144,14 @@ export interface InvoiceTermsInput {
 /** What {@link PaymentsModule.createInvoice} takes. */
 export type CreateInvoiceParams = InvoiceLinesInput &
   InvoiceTermsInput & {
-    /** When the invoice stops being payable; give it or `expiresInMinutes`. */
+    /**
+     * When the invoice stops being payable; give it or `expiresInMinutes`. A string is ISO 8601 with a time and a zone
+     * (`2026-11-01T00:00:00Z`): a date alone is refused.
+     */
     dueAt?: Date | string;
     /** Minutes the invoice stays payable, from 5 to 90 days. */
     expiresInMinutes?: number;
-    /** Date of supply (BT-72). Defaults to the issue date. */
+    /** Date of supply (BT-72). Defaults to the issue date. A string has a time and a zone, as that of `dueAt`. */
     supplyDate?: Date | string;
   };
 
@@ -1025,8 +1028,16 @@ export interface Refund {
   currency: string;
   /** How it was priced. */
   mode: RefundMode;
-  /** Token amount to send, in base units. */
+  /**
+   * Token amount that has to arrive, in base units. A token that takes a fee on transfers is sent with that fee on top
+   * ({@link Refund.amountToSend}).
+   */
   cryptoAmount: string;
+  /**
+   * Token amount to send, in base units, as `instructions.amount` of {@link RefundStart} says it: `cryptoAmount`, and for a
+   * token that takes a fee on transfers more by that fee. Absent from an engine that does not send it yet.
+   */
+  amountToSend?: string;
   /**
    * What was set aside for the network fee of a refund in the coin whose sender pays its gas from what it holds
    * ({@link RefundParams.sendAtMost}), the most that fee can cost, in base units: `cryptoAmount` is that much less than
@@ -1208,8 +1219,13 @@ export interface RefundPreview {
   amount: string;
   /** The invoice currency. */
   currency: string;
-  /** What the refund would send now, in base units. */
+  /** What would arrive, in base units. */
   cryptoAmount: string;
+  /**
+   * What the refund would send now, in base units: `cryptoAmount`, and for a token that takes a fee on transfers more by
+   * that fee. Absent from an engine that does not send it yet.
+   */
+  amountToSend?: string;
   /** Symbol of the token. */
   symbol: string;
   /** Decimals of the token. */

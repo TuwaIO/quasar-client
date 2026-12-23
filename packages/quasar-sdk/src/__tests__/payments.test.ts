@@ -71,6 +71,20 @@ describe('quasar.payments', () => {
     });
   });
 
+  // An empty key was left out without a word: the call went out, and a retry of it issued a second invoice
+  it('sends an empty idempotency key too, so that Quasar refuses it', async () => {
+    const refusal = { error: { code: 'invalid_idempotency_key', message: 'Idempotency-Key must be 1–255 characters' } };
+    fetchMock.mockImplementation(async () => json(refusal, 400));
+
+    for (const call of [
+      quasar.payments.createInvoice({ amount: '49.00', expiresInMinutes: 60 }, { idempotencyKey: '' }),
+      quasar.payments.refund('inv_1', {}, { idempotencyKey: '' }),
+    ]) {
+      await expect(call).rejects.toMatchObject({ code: 'invalid_idempotency_key', status: 400 });
+    }
+    expect([0, 1].map((call) => sent(call).header('idempotency-key'))).toEqual(['', '']);
+  });
+
   it('lists invoices by status and in pages, and reads one with its newest refunds and its totals', async () => {
     fetchMock
       .mockResolvedValueOnce(json({ object: 'list', data: [INVOICE], nextCursor: 'c_2' }))

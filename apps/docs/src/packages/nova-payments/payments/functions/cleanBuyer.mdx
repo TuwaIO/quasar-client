@@ -4,9 +4,9 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # cleanBuyer()
 
-> **cleanBuyer**(`buyer`): [`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs)
+> **cleanBuyer**(`buyer`, `fields?`): [`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs)
 
-Defined in: [nova-payments/src/utils/buyer.ts:99](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/buyer.ts#L99)
+Defined in: [nova-payments/src/utils/buyer.ts:101](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/buyer.ts#L101)
 
 The details to send: trimmed, empty ones left out, the country in capitals.
 
@@ -17,6 +17,13 @@ The details to send: trimmed, empty ones left out, the country in capitals.
 `Partial`\<`Record`\<keyof [`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs), `string`\>\>
 
 The details as typed.
+
+### fields?
+
+readonly `Pick`\<[`BuyerField`](?path=/docs/packages-nova-payments-payments-interfaces-buyerfield--docs), `"name"`\>[]
+
+The fields the form shows now ([buyerFields](?path=/docs/packages-nova-payments-payments-functions-buyerfields--docs)): what was typed for any other is left out. Without
+  them every detail is sent.
 
 ## Returns
 

@@ -7,6 +7,7 @@ import { useAutoReturn } from '../hooks/useOutcomeEffects';
 import { usePaymentFacts } from '../hooks/usePaymentFacts';
 import { formatLabel } from '../i18n';
 import { formatFiat, minorToDecimal } from '../utils/format';
+import { senderOfTyped } from '../utils/outcome';
 import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { CapsLabel } from './CapsLabel';
 import { focusRing, mono, primaryAction, smallAction } from './classes';
@@ -90,7 +91,8 @@ export function PaidExtraTransfer() {
     if (!isValidKey(txKey)) return setProblem(labels.outcome.nameHashInvalid);
     setProblem(null);
     setBusy(true);
-    const taken = await store.getState().submit({ txKey, ...(wallet ? { from: wallet.address } : {}) });
+    const from = senderOfTyped(txKey, wallet, checkout.invoice);
+    const taken = await store.getState().submit({ txKey, ...(from && { from }) });
     setBusy(false);
     if (taken) {
       setValue('');

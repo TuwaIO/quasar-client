@@ -298,6 +298,19 @@ describe('underpaidRest', () => {
     expect(underpaidRest(null, '1')).toBeNull();
     expect(underpaidRest(quote, null)).toBeNull();
   });
+
+  // What is missing of a token that takes a fee on transfers arrives short by that fee again
+  it('is what to send for it once the price of the rest is known', () => {
+    const ofRest = { cryptoAmountExpected: '89540000', amountDue: '9540000', amountToSend: '9636364' } as CheckoutQuote;
+    expect(underpaidRest(ofRest, '80000000')).toBe('9636364');
+    // The price of the whole amount says nothing of the rest
+    const ofAll = {
+      cryptoAmountExpected: '89540000',
+      amountDue: '89540000',
+      amountToSend: '90444445',
+    } as CheckoutQuote;
+    expect(underpaidRest(ofAll, '80000000')).toBe('9540000');
+  });
 });
 
 describe('receivedAmount', () => {

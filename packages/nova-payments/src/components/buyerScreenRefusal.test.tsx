@@ -16,6 +16,7 @@ vi.mock('../hooks/useCheckoutContext', () => ({
 const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
 const { BuyerScreen } = await import('./BuyerScreen');
+const { CheckBox } = await import('./ScreenParts');
 const { defaultLabels } = await import('../i18n/en');
 
 afterEach(() => unmount());
@@ -32,6 +33,45 @@ function refusedWith(code: string): string {
   );
   return fixture.text(render(BuyerScreen as never, {} as never));
 }
+
+describe('company details the buyer took back', () => {
+  // They went to Quasar with the box unticked, were printed on the invoice, and could not be changed afterwards
+  it('are not sent once the company box is unticked', async () => {
+    const setBuyer = vi.fn(async () => true);
+    const checkout = {
+      ...fixture.checkout,
+      buyer: { collect: 'email', buyer: null, companyInvoice: true, required: true },
+    } as unknown as typeof fixture.checkout;
+    ctx = fixture.checkoutContextValue(
+      {},
+      {
+        checkout,
+        store: { getState: () => ({ setBuyer }) } as never,
+        state: { phase: 'buyer', checkout, error: null } as never,
+      },
+    );
+    type Handlers = { onChange: (event: unknown) => void; onSubmit: (event: unknown) => Promise<void> };
+    const screen = () => render(BuyerScreen as never, {} as never);
+    const inputs = () => fixture.elements(screen()).filter((element) => element.type === 'input');
+    const type = (autoComplete: string, value: string, at = 0) => {
+      const named = inputs().filter(
+        (element) => (element.props as { autoComplete?: string }).autoComplete === autoComplete,
+      );
+      (named[at].props as Handlers).onChange({ target: { value } });
+    };
+    const tick = (checked: boolean) =>
+      (fixture.ofType(screen(), CheckBox)[0].props as Handlers).onChange({ target: { checked } });
+
+    type('email', 'buyer@example.com');
+    tick(true);
+    type('off', 'B12345678');
+    type('organization', 'Acme SL');
+    tick(false);
+    const form = fixture.elements(screen()).find((element) => element.type === 'form')!;
+    (form.props as Handlers).onSubmit({ preventDefault: () => undefined });
+    await vi.waitFor(() => expect(setBuyer).toHaveBeenCalledWith({ email: 'buyer@example.com' }, { company: false }));
+  });
+});
 
 describe('a refusal of the buyer details', () => {
   // The node paused new payments: the details are fine, and only the seller can say more

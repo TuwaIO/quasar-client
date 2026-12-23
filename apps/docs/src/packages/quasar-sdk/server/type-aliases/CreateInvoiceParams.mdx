@@ -16,7 +16,8 @@ What [PaymentsModule.createInvoice](?path=/docs/packages-quasar-sdk-server-class
 
 > `optional` **dueAt?**: `Date` \| `string`
 
-When the invoice stops being payable; give it or `expiresInMinutes`.
+When the invoice stops being payable; give it or `expiresInMinutes`. A string is ISO 8601 with a time and a zone
+(`2026-11-01T00:00:00Z`): a date alone is refused.
 
 ### expiresInMinutes?
 
@@ -28,4 +29,4 @@ Minutes the invoice stays payable, from 5 to 90 days.
 
 > `optional` **supplyDate?**: `Date` \| `string`
 
-Date of supply (BT-72). Defaults to the issue date.
+Date of supply (BT-72). Defaults to the issue date. A string has a time and a zone, as that of `dueAt`.

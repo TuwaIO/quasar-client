@@ -114,7 +114,7 @@ describe('usePayment', () => {
     expect(renderHook().status).toBe('wallet');
     transfer.resolve('0xhash');
     await paying;
-    expect(submit).toHaveBeenCalledWith({ txKey: '0xhash', connectorType: 'evm:metamask' });
+    expect(submit).toHaveBeenCalledWith({ txKey: '0xhash', from: ACCOUNT, connectorType: 'evm:metamask' });
     expect(renderHook()).toMatchObject({ status: 'idle', problem: null });
   });
 
@@ -319,7 +319,9 @@ describe('usePayment', () => {
       await reloaded.renderHook().pay();
       expect(sendSponsoredCalls).not.toHaveBeenCalled();
       lands('0xlate');
-      expect(reloaded.submit).toHaveBeenCalledWith(expect.objectContaining({ txKey: '0xlate', methodId: 'ap_1' }));
+      expect(reloaded.submit).toHaveBeenCalledWith(
+        expect.objectContaining({ txKey: '0xlate', from: ACCOUNT, methodId: 'ap_1' }),
+      );
       expect(localStorage.getItem('nova-payments:sponsoredBatches')).toBeNull();
     });
 
@@ -423,7 +425,7 @@ describe('usePayment', () => {
     expect(renderHook().status).toBe('idle');
     transfer.resolve('0xlate');
     await paying;
-    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', connectorType: 'evm:metamask' });
+    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', from: ACCOUNT, connectorType: 'evm:metamask' });
     expect(renderHook().status).toBe('idle');
   });
 

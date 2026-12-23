@@ -75,7 +75,8 @@ export class QuasarClient {
     try {
       return await ofetch<T>(path, {
         baseURL: this.baseUrl,
-        timeout: this.timeout,
+        // Not `timeout` of `ofetch`: it ends with the headers of the first answer, and the request it repeats has no limit
+        signal: AbortSignal.timeout(this.timeout),
         ...options,
         headers: {
           'Content-Type': 'application/json',
@@ -103,7 +104,7 @@ export class QuasarClient {
     try {
       const response = await ofetch.raw(path, {
         baseURL: this.baseUrl,
-        timeout: this.timeout,
+        signal: AbortSignal.timeout(this.timeout),
         method: 'GET',
         responseType: 'arrayBuffer',
         headers: {

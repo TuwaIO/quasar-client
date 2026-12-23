@@ -501,8 +501,10 @@ const MAY_HAVE_LANDED: ReadonlySet<string> = new Set(['no_matching_transfer', 't
 // The same refund asked for again, after its transaction failed on-chain: with what the merchant answered about where
 // it goes, or Quasar would ask again
 const requestOf = (refund: Refund, askedWith: RefundFlow['askedWith']): RefundRequest => {
-  // The rest of a refund that arrived short is asked for by its amount, whatever it asked for first
-  const byAmount = refund.mode === 'fiat_value' || refund.failureReason === 'amount_short';
+  // The rest of a refund that arrived short is asked for by its amount, whatever it asked for first. Not what came in too
+  // much: by its amount it would be a refund of the invoice itself, and its whole value would go out again
+  const byAmount =
+    refund.mode === 'fiat_value' || (refund.mode !== 'excess' && refund.failureReason === 'amount_short');
   return {
     mode: byAmount ? 'fiat_value' : refund.mode,
     ...(byAmount && { amount: refund.amount }),
@@ -569,7 +571,7 @@ function movedScreen(
           {formatLabel(text.movedText, { symbol: preview.symbol })}
         </p>
         <DetailsCard>
-          <DetailRow name={text.movedSend}>{tokens(preview.cryptoAmount)}</DetailRow>
+          <DetailRow name={text.movedSend}>{tokens(preview.amountToSend ?? preview.cryptoAmount)}</DetailRow>
           {preview.atPaymentRate && <DetailRow name={text.movedAtPayment}>{tokens(preview.atPaymentRate)}</DetailRow>}
           {preview.received && <DetailRow name={text.movedReceived}>{tokens(preview.received)}</DetailRow>}
         </DetailsCard>

@@ -2,6 +2,7 @@ import { cn } from '@tuwaio/nova-core';
 import { type FormEvent, useId, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
+import { senderOfTyped } from '../utils/outcome';
 import { focusRing, mono } from './classes';
 import { FooterAction, ScreenError, SecondaryButton } from './ScreenParts';
 
@@ -26,7 +27,7 @@ export function NameTransaction() {
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   const locked = state.quote ?? checkout?.quote;
-  if (!locked) return null;
+  if (!checkout || !locked) return null;
   const text = labels.outcome;
 
   if (!open) return <FooterAction onClick={() => setOpen(true)}>{text.nameHash}</FooterAction>;
@@ -38,7 +39,8 @@ export function NameTransaction() {
     if (!form.test(txKey)) return setProblem(text.nameHashInvalid);
     setProblem(null);
     setBusy(true);
-    const taken = await store.getState().submit({ txKey, ...(wallet ? { from: wallet.address } : {}) });
+    const from = senderOfTyped(txKey, wallet, checkout.invoice);
+    const taken = await store.getState().submit({ txKey, ...(from && { from }) });
     setBusy(false);
     if (!taken) setProblem(text.nameHashRefused);
   };

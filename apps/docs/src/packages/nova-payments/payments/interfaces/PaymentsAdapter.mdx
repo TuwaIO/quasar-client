@@ -274,7 +274,7 @@ The pending transaction, for `injectExternalPendingTxs` of the Pulsar store.
 
 > `optional` **sendOneTimeRelay?**: (`params`) => `Promise`\<`string`\>
 
-Defined in: [nova-payments/src/adapters/types.ts:218](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/adapters/types.ts#L218)
+Defined in: [nova-payments/src/adapters/types.ts:220](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/adapters/types.ts#L220)
 
 Sends the call Quasar authorized for a gasless payment (`relayFromPage` of the checkout store) from a one-time
 account of the page: a key made in memory for this payment only, delegated (EIP-7702) to the account code Quasar's
@@ -311,7 +311,12 @@ The chain (CAIP-2), the call and the checkout's paymaster URL.
 
 `Promise`\<`string`\>
 
-The hash of the user operation.
+The hash of the user operation, also when nobody answered the send (the network, a failing server): the
+  operation may be on its way, so the page follows it and offers no second payment.
+
+#### Throws
+
+When nothing was sent: the paymaster or the bundler refused the operation, or it was never put together.
 
 ***
 

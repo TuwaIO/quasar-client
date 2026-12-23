@@ -5,12 +5,19 @@
 
 import { parseCaip10AccountId } from '@tuwaio/orbit-core';
 import type { RefundPreview } from '@tuwaio/quasar-sdk';
-import type { CheckoutError, CheckoutMerchant, CheckoutPhase, CheckoutQuote } from '@tuwaio/quasar-sdk/checkout';
+import type {
+  CheckoutError,
+  CheckoutInvoice,
+  CheckoutMerchant,
+  CheckoutPhase,
+  CheckoutQuote,
+} from '@tuwaio/quasar-sdk/checkout';
 
 import type { OutOfGas } from '../adapters/types';
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { isMovedMoneyFailure, isPaidElsewhere, type UnconfirmedFollowUp, unconfirmedFollowUp } from './checkout';
 import { joinSentences } from './format';
+import type { CheckoutWallet } from './methods';
 import { safeHttpUrl } from './safeHttpUrl';
 
 /**
@@ -265,19 +272,24 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
 }
 
 /**
- * What an underpaid invoice still needs, in base units of the locked token.
+ * What the buyer sends for the rest of an underpaid invoice, in base units of the locked token: the amount of the price
+ * of the rest, which for a token that takes a fee on transfers is more than what is missing.
  *
- * @param quote - The locked quote the payment was for.
+ * @param quote - The locked quote: of the rest, or the one the payment was for.
  * @param amountPaid - What arrived, in base units of that token.
- * @returns The rest, or `null` when it is unknown or nothing is left.
+ * @returns The amount (what is missing, while the quote is not of the rest), or `null` when it is unknown or nothing is
+ *   left.
  */
 export function underpaidRest(
-  quote: Pick<CheckoutQuote, 'cryptoAmountExpected'> | null,
+  quote:
+    (Pick<CheckoutQuote, 'cryptoAmountExpected'> & Partial<Pick<CheckoutQuote, 'amountDue' | 'amountToSend'>>) | null,
   amountPaid: string | null,
 ): string | null {
   if (!quote || amountPaid === null) return null;
-  const rest = BigInt(quote.cryptoAmountExpected) - BigInt(amountPaid);
-  return rest > 0n ? rest.toString() : null;
+  const missing = BigInt(quote.cryptoAmountExpected) - BigInt(amountPaid);
+  if (missing <= 0n) return null;
+  const rest = missing.toString();
+  return quote.amountDue === rest && quote.amountToSend ? quote.amountToSend : rest;
 }
 
 /**
@@ -315,6 +327,27 @@ export function restRateText(
  */
 export function addressOfWallet(wallet: string): string {
   return parseCaip10AccountId(wallet)?.address ?? wallet;
+}
+
+/**
+ * Whom to name as the sender of a transaction the buyer typed. Quasar records none without a sender where the price
+ * names no payer, as the price of a QR code: the connected wallet, while it is of the kind of network the transaction is of,
+ * else the wallet of the last payment of the invoice, or the one that paid a part of it first.
+ *
+ * @param txKey - The transaction: an EVM hash or a Solana signature.
+ * @param wallet - The connected wallet; `null` for none.
+ * @param invoice - The invoice, as the page has it.
+ * @returns The address; `undefined` when nothing says who sent it.
+ */
+export function senderOfTyped(
+  txKey: string,
+  wallet: CheckoutWallet | null,
+  invoice: Pick<CheckoutInvoice, 'originWallet' | 'payments'>,
+): string | undefined {
+  const isEvm = txKey.startsWith('0x');
+  if (wallet && (wallet.family === 'eip155') === isEvm) return wallet.address;
+  const known = [...(invoice.payments ?? []).map(({ from }) => from).reverse(), invoice.originWallet];
+  return known.flatMap((from) => (from ? [addressOfWallet(from)] : [])).find((from) => from.startsWith('0x') === isEvm);
 }
 
 /**

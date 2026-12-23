@@ -311,6 +311,22 @@ describe('RefundButton', () => {
       await vi.waitFor(() => expect(flow.start).toHaveBeenCalledOnce());
     });
 
+    // What the wallet asks for next: for a token that takes a fee on transfers it is more than what has to arrive
+    it('names what the wallet sends, with the fee a token takes on transfers', async () => {
+      const flow = flowOf({
+        step: 'amount',
+        preview: vi.fn(async () => ({
+          ...PREVIEW,
+          cryptoAmount: '52000000000000000',
+          amountToSend: '53000000000000000',
+        })),
+      });
+      proceed(amountStep(flow));
+      await vi.waitFor(() => expect(textOf(amountStep(flow))).toContain(defaultLabels.refund.movedTitle));
+      expect(textOf(amountStep(flow))).toContain('0.053 ETH');
+      expect(textOf(amountStep(flow))).not.toContain('0.052 ETH');
+    });
+
     it('prices it again before it goes on: a price that moved meanwhile shows its new amount first', async () => {
       const preview = vi
         .fn()
@@ -590,6 +606,21 @@ describe('RefundButton', () => {
       });
       expect(textOf(tree)).toContain(defaultLabels.refund.failedShort);
       expect(textOf(tree)).not.toContain('amount_short');
+    });
+
+    // Asked for by its amount, what came in too much became a new refund of the invoice: its whole value went out again
+    it.each([
+      ['excess', 'the excess', { mode: 'excess' }],
+      ['fiat_value', 'its amount', { mode: 'fiat_value', amount: '30.00' }],
+      ['exact_received', 'its amount', { mode: 'fiat_value', amount: '30.00' }],
+    ] as const)('asks for the rest of a short %s refund as %s', async (mode, _as, asked) => {
+      const flow = flowOf({
+        step: 'failed',
+        phase: 'failed',
+        refund: { id: 'rf_6', mode, amount: '30.00', failureReason: 'amount_short', creditNoteNumber: null } as never,
+      });
+      (button(failed(flow), PrimaryButton).props.onClick as () => void)();
+      await vi.waitFor(() => expect(flow.start).toHaveBeenCalledWith(asked));
     });
 
     // A refund cancelled in the wallet read as a failed transaction, with only the network fee spent

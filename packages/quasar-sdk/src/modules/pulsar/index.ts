@@ -43,7 +43,9 @@ export class PulsarModule {
    * @param appName - Application name saved with the transaction; filter the history by it with `appName`.
    * @returns `txKey` of the transaction and the `mode`: `fast` when the organization had quota for the sync, `lazy` when
    *   the sync was taken past the quota. The transaction is tracked the same way in both.
-   * @throws {QuasarSDKError} On an invalid transaction (400), an invalid key (401, 403), a timeout or a network error.
+   * @throws {QuasarSDKError} On an invalid transaction (400), an invalid key (401, 403), `address_blocked` (403: the app
+   *   erased this wallet's data at the request of its owner and records nothing of it any more), a timeout or a network
+   *   error.
    */
   async syncCreate(
     tx: Transaction,
@@ -91,7 +93,8 @@ export class PulsarModule {
    *   addresses exactly; a Solana `chainId` matches its cluster under both chain ID forms. The API returns at most 100
    *   transactions per page.
    * @returns One page of transactions.
-   * @throws {QuasarSDKError} On an invalid key (401, 403), a timeout or a network error.
+   * @throws {QuasarSDKError} `invalid_filter` (400: a list or a value too long), `invalid_status` (400),
+   *   `page_too_deep` (400: narrow the filters instead), an invalid key (401, 403), a timeout or a network error.
    *
    * @example
    * ```ts

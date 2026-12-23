@@ -48,7 +48,8 @@ export function checkoutApi(token: string, baseUrl: string = BASE_API_URL): Chec
       return await ofetch<T>(checkoutPath(token, route), {
         baseURL: baseUrl,
         method: body ? 'POST' : 'GET',
-        timeout,
+        // Not `timeout` of `ofetch`: it ends with the headers of the first answer, and the request it repeats has no limit
+        signal: AbortSignal.timeout(timeout),
         ...(body ? { body } : {}),
       });
     } catch (error) {
@@ -61,7 +62,7 @@ export function checkoutApi(token: string, baseUrl: string = BASE_API_URL): Chec
     payerProofMessage: (body: { payer: string }) => call<PayerProofMessage>('payer-proof/message', body),
     payerProof: (body: { payer: string; message: string; signature: string }) =>
       call<PayerProofConfirmation>('payer-proof', body),
-    buyer: (body: { buyer: Buyer; company?: boolean }) => call<CheckoutView>('buyer', body),
+    buyer: (body: { buyer: Omit<Buyer, 'externalId'>; company?: boolean }) => call<CheckoutView>('buyer', body),
     locale: (locale: InvoiceLocale) => call<{ locale: InvoiceLocale }>('locale', { locale }),
     submit: async ({
       methodId,

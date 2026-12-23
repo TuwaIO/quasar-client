@@ -102,8 +102,9 @@ export interface RefundState {
   preview: (invoiceId: string, params?: RefundParams) => Promise<RefundPreview | null>;
   /**
    * Asks for a refund of an invoice through `request`. When a transaction sent for an earlier refund of the invoice was
-   * not handed over, that refund comes back instead (`sentTransaction`), or is followed when Quasar recorded it after all, and
-   * nothing new is asked for while Quasar does not say what became of it.
+   * not handed over, that refund comes back instead (`sentTransaction`), or is followed when Quasar recorded it after all;
+   * for one that ended meanwhile the transaction is handed over first. Nothing new is asked for while Quasar does not say
+   * what became of it.
    *
    * @param invoiceId - The paid invoice, or one that needs review.
    * @param params - Amount (everything left when omitted), mode and reason.
@@ -121,9 +122,11 @@ export interface RefundState {
   resume: (refund: Refund, instructions: RefundStart['instructions'], askedWith?: RefundParams) => void;
   /**
    * Reads the refund again before a wallet is asked to send it. A window can stay open while the refund is withdrawn or sent
-   * elsewhere, and a wallet asked then would pay out money nobody asks for any more. What it finds shows in `phase`.
+   * elsewhere, and a wallet asked then would pay out money nobody asks for any more. What it finds shows in `phase`. A
+   * transaction the wallet sent for another refund of the same invoice, and Quasar has not recorded, is handed over
+   * first: it may have paid this one.
    *
-   * Side effects: one `get`; follows a refund it finds submitted.
+   * Side effects: one `get`, and one `submit` for each such transaction; follows a refund it finds submitted.
    *
    * @returns Whether a wallet may send the refund now: `false` when Quasar does not answer (`error` says so), as it cannot be
    * known then, and while `sentTransaction` holds a transaction already sent for it.
@@ -132,7 +135,8 @@ export interface RefundState {
   /**
    * Hands over the refund transaction through `submit`, then follows the refund through `get` until it is final. The
    * transaction stays in `sentTransaction`, and in {@link RefundStoreOptions.handOverStorage}, until Quasar has recorded
-   * it or refused it for good: a refusal of 4xx, other than one that says nothing about it (401, 403, 408, 425, 429).
+   * it or refused it for good: a refusal of 4xx, other than one that says nothing about it (401, 403, 408, 425, 429, and
+   * one that names no code, which is of a proxy before Quasar).
    *
    * @param params - The transaction and the merchant wallet it was sent from.
    * @param refundId - Optional target refund ID when submitting a transaction whose prompt outlived a store switch or reset.
@@ -185,6 +189,13 @@ export interface RefusedRefundCall {
 }
 
 /**
+ * Whether an error is one of the SDK, whichever copy of it: `@tuwaio/payments-sdk` carries a copy of this package, whose class
+ * is another one than that of a client from `@tuwaio/quasar-sdk`.
+ */
+const isSdkError = (error: unknown): error is QuasarSDKError =>
+  error instanceof Error && error.name === 'QuasarSDKError';
+
+/**
  * Wraps a call of the refund store for a Server Action: React passes no fields of a thrown error to the browser, so without it
  * every refusal reads as "Quasar did not answer". The action returns the refusal, and the store takes it as thrown.
  *
@@ -206,7 +217,7 @@ export function refundAction<Args extends unknown[], Result>(
     try {
       return await call(...args);
     } catch (error) {
-      if (!(error instanceof QuasarSDKError) || !error.code) throw error;
+      if (!isSdkError(error) || !error.code) throw error;
       const { code, message, status, details } = error;
       return { refused: { code, message, status, ...(details && { details }) } };
     }
@@ -276,13 +287,22 @@ const NOT_ABOUT_THE_TRANSACTION = new Set([401, 403, 408, 425, 429]);
 /** Refusal codes where the sent transaction may already have landed or remain open: never drop it. */
 const KEEP_SENT_TRANSACTION_CODES: ReadonlySet<string> = new Set(['refund_may_have_landed', 'refund_operation_open']);
 
+/** The code {@link errorOf} gives an error that names none. */
+const NO_CODE = 'request_failed';
+
+/**
+ * Whether Quasar itself refused: its refusals name a code. A bare 404 is of a proxy before it, which answers by itself
+ * while the engine restarts; taken for a refusal, it dropped the hash of a refund that had left the wallet.
+ */
+const isRefusal = ({ status, code }: CheckoutError) =>
+  status !== undefined && status >= 400 && status < 500 && code !== NO_CODE;
+
 /** Whether Quasar refused a transaction for good, so that handing it over again cannot help. */
-const refusedForGood = ({ status, code }: CheckoutError) =>
-  status !== undefined &&
-  status >= 400 &&
-  status < 500 &&
-  !NOT_ABOUT_THE_TRANSACTION.has(status) &&
-  !(code && KEEP_SENT_TRANSACTION_CODES.has(code));
+const refusedForGood = (error: CheckoutError) =>
+  isRefusal(error) && !NOT_ABOUT_THE_TRANSACTION.has(error.status ?? 0) && !KEEP_SENT_TRANSACTION_CODES.has(error.code);
+
+/** Whether Quasar said that it has no such refund. */
+const saysGone = (error: CheckoutError) => isRefusal(error) && error.status === 404;
 
 /**
  * The phase of a refund that ended. One taken back (`withdrawn`) has the phase of a failed one, and `refund.status` tells
@@ -308,9 +328,9 @@ function detailsOf(error: unknown): Record<string, unknown> {
 function errorOf(error: unknown): CheckoutError {
   const { invoice } = detailsOf(error);
   const otherInvoice = typeof invoice === 'string' && { otherInvoice: invoice };
-  if (error instanceof QuasarSDKError) {
+  if (isSdkError(error)) {
     return {
-      code: error.code ?? 'request_failed',
+      code: error.code ?? NO_CODE,
       message: error.message,
       status: error.status,
       issues: error.issues,
@@ -319,7 +339,7 @@ function errorOf(error: unknown): CheckoutError {
   }
   const told = error as Partial<Pick<CheckoutError, 'code' | 'status' | 'text'>> | null | undefined;
   return {
-    code: typeof told?.code === 'string' ? told.code : 'request_failed',
+    code: typeof told?.code === 'string' ? told.code : NO_CODE,
     message: error instanceof Error ? error.message : String(error),
     ...(typeof told?.status === 'number' && { status: told.status }),
     ...(typeof told?.text === 'string' && { text: told.text }),
@@ -384,7 +404,7 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
  * the app runs on its server (Server Actions or its own routes calling `quasar.payments`).
  *
  * Side effects: the calls the app supplies; while `confirming`, `get` every `pollMs` for five minutes and every 30 seconds
- * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
+ * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or Quasar's own 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
  * ({@link RefundStoreOptions.handOverStorage}).
  *
  * @param options - The three calls and the poll interval.
@@ -445,6 +465,38 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
     ]);
   };
 
+  /**
+   * Hands over what the wallet sent for a refund that is not the one on the page, and forgets it once Quasar has recorded
+   * or refused it for good.
+   *
+   * @returns Whether Quasar recorded it, and why it did not hear of it when it may be handed over again.
+   */
+  const handOver = async (
+    refundId: string,
+    { txHash, from }: SentRefundTransaction,
+  ): Promise<{ recorded: boolean; unheard: CheckoutError | null }> => {
+    const forget = () => {
+      forgetTransaction(refundId);
+      knownRefunds.delete(refundId);
+    };
+    try {
+      answerOf<Refund>(await options.submit(refundId, { txHash, from }));
+      forget();
+      return { recorded: true, unheard: null };
+    } catch (error) {
+      const refused = errorOf(error);
+      if (!refusedForGood(refused)) return { recorded: false, unheard: refused };
+      forget();
+      return { recorded: false, unheard: null };
+    }
+  };
+  /**
+   * What the wallet sent for the other refunds of the invoice of this one, such as one taken back while its request
+   * stayed open in the wallet, and Quasar has not recorded: the money left, and Quasar alone can say which it pays.
+   */
+  const keptForOthers = ({ id, invoiceId }: Refund) =>
+    keptTransactions().filter((entry) => entry.invoiceId === invoiceId && entry.refundId !== id);
+
   return createStore<RefundState>()((set, get) => {
     /**
      * The question these params answer: it stays until Quasar has looked at the answer. Params with no answer ask anew.
@@ -484,8 +536,8 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
               (error: unknown) => {
                 if (poll !== timer) return;
                 // A session that ended or a refund that is gone: reading again cannot help
-                const { status } = errorOf(error);
-                if (status === 401 || status === 403 || status === 404) stop();
+                const told = errorOf(error);
+                if (told.status === 401 || told.status === 403 || saysGone(told)) stop();
                 else readNext();
               },
             );
@@ -530,8 +582,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         });
         // A transaction went out for an earlier refund of this invoice and Quasar never recorded it. Quasar still keeps
         // that refund open and knows nothing of the transaction, so a new one would refund the buyer twice
-        const kept = keptTransactions().find((entry) => entry.invoiceId === invoiceId);
-        if (kept) {
+        for (const kept of keptTransactions().filter((entry) => entry.invoiceId === invoiceId)) {
           try {
             const refund = answerOf<Refund>(await options.get(kept.refundId));
             if (attempt !== startAttempt) return false;
@@ -554,7 +605,16 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
               follow(refund.id);
               return true;
             }
-            if (refund.status === 'confirmed' || refund.status === 'failed' || refund.status === 'withdrawn') {
+            if (refund.status === 'failed' || refund.status === 'withdrawn') {
+              // It ended without this transaction, as when it was taken back while its request stayed open in the wallet.
+              // Quasar hears of the money that left first, and refuses another refund while this one may have paid
+              const { unheard } = await handOver(kept.refundId, kept);
+              if (attempt !== startAttempt) return false;
+              if (unheard) {
+                set({ phase: 'idle', error: unheard });
+                return false;
+              }
+            } else if (refund.status === 'confirmed') {
               forgetTransaction(kept.refundId);
               knownRefunds.delete(kept.refundId);
             } else {
@@ -574,7 +634,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           } catch (error) {
             if (attempt !== startAttempt) return false;
             const told = errorOf(error);
-            if (told.status !== 404) {
+            if (!saysGone(told)) {
               set({ phase: 'idle', error: told });
               return false;
             }
@@ -617,19 +677,41 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         const asked = get().refund;
         if (!asked) return false;
         try {
-          const refund = answerOf<Refund>(await options.get(asked.id));
+          // Money that left for another refund of the invoice may have paid this one: Quasar hears of it before it is read
+          for (const kept of keptForOthers(asked)) {
+            const { unheard } = await handOver(kept.refundId, kept);
+            if (get().refund?.id !== asked.id) return false;
+            if (unheard) {
+              set({ error: unheard });
+              return false;
+            }
+          }
+          let refund = answerOf<Refund>(await options.get(asked.id));
           if (get().refund?.id !== asked.id) return false;
+          const sent = get().sentTransaction;
+          if (sent && (refund.status === 'failed' || refund.status === 'withdrawn')) {
+            // It ended, as in another tab, without the transaction the wallet sent for it: the money left, so Quasar hears
+            // of it first, and what became of the refund is read again
+            const { unheard } = await handOver(asked.id, sent);
+            if (get().refund?.id !== asked.id) return false;
+            if (unheard) {
+              set({ error: unheard });
+              return false;
+            }
+            set({ sentTransaction: null });
+            refund = answerOf<Refund>(await options.get(asked.id));
+            if (get().refund?.id !== asked.id) return false;
+          }
           if (refund.status === 'requested') {
             // Another tab continued it and Quasar priced it again: the wallet would send the old amount. The page shows the
             // new one, and the next press sends it
             const instructions = get().instructions;
-            if (
-              instructions &&
-              refund.cryptoAmount &&
-              refund.cryptoAmount !== instructions.amount &&
-              !get().sentTransaction
-            ) {
-              const updatedInstructions = { ...instructions, amount: refund.cryptoAmount };
+            // `cryptoAmount` is what has to arrive: a token that takes a fee on transfers is sent with that fee on top
+            const toSend =
+              refund.amountToSend ??
+              (refund.cryptoAmount === asked.cryptoAmount ? instructions?.amount : refund.cryptoAmount);
+            if (instructions && toSend && toSend !== instructions.amount && !get().sentTransaction) {
+              const updatedInstructions = { ...instructions, amount: toSend };
               rememberRefund(refund, updatedInstructions);
               set({
                 refund,
@@ -675,18 +757,14 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           if (target) {
             persistKept(targetRefundId, target.invoiceId, target.instructions, sentTransaction);
           }
-          try {
-            answerOf<Refund>(await options.submit(targetRefundId, params));
-            forgetTransaction(targetRefundId);
-            knownRefunds.delete(targetRefundId);
-            return true;
-          } catch (error) {
-            if (refusedForGood(errorOf(error))) {
-              forgetTransaction(targetRefundId);
-              knownRefunds.delete(targetRefundId);
-            }
-            return false;
+          const { recorded, unheard } = await handOver(targetRefundId, sentTransaction);
+          // Taken back before, that refund holds no transaction: this one pays the refund asked for in its place, or that
+          // one is taken back too. The page shows which before anybody presses its button
+          const shown = get();
+          if (!unheard && shown.phase === 'awaitingTransfer' && shown.refund?.invoiceId === target?.invoiceId) {
+            await shown.recheck();
           }
+          return recorded;
         }
         if (!refund) {
           set({ error: { code: 'refund_required', message: 'Ask for the refund first' } });

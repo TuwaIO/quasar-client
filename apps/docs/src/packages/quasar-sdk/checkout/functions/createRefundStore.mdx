@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **createRefundStore**(`options`): [`RefundStore`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-refundstore--docs)
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:404](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L404)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:424](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L424)
 
 Creates the headless refund of a payment from the merchant's connected wallet: ask for the refund, answering where it
 goes when Quasar asks that first ([RefundState.question](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#question)), send its
@@ -16,7 +16,7 @@ transaction, then follow the refund until Quasar confirms it and issues the cred
 the app runs on its server (Server Actions or its own routes calling `quasar.payments`).
 
 Side effects: the calls the app supplies; while `confirming`, `get` every `pollMs` for five minutes and every 30 seconds
-after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
+after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or Quasar's own 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
 ([RefundStoreOptions.handOverStorage](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstoreoptions--docs#handoverstorage)).
 
 ## Parameters

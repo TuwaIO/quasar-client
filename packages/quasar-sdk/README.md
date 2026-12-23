@@ -157,22 +157,26 @@ Payment events are delivered at least once and in no order of their own: dedupli
 The payment page of an invoice is its `payUrl`; to embed the checkout in your own page instead, pass its `checkoutToken` to the checkout store. The store keeps where the payment stands; the wallet sends the transaction (with Pulsar, or `@tuwaio/nova-payments`, which renders the store).
 
 ```ts
-import { createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
+import { checkQuotePayee, createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
 
-const checkout = createCheckoutStore({ token: checkoutToken });
+// `verify` checks that the receiving address signed the merchant's payout record (see below)
+const checkout = createCheckoutStore({ token: checkoutToken, payee: { verify } });
 await checkout.getState().load();
+checkout.subscribe(({ phase }) => console.log(phase)); // confirming, then paid
 
-const { checkout: view } = checkout.getState();
-checkout.getState().selectMethod(view?.methods[0]?.id ?? '');
-checkout.getState().setPayer('eip155:8453:0x1111111111111111111111111111111111111111');
-// An EVM payment the buyer's wallet sends: the wallet first confirms the invoice with a free signature
-if (checkout.getState().payerProof === 'required') {
+const payer = 'eip155:8453:0x1111111111111111111111111111111111111111';
+checkout.getState().selectMethod(checkout.getState().checkout?.methods[0]?.id ?? '');
+checkout.getState().setPayer(payer);
+// An EVM payment the buyer's wallet sends and pays the gas of: the wallet first confirms the invoice with a free signature
+if (['required', 'unless_relayed'].includes(checkout.getState().payerProof)) {
   await checkout.getState().confirmPayer((message) => wallet.signMessage({ message }));
 }
 const quote = await checkout.getState().requestQuote();
-// Send quote.instructions (the amount in base units to `to`) with the wallet, then hand over its hash:
-await checkout.getState().submit({ txKey: '0x…' });
-checkout.subscribe(({ phase }) => console.log(phase)); // confirming, then paid
+// Pay only an address that passed the check
+if (quote && (await checkQuotePayee(quote, { verify })).status === 'verified') {
+  // Send quote.instructions (the amount in base units to `to`) with the wallet, then hand over its hash and the wallet:
+  await checkout.getState().submit({ txKey: '0x…', from: payer });
+}
 ```
 
 The page's origin must be one of the domains of your Quasar app, when the app lists any.

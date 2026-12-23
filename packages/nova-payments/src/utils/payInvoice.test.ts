@@ -89,7 +89,12 @@ describe('payInvoice', () => {
       account: ACCOUNT,
       connection: wallet.connection,
     });
-    expect(actions.submit).toHaveBeenCalledWith({ txKey: '0xtransfer', connectorType: 'evm:metamask' });
+    // With the sender: a price taken for a QR code meanwhile names no payer, and Quasar refused the hash without one
+    expect(actions.submit).toHaveBeenCalledWith({
+      txKey: '0xtransfer',
+      from: ACCOUNT,
+      connectorType: 'evm:metamask',
+    });
   });
 
   it('says when the wallet is done, before Quasar records the payment', async () => {
@@ -195,7 +200,11 @@ describe('payInvoice', () => {
       account: ACCOUNT,
       onLate: expect.any(Function),
     });
-    expect(actions.submit).toHaveBeenCalledWith({ txKey: '0xsponsored', connectorType: 'evm:metamask' });
+    expect(actions.submit).toHaveBeenCalledWith({
+      txKey: '0xsponsored',
+      from: ACCOUNT,
+      connectorType: 'evm:metamask',
+    });
   });
 
   // The adapter stopped waiting and told the buyer not to pay again: the batch that lands later still reaches Quasar
@@ -226,7 +235,7 @@ describe('payInvoice', () => {
     await expect(paying).rejects.toThrow('not confirmed yet');
     late!('0xlate');
     expect(onSent).toHaveBeenCalledWith('0xlate');
-    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', connectorType: 'evm:metamask' });
+    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', from: ACCOUNT, connectorType: 'evm:metamask' });
   });
 
   it('names the transaction the wallet sent before Quasar records it, and none for a gasless signature', async () => {

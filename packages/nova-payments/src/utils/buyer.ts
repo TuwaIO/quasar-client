@@ -94,11 +94,18 @@ export function buyerIssues(
  * The details to send: trimmed, empty ones left out, the country in capitals.
  *
  * @param buyer - The details as typed.
+ * @param fields - The fields the form shows now ({@link buyerFields}): what was typed for any other is left out. Without
+ *   them every detail is sent.
  * @returns The `Buyer` for `setBuyer` of the checkout store.
  */
-export function cleanBuyer(buyer: Partial<Record<keyof Buyer, string>>): Buyer {
+export function cleanBuyer(
+  buyer: Partial<Record<keyof Buyer, string>>,
+  fields?: readonly Pick<BuyerField, 'name'>[],
+): Buyer {
   const clean: Buyer = {};
+  const shown = fields && new Set(fields.map(({ name }) => name));
   for (const [name, value] of Object.entries(buyer) as [keyof Buyer, string | undefined][]) {
+    if (shown && !shown.has(name)) continue;
     const trimmed = value?.trim();
     if (trimmed) clean[name] = name === 'country' ? trimmed.toUpperCase() : trimmed;
   }

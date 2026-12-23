@@ -124,7 +124,8 @@ import { createConfig, createStorage, injected, noopStorage } from '@wagmi/core'
 import { base, type Chain, mainnet } from 'viem/chains';
 
 const chains = [mainnet, base] as readonly [Chain, ...Chain[]];
-const solanaRPCUrls = { mainnet: 'https://api.mainnet-beta.solana.com' };
+// A URL of your own provider: the public RPC of Solana mainnet refuses requests from browsers
+const solanaRPCUrls = { mainnet: 'https://your-solana-rpc.example' };
 const wagmiConfig = createConfig({
   chains,
   connectors: [injected()],

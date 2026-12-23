@@ -1,4 +1,4 @@
-import { delay, OrbitAdapter, toEvmChainId } from '@tuwaio/orbit-core';
+import { delay, errorChain, OrbitAdapter, toEvmChainId } from '@tuwaio/orbit-core';
 import { type EvmTransaction, TransactionTracker } from '@tuwaio/pulsar-core';
 import { isValidTransferAuthorization, type PaymentInstructions, payoutRecordText } from '@tuwaio/quasar-sdk/checkout';
 import {
@@ -34,7 +34,13 @@ import {
   isHex,
   recoverMessageAddress,
 } from 'viem';
-import { createBundlerClient, createPaymasterClient, toSimple7702SmartAccount } from 'viem/account-abstraction';
+import {
+  createBundlerClient,
+  createPaymasterClient,
+  formatUserOperationRequest,
+  getUserOperationHash,
+  toSimple7702SmartAccount,
+} from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 import type { PaymentsAdapter } from '../adapters/types';
@@ -147,6 +153,26 @@ const GAS_PRICE_TIMEOUT_MS = 10_000;
  * and a wallet that never answers would hold the payment step for good.
  */
 const SWITCH_TIMEOUT_MS = 60_000;
+
+/**
+ * How long the page waits for an answer to the operation it sends, in milliseconds: longer than the route itself waits
+ * for the merchant's bundler (15 seconds).
+ */
+const SEND_TIMEOUT_MS = 20_000;
+
+/** JSON-RPC `internal error`: the route did not hear from the bundler, or the bundler itself failed on the way. */
+const INTERNAL_ERROR = -32603;
+
+/**
+ * Whether what ended the sending of an operation says that nothing took it: a JSON-RPC refusal, of Quasar or of the
+ * bundler, or an HTTP 4xx, before either had it. A lost connection, a timeout, a 5xx and an internal error say nothing.
+ */
+const wasRefused = (error: unknown): boolean =>
+  [...errorChain(error)].some((item) => {
+    const { code, status } = item as { code?: unknown; status?: unknown };
+    if (typeof code === 'number') return code <= -32000 && code !== INTERNAL_ERROR;
+    return typeof status === 'number' && status >= 400 && status < 500;
+  });
 
 /** One JSON-RPC request without params to the checkout's paymaster route, which also answers the bundler's price. */
 async function routeRequest(url: string, method: string): Promise<unknown> {
@@ -465,7 +491,31 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
         contractAddress: account.authorization.address,
         nonce: 0,
       });
-      return bundler.sendUserOperation({ calls: [{ to: call.to as Address, data: call.data as Hex }], authorization });
+      const prepared = await bundler.prepareUserOperation({
+        calls: [{ to: call.to as Address, data: call.data as Hex }],
+        authorization,
+      });
+      const operation = { ...prepared, signature: await account.signUserOperation(prepared) };
+      const { address: entryPointAddress, version: entryPointVersion } = account.entryPoint;
+      try {
+        return await createBundlerClient({ transport: http(paymasterUrl, { timeout: SEND_TIMEOUT_MS }) }).request(
+          {
+            method: 'eth_sendUserOperation',
+            params: [formatUserOperationRequest(operation), entryPointAddress],
+          },
+          { retryCount: 0 },
+        );
+      } catch (error) {
+        if (wasRefused(error)) throw error;
+        // Nobody said what became of it, and the bundler may be sending it: the page follows it by its own hash. Said to be
+        // unsent, the payment was offered again with gas, and the invoice was paid twice
+        return getUserOperationHash({
+          chainId: evmChain,
+          entryPointAddress,
+          entryPointVersion,
+          userOperation: operation,
+        });
+      }
     },
     sendSponsoredCalls: async ({ calls, paymasterUrl, chainId, account, onSent, onAccepted, onLate }) => {
       await refuseSafe();

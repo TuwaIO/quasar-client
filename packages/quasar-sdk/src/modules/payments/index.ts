@@ -71,9 +71,12 @@ const safeHttpPayUrl = (url: string): string | null => {
 /** A date as the API takes it: ISO 8601. */
 const iso = (value: Date | string | undefined) => (value instanceof Date ? value.toISOString() : value);
 
-/** The `Idempotency-Key` header of a create call, when given. */
+/**
+ * The `Idempotency-Key` header of a create call, when given. An empty key goes too, and Quasar refuses it: left out, the
+ * call would go out with nothing that keeps a retry from creating it twice.
+ */
 const idempotency = (options: CreateOptions | undefined): Record<string, string> =>
-  options?.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {};
+  options?.idempotencyKey === undefined ? {} : { 'Idempotency-Key': options.idempotencyKey };
 
 /** A list filter of one value or several, as the API takes it: comma-separated. */
 const several = <T extends string>(value: T | T[] | undefined) => (Array.isArray(value) ? value.join(',') : value);
@@ -177,11 +180,13 @@ export class PaymentsModule {
    * @param options - `idempotencyKey`: a retry with the same key returns the invoice issued first, with the same link.
    * @returns The invoice, its checkout token and its payment page (also in the invoice view while it can be paid), with
    *   your pinned payout addresses in its fragment when the client has them (`payoutAddresses`).
-   * @throws {QuasarSDKError} `invalid_request` with `issues` (400), `seller_details_missing` and other issuer
-   *   refusals (400), an app that is not a Payments app or a node without Payments (403), `documents_busy` (503: another
-   *   document of the series is being numbered; retry with the same `idempotencyKey`), `node_daily_limit` (429, Quasar
-   *   Cloud: no more payment links or quota units today, with `details.reason`, `details.hours` and
-   *   `details.retryAfterSeconds`), a timeout or a network error.
+   * @throws {QuasarSDKError} `invalid_request` with `issues` (400), `invalid_idempotency_key` (400: not 1–255
+   *   characters), `seller_details_missing` and other issuer refusals (400), an app that is not a Payments app or a node
+   *   without Payments (403), `idempotency_mismatch` (409: the key issued an invoice with other contents),
+   *   `documents_busy` (503: another document of the series is being numbered; retry with the same `idempotencyKey`),
+   *   `invoices_paused` (503: the node issues no invoices for now), `node_daily_limit` (429, Quasar Cloud: no more
+   *   payment links or quota units today, with `details.reason`, `details.hours` and `details.retryAfterSeconds`), a
+   *   timeout or a network error.
    */
   async createInvoice(params: CreateInvoiceParams, options?: CreateOptions): Promise<InvoiceWithCheckout> {
     const created = await this.client.request<InvoiceWithCheckout>(`${PAYMENTS_ENDPOINT}/invoices`, {
@@ -642,8 +647,9 @@ export class PaymentsModule {
    *
    * @param params - Amount, currency and method.
    * @returns The price.
-   * @throws {QuasarSDKError} `invalid_request` (400), `method_not_found` (404), no fresh price (503), a timeout or a
-   *   network error.
+   * @throws {QuasarSDKError} `invalid_request` (400), `method_not_found` (404), `method_not_priced` (409: the method has
+   *   no price source), `price_no_rpc` (409: the app has no RPC of the network to read the price with), no fresh price
+   *   (503), a timeout or a network error.
    */
   async quote(params: QuoteParams): Promise<PaymentQuote> {
     return this.client.request(`${PAYMENTS_ENDPOINT}/quotes`, { method: 'POST', body: params });

@@ -144,12 +144,16 @@ const QUOTE = {
   gasless: { paymaster: { calls: [{ to: '0x3', value: '0x0', data: '0xa9059cbb' }] } },
 };
 
-const store = (options: { EventSource?: unknown } = { EventSource: FakeEventSource }) =>
+const store = ({
+  EventSource = FakeEventSource,
+  ...options
+}: { EventSource?: unknown } & Pick<Parameters<typeof createCheckoutStore>[0], 'handOverStorage'> = {}) =>
   createCheckoutStore({
     token: 'tok_1',
     baseUrl: BASE,
     pollMs: 1_000,
-    EventSource: options.EventSource as never,
+    EventSource: EventSource as never,
+    ...options,
   });
 
 /** A `status` event of the stream; `signals` are what Quasar adds about the payments on their way. */
@@ -164,6 +168,7 @@ const signal = (
     | 'rejectedPayments'
     | 'paymentCountsUntil'
     | 'onTimeTxKeys'
+    | 'unverifiedArrivals'
   > = {},
 ) => ({ status, ledgerSeq, txHash: null, amountPaid: null, quoteExpiresAt: null, ...signals });
 
@@ -4544,6 +4549,76 @@ describe('createCheckoutStore: a page left open', () => {
     );
   });
 
+  // The wallet sent the money and Quasar refused the hand-over for something else than the transaction: a page that
+  // dropped the hash offered to pay again, and nobody heard of the first payment
+  describe('a hand-over refused for something else than its transaction', () => {
+    const kept = () => {
+      const items = new Map<string, string>();
+      return {
+        items,
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+      };
+    };
+
+    it.each([
+      ['sender_required', 400],
+      ['quote_required', 409],
+    ])('stays kept, and the page offers no second payment: %s', async (code, status) => {
+      const handOverStorage = kept();
+      answerReadsWith(view({ quote: QUOTE as never }));
+      const checkout = store({ handOverStorage });
+      await checkout.getState().load();
+      fetchMock.mockImplementation(async () => json({ error: { code, message: code } }, status));
+      expect(await checkout.getState().submit({ txKey: '0xfeed' })).toBe(false);
+      expect(checkout.getState()).toMatchObject({
+        phase: 'unconfirmed',
+        txKey: '0xfeed',
+        error: { code: 'payment_unconfirmed', reason: 'submit_failed' },
+      });
+      expect([...handOverStorage.items.values()].join()).toContain('0xfeed');
+      checkout.getState().destroy();
+    });
+
+    it('is forgotten when the buyer typed the hash without a wallet: the form says that it was not taken', async () => {
+      const handOverStorage = kept();
+      answerReadsWith(view({ quote: QUOTE as never }));
+      const checkout = store({ handOverStorage });
+      await checkout.getState().load();
+      const error = { code: 'payment_unconfirmed', message: 'Checks again for 24 hours', rechecked: true };
+      checkout.setState({ phase: 'unconfirmed', txKey: '0xfirst', error } as never);
+      fetchMock.mockImplementationOnce(async () => json({ error: { code: 'sender_required', message: 'no' } }, 400));
+      expect(await checkout.getState().submit({ txKey: '0xnamed' })).toBe(false);
+      expect(checkout.getState()).toMatchObject({ phase: 'unconfirmed', txKey: '0xfirst', error });
+      expect(handOverStorage.items.size).toBe(0);
+      checkout.getState().destroy();
+    });
+
+    it.each([400, 403, 404, 413])(
+      'goes out again after a %i that names no code: something before Quasar answered',
+      async (status) => {
+        const handOverStorage = kept();
+        answerReadsWith(view({ quote: QUOTE as never }));
+        const checkout = store({ handOverStorage });
+        await checkout.getState().load();
+        fetchMock.mockImplementationOnce(async () => new Response('404 page not found', { status }));
+        expect(await checkout.getState().submit({ txKey: '0xfeed' })).toBe(false);
+        expect(checkout.getState()).toMatchObject({
+          phase: 'unconfirmed',
+          txKey: '0xfeed',
+          error: { reason: 'submit_retrying' },
+        });
+        expect([...handOverStorage.items.values()].join()).toContain('0xfeed');
+        fetchMock.mockImplementationOnce(async () => json({ txKey: '0xfeed', status: 'open' }, 202));
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(checkout.getState()).toMatchObject({ phase: 'confirming', paymentOnTheWay: true, txKey: '0xfeed' });
+        expect(handOverStorage.items.size).toBe(0);
+        checkout.getState().destroy();
+      },
+    );
+  });
+
   it('keeps a paid invoice on its outcome when a later action is refused', async () => {
     answerReadsWith(view({ invoice: { ...view().invoice, status: 'paid' } }));
     const checkout = store();
@@ -4618,6 +4693,37 @@ describe('createCheckoutStore: a page left open', () => {
       checkout.getState().destroy();
     });
 
+    // The phase alone moved: a corrected invoice read "cancelled, nothing was charged" with no link to the new one
+    it('shows the invoice as it was read, not as it was before the silence', async () => {
+      answerReadsWith(view());
+      const checkout = store();
+      await checkout.getState().load();
+      const replacedBy = { number: 'INV-2026-43', checkoutToken: 'tok_2' };
+      answerReadsWith(view({ invoice: { ...view().invoice, status: 'cancelled', replacedBy } }));
+      await vi.advanceTimersByTimeAsync(46_000);
+      expect(checkout.getState()).toMatchObject({
+        phase: 'cancelled',
+        checkout: { invoice: { status: 'cancelled', replacedBy } },
+      });
+      checkout.getState().destroy();
+    });
+
+    it('is not what a payment answered as settled leaves on the page either', async () => {
+      answerReadsWith(view({ quote: QUOTE as never }));
+      const checkout = store();
+      await checkout.getState().load();
+      const paid = { ...view().invoice, status: 'paid' as const, amountPaid: '49000000' };
+      answerReadsWith(view({ invoice: paid }));
+      fetchMock.mockImplementationOnce(async () => json({ txKey: '0xfeed', status: 'paid' }, 200));
+      await checkout.getState().submit({ txKey: '0xfeed' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(checkout.getState()).toMatchObject({
+        phase: 'paid',
+        checkout: { invoice: { status: 'paid', amountPaid: '49000000' } },
+      });
+      checkout.getState().destroy();
+    });
+
     it('stays open while its pings come', async () => {
       answerReadsWith(view());
       const checkout = store();
@@ -4655,6 +4761,45 @@ describe('createCheckoutStore: a page left open', () => {
         expect(events.closed).toBe(true);
       },
     );
+
+    // Coin the merchant said is no payment: the invoice is open again, and only a reload let the buyer pay it
+    it('can be paid again once the merchant put it back to open', async () => {
+      answerReadsWith(view({ invoice: reviewed }));
+      const checkout = store();
+      await checkout.getState().load();
+      expect(checkout.getState().phase).toBe('needs_review');
+      answerReadsWith(view());
+      FakeEventSource.instances[0].emit('status', signal('open', 7, { pendingPayments: 0 }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(checkout.getState()).toMatchObject({
+        phase: 'selectMethod',
+        error: null,
+        checkout: { invoice: { status: 'open', amountPaid: null } },
+      });
+      checkout.getState().destroy();
+    });
+
+    it('can be paid again once coin that reached its address is said to be no payment, with no review seen', async () => {
+      const arrival = { chainId: 'eip155:84532', amount: '603408156521420', blockNumber: '100', at: null };
+      const waiting = { ...view().invoice, pendingPayments: 0, unresolvedPayments: 0 };
+      answerReadsWith(view({ invoice: { ...waiting, unverifiedArrivals: [arrival] } as never }));
+      const checkout = store();
+      await checkout.getState().load();
+      expect(checkout.getState()).toMatchObject({ phase: 'unconfirmed', error: { reason: 'payment_unverified' } });
+      const events = FakeEventSource.instances[0];
+      // A Quasar that says nothing of such coin has not said that it is gone
+      events.emit('status', signal('open', 7, { pendingPayments: 0, unresolvedPayments: 0 }));
+      expect(checkout.getState().phase).toBe('unconfirmed');
+      const more = { ...arrival, amount: null, at: '2026-12-01T00:00:00.000Z' };
+      events.emit(
+        'status',
+        signal('open', 7, { pendingPayments: 0, unresolvedPayments: 0, unverifiedArrivals: [more] }),
+      );
+      expect(checkout.getState().phase).toBe('unconfirmed');
+      events.emit('status', signal('open', 8, { pendingPayments: 0, unresolvedPayments: 0, unverifiedArrivals: [] }));
+      expect(checkout.getState()).toMatchObject({ phase: 'selectMethod', error: null });
+      checkout.getState().destroy();
+    });
 
     it('is read calmly where Quasar ends the stream on it, and a stream is tried again after a while', async () => {
       answerReadsWith(view({ invoice: reviewed }));

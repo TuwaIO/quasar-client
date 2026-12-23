@@ -126,7 +126,7 @@ Whether the buyer ticked the merchant's consent (`checkout.consent`).
 
 > **destroy**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/store.ts:517](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L517)
+Defined in: [quasar-sdk/src/checkout/store.ts:524](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L524)
 
 Stops following the invoice (closes the event stream or the reads). Call it when the page goes away.
 
@@ -272,7 +272,7 @@ The chosen payment method.
 
 > **payAgain**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/store.ts:515](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L515)
+Defined in: [quasar-sdk/src/checkout/store.ts:522](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L522)
 
 Goes back to the payment from `unconfirmed`, once the buyer checked that the payment did not leave the wallet:
 `awaitingPayment` while the locked quote is valid, `underpaid` for the rest of an underpaid invoice, otherwise
@@ -415,7 +415,7 @@ The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before.
 
 > **relay**: (`signature`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:491](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L491)
+Defined in: [quasar-sdk/src/checkout/store.ts:496](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L496)
 
 Sends the payer's signature of `quote.gasless.relay.typedData` (`POST relay`): Quasar sends the transfer and the
 merchant pays the gas.
@@ -443,7 +443,7 @@ Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentO
 
 > **relayFromPage**: (`signature`, `send`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:507](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L507)
+Defined in: [quasar-sdk/src/checkout/store.ts:514](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L514)
 
 Pays the quote without gas from the page's one-time account, and Quasar signs nothing for it: Quasar takes the
 payer's signature of `quote.gasless.relay.typedData` (`POST relay/authorize`) and answers the one call to make;
@@ -465,7 +465,9 @@ The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed 
 
 (`authorized`) => `Promise`\<`string`\>
 
-Sends the call from a one-time account and resolves with the user operation's hash.
+Sends the call from a one-time account and resolves with the user operation's hash. It throws only when
+  nothing was sent: with the answer to the send lost, it resolves with the hash of the operation it sent, or the
+  page would offer a second payment while the first is on its way.
 
 #### Returns
 
@@ -560,9 +562,9 @@ or two.
 
 ##### buyer
 
-[`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs)
+`Omit`\<[`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs), `"externalId"`\>
 
-The details.
+The details, without `externalId`: your own ID of the buyer is set by your server only.
 
 ##### options?
 
@@ -654,13 +656,13 @@ CAIP-10 account (`eip155:8453:0x…`, `solana:<genesis hash>:<address>`), or `nu
 
 > **submit**: (`params`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:474](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L474)
+Defined in: [quasar-sdk/src/checkout/store.ts:479](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L479)
 
 Hands Quasar the transaction the wallet sent (`POST submit`). For an EIP-5792 batch, pass the hash of its
 transaction (from `wallet_getCallsStatus`), not the batch ID.
 
 The wallet has already sent the transaction, so a hand-over that gets no answer (the network, HTTP 408, 429 or
-5xx, `too_many_pending`) is not a failed payment: `txKey` keeps the transaction, `phase` is `unconfirmed` with
+5xx, `too_many_pending`, or a 4xx that names no code, which is of a proxy before Quasar) is not a failed payment: `txKey` keeps the transaction, `phase` is `unconfirmed` with
 `error` `payment_unconfirmed` (`reason` `submit_retrying`), and the store hands it over again after 2, 4, 8, 16
 and then every 30 seconds (Quasar records a transaction once per `txKey`), for up to an hour or until `destroy`;
 after the hour `error.reason` is `submit_failed` (Quasar never recorded it: the buyer contacts the merchant with
@@ -678,6 +680,10 @@ cancelled invoice) and `error` `payment_unconfirmed` with `reason` `tx_already_u
 ([CheckoutState.payAgain](#payagain) does nothing) until Quasar decides. It is not handed over again. Any other refusal
 (4xx) is not retried either.
 
+A refusal that says nothing of the transaction (`checkout_not_found`, `origin_not_allowed`, `payments_disabled`,
+`sender_required`, `quote_required`) does not drop it: `phase` is `unconfirmed` with `error.reason` `submit_failed`,
+no second payment is offered, and the next [CheckoutState.load](#load) hands it over again.
+
 Until Quasar has recorded or refused it, the hand-over is kept in the browser's `localStorage`
 ([CheckoutStoreOptions.handOverStorage](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstoreoptions--docs#handoverstorage)), so a page closed or reloaded meanwhile hands it over again on the
 next [CheckoutState.load](#load) of the same checkout, in any tab of the browser, for 30 days.
@@ -686,8 +692,9 @@ next [CheckoutState.load](#load) of the same checkout, in any tab of the browser
 
 ##### params
 
-`txKey`: transaction hash or Solana signature; `from`: the sender, for a Solana Pay quote without
-  a payer; `connectorType`: the wallet connector, for the record; `methodId`: the method the transaction was sent
+`txKey`: transaction hash or Solana signature; `from`: the wallet that sent it (CAIP-10). Pass it
+  whenever you know it: the price in force may have no payer any more, and Quasar then refuses a transaction that
+  names none (`sender_required`); `connectorType`: the wallet connector, for the record; `methodId`: the method the transaction was sent
   with; `replaces`: the earlier `txKey` on this invoice that the wallet replaced (sped up or cancelled).
 
 ###### connectorType?

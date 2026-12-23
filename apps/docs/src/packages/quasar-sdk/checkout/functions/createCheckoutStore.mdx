@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **createCheckoutStore**(`options`): [`CheckoutStore`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-checkoutstore--docs)
 
-Defined in: [quasar-sdk/src/checkout/store.ts:1375](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L1375)
+Defined in: [quasar-sdk/src/checkout/store.ts:1392](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L1392)
 
 Creates the headless checkout of one invoice for the buyer's browser: a vanilla Zustand store with the invoice,
 its methods, the locked quote and where the payment stands, and the actions that move it on. The wallet is the
@@ -41,17 +41,22 @@ The store; call `load()` first.
 ## Example
 
 ```ts
-import { createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
+import { checkQuotePayee, createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
 
-const checkout = createCheckoutStore({ token });
+// `verify` checks the signature of the payout record: the chain adapters of `@tuwaio/nova-payments` have one
+const checkout = createCheckoutStore({ token, payee: { verify } });
 await checkout.getState().load();
 checkout.getState().selectMethod(checkout.getState().checkout!.methods[0].id);
 checkout.getState().setPayer(`eip155:8453:${address}`);
-// An EVM payment the wallet sends: the wallet confirms the invoice first, with a free signature
-if (checkout.getState().payerProof === 'required') {
+// An EVM payment the wallet sends and pays the gas of: the wallet confirms the invoice first, with a free signature
+// (`unless_relayed`: only a payment through the gasless relay needs none)
+if (['required', 'unless_relayed'].includes(checkout.getState().payerProof)) {
   await checkout.getState().confirmPayer((message) => walletClient.signMessage({ account: address, message }));
 }
 const quote = await checkout.getState().requestQuote();
-// Send quote.instructions with the wallet, then:
-await checkout.getState().submit({ txKey: hash });
+// Pay only an address that passed the check of the payee ({@link checkQuotePayee}, {@link CheckoutState.payeeCheck})
+if (quote && (await checkQuotePayee(quote, { verify })).status === 'verified') {
+  const hash = await send(quote.instructions); // with the wallet
+  await checkout.getState().submit({ txKey: hash, from: `eip155:8453:${address}` });
+}
 ```

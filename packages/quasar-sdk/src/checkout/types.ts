@@ -602,7 +602,7 @@ export interface CheckoutApi {
   /** Sends the signed message, which Quasar checks and records (`POST payer-proof`). Optional like `payerProofMessage`. */
   payerProof?: (body: { payer: string; message: string; signature: string }) => Promise<PayerProofConfirmation>;
   /** Sends the buyer details (`POST buyer`) and answers with the checkout. */
-  buyer: (body: { buyer: Buyer; company?: boolean }) => Promise<CheckoutView>;
+  buyer: (body: { buyer: Omit<Buyer, 'externalId'>; company?: boolean }) => Promise<CheckoutView>;
   /** Sets the language of the page and the documents still to be issued (`POST locale`). */
   locale: (locale: InvoiceLocale) => Promise<{ locale: InvoiceLocale }>;
   /** Hands over the transaction the wallet sent (`POST submit`). */

@@ -14,6 +14,7 @@ import {
   type PaymentWebhookUnmatchedTransfer,
   type QuasarWebhook,
   QuasarWebhookError,
+  type TransactionWebhookEvent,
   verifyWebhook,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TEST_EVENT,
@@ -108,6 +109,36 @@ describe('verifyWebhook', () => {
     const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
     expect(isPaymentWebhookEvent(event)).toBe(false);
     expect(event).toMatchObject({ txKey: '0x3a5f', status: 'Success' });
+  });
+
+  it('names what a transaction webhook says of a replacement, and of the invoice and the check in an app with Payments', async () => {
+    const body: TransactionWebhookEvent = {
+      txKey: '0x3a5f',
+      hash: '0x3a5f',
+      status: 'Replaced',
+      action: 'Replaced',
+      chainId: '1',
+      timestamp: Math.floor(NOW.getTime() / 1000),
+      sentAt: NOW.toISOString(),
+      replacedTxHash: '0x4b60',
+      replacedReason: 'repriced',
+      appInvoiceId: 'inv_1',
+      amlStatus: 'passed',
+      amlRiskScore: '0',
+    };
+    const event = await verifyWebhook({
+      body: JSON.stringify(body),
+      signature: sign(JSON.stringify(body)),
+      secret: SECRET,
+      now: NOW,
+    });
+    expect(event).toEqual(body);
+    expectTypeOf<TransactionWebhookEvent['replacedReason']>().toEqualTypeOf<
+      'repriced' | 'cancelled' | 'replaced' | 'unknown' | undefined
+    >();
+    // `null` for a transaction that pays no invoice, and while no check of its sender has ended
+    expectTypeOf<TransactionWebhookEvent['appInvoiceId']>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<TransactionWebhookEvent['amlRiskScore']>().toEqualTypeOf<string | null | undefined>();
   });
 
   it('refuses an old transaction webhook captured by a researcher (8.77 h old, no sentAt)', async () => {

@@ -78,7 +78,8 @@ export function BuyerScreen() {
       return;
     }
     setSending(true);
-    await store.getState().setBuyer(cleanBuyer(values), { company });
+    // Only what the form shows: company details typed before the box was unticked were printed on the invoice
+    await store.getState().setBuyer(cleanBuyer(values, fields), { company });
     setSending(false);
   };
 

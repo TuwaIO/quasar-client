@@ -80,6 +80,12 @@ export async function payInvoice({
     throw new PaymentWalletError('unsupported', 'The payee of the quote is not verified');
   }
   const account = wallet.address;
+  /**
+   * Hands over what the wallet sent. With the sender: the buyer may have asked for a QR code while the wallet's prompt
+   * was open, the price then names no payer, and Quasar refuses a hash without one.
+   */
+  const submitSent = (txKey: string) =>
+    store.getState().submit({ txKey, from: account, connectorType: wallet.connectorType, methodId: quote.methodId });
   if (path === 'relay') {
     const typedData = quote.gasless?.relay?.typedData;
     if (!typedData || !adapter.signTransferAuthorization) throw unsupported('A gasless signature');
@@ -122,12 +128,12 @@ export async function payInvoice({
       // It landed after the adapter gave up waiting: Quasar still gets it, and the page follows the invoice
       onLate: (late) => {
         onSent?.(late);
-        void store.getState().submit({ txKey: late, connectorType: wallet.connectorType, methodId: quote.methodId });
+        void submitSent(late);
       },
     });
     onWalletDone?.();
     onSent?.(txKey);
-    return store.getState().submit({ txKey, connectorType: wallet.connectorType, methodId: quote.methodId });
+    return submitSent(txKey);
   }
   const txKey = await adapter.sendTransfer({
     instructions: quote.instructions,
@@ -136,5 +142,5 @@ export async function payInvoice({
   });
   onWalletDone?.();
   onSent?.(txKey);
-  return store.getState().submit({ txKey, connectorType: wallet.connectorType, methodId: quote.methodId });
+  return submitSent(txKey);
 }

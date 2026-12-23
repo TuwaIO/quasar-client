@@ -1,8 +1,11 @@
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { runInNewContext } from 'node:vm';
 
 import { createFetchError } from 'ofetch';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { checkoutApi } from '../checkout/api';
 import { pulsarSyncHashEndpoint, Quasar, QuasarSDKError } from '../index';
 import { TransactionStatus, TransactionTracker } from '../pulsar';
 import { preFlightTxCheck } from '../react';
@@ -149,6 +152,74 @@ describe('Quasar SDK', () => {
 
       await expect(preFlightTxCheck('https://api.tuwa.io')).resolves.toBeUndefined();
       expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // The repeated request of a read had no time limit of its own: during a deploy of Quasar a shop's server waited for ever
+  describe('the timeout of a call', () => {
+    const against = async (
+      listener: RequestListener,
+      call: (quasar: Quasar, server: { baseUrl: string }) => Promise<unknown>,
+    ) => {
+      const server = createServer(listener);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${port}`;
+      const quasar = new Quasar({ secretKey: 'sk_test_1', baseUrl, timeout: 200 });
+      const outcome = call(quasar, { baseUrl }).then(
+        () => 'answered',
+        (error: unknown) => error,
+      );
+      const waited = new Promise((resolve) => setTimeout(() => resolve('still waiting'), 1_500));
+      const ended = await Promise.race([outcome, waited]);
+      server.closeAllConnections();
+      server.close();
+      return ended;
+    };
+
+    it.each([
+      ['an invoice', (quasar: Quasar) => quasar.payments.getInvoice('inv_1')],
+      ['a document', (quasar: Quasar) => quasar.payments.getDocument('inv_1', 'invoice')],
+    ])('holds for %s asked for again after a 503', async (_name, call) => {
+      let requests = 0;
+      const ended = await against((_request, response) => {
+        requests += 1;
+        if (requests === 1) response.writeHead(503).end();
+      }, call);
+      expect(ended).toBeInstanceOf(QuasarSDKError);
+      expect(requests).toBe(2);
+    });
+
+    it('holds for an answer that stops after its headers', async () => {
+      const ended = await against(
+        (_request, response) => {
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.write('{"id":');
+        },
+        (quasar) => quasar.payments.getInvoice('inv_1'),
+      );
+      expect(ended).toBeInstanceOf(QuasarSDKError);
+    });
+
+    // The same for the payment page: its calls take up to 45 seconds, a relay up to 90
+    it('holds for a call of the checkout', async () => {
+      const spans: number[] = [];
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        spans.push(ms);
+        const ended = new AbortController();
+        setTimeout(() => ended.abort(new DOMException('The operation timed out', 'TimeoutError')), 200);
+        return ended.signal;
+      });
+      let requests = 0;
+      const ended = await against(
+        (_request, response) => {
+          requests += 1;
+          if (requests === 1) response.writeHead(503).end();
+        },
+        (_quasar, { baseUrl }) => checkoutApi('tok_1', baseUrl).view(),
+      );
+      expect(ended).toBeInstanceOf(QuasarSDKError);
+      expect({ requests, spans }).toEqual({ requests: 2, spans: [45_000] });
     });
   });
 

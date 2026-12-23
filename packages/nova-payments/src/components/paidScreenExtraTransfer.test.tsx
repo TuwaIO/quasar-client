@@ -111,6 +111,26 @@ describe('extra transfer submission on PaidScreen', () => {
     expect(fixture.text(tree)).toContain(formatLabel(ctx.labels.paid.extraTransferRecorded, { merchant: 'Cosmos' }));
   });
 
+  // Paid from a phone by a QR code, and once more by mistake: this form is the only way Quasar hears of the second transfer
+  it('names the wallet that paid the invoice while no wallet is connected', async () => {
+    const { actions } = setupPaid(true);
+    ctx = { ...ctx, wallet: null };
+    let tree = render(PaidExtraTransfer, {});
+    ((fixture.ofType(tree, FooterAction)[0] as ReactElement<Props>).props.onClick as () => void)();
+    tree = render(PaidExtraTransfer, {});
+    const input = fixture.elements(tree).find((el) => el.type === 'input')!;
+    (input.props.onChange as (event: unknown) => void)({ target: { value: EXTRA_HASH } });
+    tree = render(PaidExtraTransfer, {});
+    const form = fixture.elements(tree).find((el) => el.type === 'form')!;
+    await (form.props.onSubmit as (event: { preventDefault: () => void }) => Promise<void>)({
+      preventDefault: () => undefined,
+    });
+    expect(actions.submit).toHaveBeenCalledWith({
+      txKey: EXTRA_HASH,
+      from: '0x1111111111111111111111111111111111111111',
+    });
+  });
+
   it('shows the refusal error when Quasar refuses the extra transaction', async () => {
     setupPaid(false);
     let tree = render(PaidExtraTransfer, {});

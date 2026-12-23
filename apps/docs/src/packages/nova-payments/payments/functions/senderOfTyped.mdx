@@ -1,0 +1,39 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/nova-payments/payments/Functions/senderOfTyped" />
+
+# senderOfTyped()
+
+> **senderOfTyped**(`txKey`, `wallet`, `invoice`): `string` \| `undefined`
+
+Defined in: [nova-payments/src/utils/outcome.ts:342](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/outcome.ts#L342)
+
+Whom to name as the sender of a transaction the buyer typed. Quasar records none without a sender where the price
+names no payer, as the price of a QR code: the connected wallet, while it is of the kind of network the transaction is of,
+else the wallet of the last payment of the invoice, or the one that paid a part of it first.
+
+## Parameters
+
+### txKey
+
+`string`
+
+The transaction: an EVM hash or a Solana signature.
+
+### wallet
+
+[`CheckoutWallet`](?path=/docs/packages-nova-payments-payments-interfaces-checkoutwallet--docs) \| `null`
+
+The connected wallet; `null` for none.
+
+### invoice
+
+`Pick`\<[`CheckoutInvoice`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutinvoice--docs), `"originWallet"` \| `"payments"`\>
+
+The invoice, as the page has it.
+
+## Returns
+
+`string` \| `undefined`
+
+The address; `undefined` when nothing says who sent it.
