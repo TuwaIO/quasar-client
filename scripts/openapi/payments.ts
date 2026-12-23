@@ -18,6 +18,7 @@ import type {
   InvoiceLedger,
   InvoiceOtherAsset,
   InvoicePayment,
+  InvoicePaymentsAml,
   InvoiceSeller,
   InvoiceTransfersPastCap,
   InvoiceUnverifiedArrival,
@@ -235,6 +236,26 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const _wholeSeller: LeftOut<InvoiceSeller, typeof InvoiceSeller> = NOTHING;
 
+  const InvoicePaymentsAml = z.object({
+    status: z.string(),
+    reasons: z.array(z.string()),
+    coverage: z.string().nullable(),
+    screeningIncomplete: z
+      .object({
+        accounts: z.number().int().openapi({ description: 'How many wallets the payment came from.' }),
+        limit: z.number().int().openapi({ description: 'How many of them Quasar screens.' }),
+      })
+      .optional()
+      .openapi({
+        description:
+          'Set when a payment came from more wallets than Quasar screens, with or without `reasons`: the others were not screened, so the `status` is never `passed`. In the AML mode that blocks, the payment waits for your review: check the wallets yourself (`senders` of `payments`). Absent when every wallet was screened.',
+      }),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _checkInvoicePaymentsAml: z.ZodType<InvoicePaymentsAml> = InvoicePaymentsAml;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _wholeInvoicePaymentsAml: LeftOut<InvoicePaymentsAml, typeof InvoicePaymentsAml> = NOTHING;
+
   const Invoice = z
     .object({
       id: z.string(),
@@ -329,13 +350,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         description:
           'What the review the invoice waits for you on is at, while it is `needs_review`: send the one you read as `reviewVersion` when you accept the payment. More coin added to what is on review, another payment, a new review after one ended: each changes it, and an acceptance made on another one is refused (`review_changed`), so that nothing is accepted unseen. `null` when the invoice is not under review.',
       }),
-      aml: z
-        .object({ status: z.string(), reasons: z.array(z.string()), coverage: z.string().nullable() })
-        .nullable()
-        .openapi({
-          description:
-            'The AML result of the payments, once one was screened: the most serious of the screenings of the wallets they came from (`status`: `passed`, `flagged`, `blocked` or `failed`; `coverage`: what screened that wallet), and in `reasons` the reasons of that screening, then each sanction of another of those wallets or of an earlier part.',
-        }),
+      aml: InvoicePaymentsAml.nullable().openapi({
+        description:
+          'The AML result of the payments, once one was screened: the most serious of the screenings of the wallets they came from (`status`: `passed`, `flagged`, `blocked` or `failed`; `coverage`: what screened that wallet), and in `reasons` the reasons of that screening, then each sanction of another of those wallets or of an earlier part.',
+      }),
       receiptNumber: z.string().nullable(),
       eInvoiceSkipped: z.array(z.string()).nullable().openapi({
         description:
@@ -2666,7 +2684,16 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
               description:
                 '`unverified_arrival`: the addresses its transaction shows, each with its roles and what its screening found when the coin was held; absent when Quasar found no transaction of the coin.',
             }),
-            screeningIncomplete: ArrivalScreeningIncomplete.optional(),
+            screeningIncomplete: z
+              .object({
+                accounts: z.number().int().openapi({ description: 'How many wallets or smart accounts there were.' }),
+                limit: z.number().int().openapi({ description: 'How many of them Quasar screens.' }),
+              })
+              .optional()
+              .openapi({
+                description:
+                  '`aml`: set when the payment came from more wallets than Quasar screens: the others were not screened, so check them yourself (`senders` of `payments`) before you accept the payment. `unverified_arrival`: set when the transaction holds user operations of more smart accounts than Quasar screens, so the coin is not accepted in an AML mode that screens (`arrival_screening_incomplete`).',
+              }),
           })
           .optional()
           .openapi({

@@ -107,4 +107,22 @@ describe('generated Quasar OpenAPI specification', () => {
     ]);
     expect(JSON.stringify(payments)).toContain('InvoicePayment');
   });
+
+  // Both a payment and coin without a sender can have had more addresses than Quasar screens, each in its own words
+  it('tells when not every wallet that paid was screened, on the invoice and in its review', () => {
+    const schemas = spec.components?.schemas as unknown as {
+      Invoice: { properties: { aml: { properties: Record<string, { description?: string; required?: string[] }> } } };
+      PaymentWebhookEvent: {
+        properties: { data: { properties: { review: { properties: Record<string, { description?: string }> } } } };
+      };
+    };
+    const { aml } = schemas.Invoice.properties;
+    expect(Object.keys(aml.properties)).toEqual(['status', 'reasons', 'coverage', 'screeningIncomplete']);
+    expect(aml.properties.screeningIncomplete?.required).toEqual(['accounts', 'limit']);
+    expect(aml.properties.screeningIncomplete?.description).toContain('came from more wallets than Quasar screens');
+    const { review } = schemas.PaymentWebhookEvent.properties.data.properties;
+    expect(review.properties.screeningIncomplete?.description).toMatch(
+      /^`aml`: .*more wallets than Quasar screens.* `unverified_arrival`: .*more smart accounts than Quasar screens/,
+    );
+  });
 });

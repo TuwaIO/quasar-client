@@ -283,6 +283,26 @@ describe('quasar.payments', () => {
     }>();
   });
 
+  // A payment from more wallets than Quasar screens waits for a decision with no reason of a screening: only this tells why
+  it('reads that not every wallet a payment came from was screened', async () => {
+    const aml = {
+      status: 'flagged',
+      reasons: [],
+      coverage: 'full',
+      screeningIncomplete: { accounts: 6, limit: 5 },
+    };
+    fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'needs_review', aml }));
+
+    const invoice = await quasar.payments.getInvoice('inv_1');
+    expect(invoice.aml?.screeningIncomplete).toEqual({ accounts: 6, limit: 5 });
+    expectTypeOf<InvoiceDetails['aml']>().toEqualTypeOf<{
+      status: string;
+      reasons: string[];
+      coverage: string | null;
+      screeningIncomplete?: { accounts: number; limit: number };
+    } | null>();
+  });
+
   // Accepting a mixed review can leave out held transfers whose transaction shows an address on a sanctions list
   it('accepts a payment while leaving out selected held arrivals', async () => {
     fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'paid' }));

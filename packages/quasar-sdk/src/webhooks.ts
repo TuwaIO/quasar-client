@@ -10,6 +10,7 @@ import type {
   InvoicePayment,
   InvoiceSettlement,
   InvoiceUnverifiedArrival,
+  PaymentScreeningIncomplete,
   PaymentsEnvironment,
   Refund,
 } from './modules/payments/types';
@@ -71,10 +72,12 @@ export interface PaymentWebhookReview {
    */
   transactionAddresses?: InvoiceArrivalAddress[];
   /**
-   * `unverified_arrival`: set when the transaction holds user operations of more smart accounts than Quasar screens,
-   * so the coin is not accepted in an AML mode that screens (`arrival_screening_incomplete`).
+   * `aml`: set when the payment came from more wallets than Quasar screens: the others were not screened, so check them
+   * yourself (`senders` of `data.payments`) before you accept the payment. `unverified_arrival`: set when the transaction
+   * holds user operations of more smart accounts than Quasar screens, so the coin is not accepted in an AML mode that
+   * screens (`arrival_screening_incomplete`).
    */
-  screeningIncomplete?: ArrivalScreeningIncomplete;
+  screeningIncomplete?: PaymentScreeningIncomplete | ArrivalScreeningIncomplete;
 }
 
 /**

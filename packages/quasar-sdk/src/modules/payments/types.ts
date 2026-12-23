@@ -286,6 +286,25 @@ export interface InvoiceAml {
   coverage: string | null;
 }
 
+/** A payment came from more wallets than Quasar screens: the others were not screened. */
+export interface PaymentScreeningIncomplete {
+  /** How many wallets the payment came from. */
+  accounts: number;
+  /** How many of them Quasar screens. */
+  limit: number;
+}
+
+/** The AML screening of the wallets the payments of an invoice came from ({@link Invoice.aml}). */
+export interface InvoicePaymentsAml extends InvoiceAml {
+  /**
+   * Set when a payment came from more wallets than Quasar screens, with or without `reasons`: the others were not
+   * screened, so the `status` is never `passed`. In the AML mode that blocks, the payment waits for your review: check
+   * the wallets yourself (`senders` of {@link InvoiceDetails.payments}). Absent when every wallet was screened, and
+   * from an engine that does not send it yet.
+   */
+  screeningIncomplete?: PaymentScreeningIncomplete;
+}
+
 /** An invoice as the Payments API returns it. Amounts are decimal strings in the invoice currency. */
 export interface Invoice {
   /** Invoice ID. */
@@ -397,7 +416,7 @@ export interface Invoice {
    * from (`status`, `coverage`), and in `reasons` the reasons of that screening, then each sanction of another of those
    * wallets or of an earlier part.
    */
-  aml: InvoiceAml | null;
+  aml: InvoicePaymentsAml | null;
   /** The receipt number, once paid. */
   receiptNumber: string | null;
   /** What the e-invoice lacked when the invoice was issued as a plain PDF, for example `buyer.country`. */
