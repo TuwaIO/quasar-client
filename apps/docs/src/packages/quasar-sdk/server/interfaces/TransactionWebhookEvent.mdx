@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # TransactionWebhookEvent
 
-Defined in: [quasar-sdk/src/webhooks.ts:275](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L275)
+Defined in: [quasar-sdk/src/webhooks.ts:278](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L278)
 
 The body of a transaction webhook: a synced Pulsar transaction reached a final status.
 
@@ -14,7 +14,7 @@ The body of a transaction webhook: a synced Pulsar transaction reached a final s
 
 > **action**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:283](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L283)
+Defined in: [quasar-sdk/src/webhooks.ts:286](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L286)
 
 The same as `status`; also sent in the `x-quasar-event` header.
 
@@ -24,7 +24,7 @@ The same as `status`; also sent in the `x-quasar-event` header.
 
 > `optional` **amlRiskScore?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:319](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L319)
+Defined in: [quasar-sdk/src/webhooks.ts:322](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L322)
 
 `"100"` when the check flagged the sender, else `"0"`; `null` while there is no result.
 
@@ -34,7 +34,7 @@ Defined in: [quasar-sdk/src/webhooks.ts:319](https://github.com/TuwaIO/quasar-cl
 
 > `optional` **amlStatus?**: `"failed"` \| `"pending"` \| `"not_applicable"` \| `"passed"` \| `"flagged"` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:317](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L317)
+Defined in: [quasar-sdk/src/webhooks.ts:320](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L320)
 
 What the AML check of the sender found: `passed`, `flagged`, `failed` (it could not be made), `pending`, or
 `not_applicable` when the app screens nobody.
@@ -45,7 +45,7 @@ What the AML check of the sender found: `passed`, `flagged`, `failed` (it could 
 
 > `optional` **appInvoiceId?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:312](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L312)
+Defined in: [quasar-sdk/src/webhooks.ts:315](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L315)
 
 The Payments invoice the transaction pays, or `null` for one that pays none. This field, `amlStatus` and
 `amlRiskScore` are sent for a transaction that pays an invoice, or whose sender the app has screened.
@@ -56,7 +56,7 @@ The Payments invoice the transaction pays, or `null` for one that pays none. Thi
 
 > **chainId**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:287](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L287)
+Defined in: [quasar-sdk/src/webhooks.ts:290](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L290)
 
 Its chain: the EVM chain ID (`"1"`) or the Solana CAIP-2 chain ID.
 
@@ -66,7 +66,7 @@ Its chain: the EVM chain ID (`"1"`) or the Solana CAIP-2 chain ID.
 
 > `optional` **hash?**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:279](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L279)
+Defined in: [quasar-sdk/src/webhooks.ts:282](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L282)
 
 Its on-chain hash, when it has one.
 
@@ -76,7 +76,7 @@ Its on-chain hash, when it has one.
 
 > `optional` **metadata?**: `unknown`
 
-Defined in: [quasar-sdk/src/webhooks.ts:296](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L296)
+Defined in: [quasar-sdk/src/webhooks.ts:299](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L299)
 
 The `payload` of the Pulsar transaction.
 
@@ -86,7 +86,7 @@ The `payload` of the Pulsar transaction.
 
 > `optional` **replacedReason?**: `"cancelled"` \| `"replaced"` \| `"repriced"` \| `"unknown"`
 
-Defined in: [quasar-sdk/src/webhooks.ts:307](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L307)
+Defined in: [quasar-sdk/src/webhooks.ts:310](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L310)
 
 With `status` `Replaced`: what took its place. `repriced`: the same transaction with higher fees, so what it did
 happened there; `cancelled`: a transfer of nothing to the sender, so it did not happen; `replaced`: any other
@@ -98,7 +98,7 @@ transaction; `unknown`: one Quasar could not find.
 
 > `optional` **replacedTxHash?**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:301](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L301)
+Defined in: [quasar-sdk/src/webhooks.ts:304](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L304)
 
 With `status` `Replaced`: the hash of the transaction that took its place. For a Safe transaction, the `safeTxHash`
 of the one executed instead. Left out when Quasar could not find it (`replacedReason` `unknown`).
@@ -109,7 +109,7 @@ of the one executed instead. Left out when Quasar could not find it (`replacedRe
 
 > `optional` **sentAt?**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:294](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L294)
+Defined in: [quasar-sdk/src/webhooks.ts:297](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L297)
 
 When this delivery attempt was sent (ISO 8601), signed with the body. Quasar engines released before Payments omit
 it; [verifyWebhook](?path=/docs/packages-quasar-sdk-server-functions-verifywebhook--docs) then checks `timestamp`.
@@ -120,7 +120,7 @@ it; [verifyWebhook](?path=/docs/packages-quasar-sdk-server-functions-verifywebho
 
 > **status**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:281](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L281)
+Defined in: [quasar-sdk/src/webhooks.ts:284](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L284)
 
 Final status: `Success`, `Failed` or `Replaced`.
 
@@ -130,7 +130,7 @@ Final status: `Success`, `Failed` or `Replaced`.
 
 > **timestamp**: `number`
 
-Defined in: [quasar-sdk/src/webhooks.ts:289](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L289)
+Defined in: [quasar-sdk/src/webhooks.ts:292](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L292)
 
 Unix time in seconds when the webhook was created.
 
@@ -140,7 +140,7 @@ Unix time in seconds when the webhook was created.
 
 > **txKey**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:277](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L277)
+Defined in: [quasar-sdk/src/webhooks.ts:280](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L280)
 
 Key of the Pulsar transaction.
 
@@ -150,6 +150,6 @@ Key of the Pulsar transaction.
 
 > `optional` **txType?**: `string`
 
-Defined in: [quasar-sdk/src/webhooks.ts:285](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L285)
+Defined in: [quasar-sdk/src/webhooks.ts:288](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L288)
 
 The `type` of the Pulsar transaction.

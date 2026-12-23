@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentWebhookReview
 
-Defined in: [quasar-sdk/src/webhooks.ts:58](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L58)
+Defined in: [quasar-sdk/src/webhooks.ts:59](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L59)
 
 What a review is about (`data.review` of `invoice.needs_review`): an invoice paid in a way that waits for your
 decision. The money is already in your wallet: the status does not mean that TUWA has it. `reason` (`late`, `aml`,
@@ -25,7 +25,7 @@ goes back through Quasar without a sender.
 
 > `optional` **chainId?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:64](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L64)
+Defined in: [quasar-sdk/src/webhooks.ts:65](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L65)
 
 CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave it out.
 
@@ -35,7 +35,7 @@ CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave 
 
 > `optional` **late?**: `true`
 
-Defined in: [quasar-sdk/src/webhooks.ts:66](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L66)
+Defined in: [quasar-sdk/src/webhooks.ts:67](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L67)
 
 It arrived after the invoice expired or was cancelled, or was handed over after `dueAt`.
 
@@ -45,7 +45,7 @@ It arrived after the invoice expired or was cancelled, or was handed over after 
 
 > **reason**: `"late"` \| `"quote_expired"` \| `"unverified_arrival"` \| `"aml"` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:60](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L60)
+Defined in: [quasar-sdk/src/webhooks.ts:61](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L61)
 
 Why the payment needs review; `null` when Quasar did not record why.
 
@@ -53,12 +53,14 @@ Why the payment needs review; `null` when Quasar did not record why.
 
 ### screeningIncomplete?
 
-> `optional` **screeningIncomplete?**: [`ArrivalScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-arrivalscreeningincomplete--docs)
+> `optional` **screeningIncomplete?**: [`PaymentScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentscreeningincomplete--docs) \| [`ArrivalScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-arrivalscreeningincomplete--docs)
 
-Defined in: [quasar-sdk/src/webhooks.ts:77](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L77)
+Defined in: [quasar-sdk/src/webhooks.ts:80](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L80)
 
-`unverified_arrival`: set when the transaction holds user operations of more smart accounts than Quasar screens,
-so the coin is not accepted in an AML mode that screens (`arrival_screening_incomplete`).
+`aml`: set when the payment came from more wallets than Quasar screens: the others were not screened, so check them
+yourself (`senders` of `data.payments`) before you accept the payment. `unverified_arrival`: set when the transaction
+holds user operations of more smart accounts than Quasar screens, so the coin is not accepted in an AML mode that
+screens (`arrival_screening_incomplete`).
 
 ***
 
@@ -66,7 +68,7 @@ so the coin is not accepted in an AML mode that screens (`arrival_screening_inco
 
 > `optional` **transactionAddresses?**: [`InvoiceArrivalAddress`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicearrivaladdress--docs)[]
 
-Defined in: [quasar-sdk/src/webhooks.ts:72](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L72)
+Defined in: [quasar-sdk/src/webhooks.ts:73](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L73)
 
 `unverified_arrival`: the addresses its transaction shows (the address that sent the transaction, the one it was
 sent to, the smart accounts of its user operations), each with its roles and what its screening found when the
@@ -78,6 +80,6 @@ coin was held. Absent when Quasar found no transaction of the coin.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:62](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L62)
+Defined in: [quasar-sdk/src/webhooks.ts:63](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L63)
 
 The transaction of the payment.
