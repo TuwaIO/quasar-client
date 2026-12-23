@@ -589,7 +589,7 @@ export const deLabels: NovaPaymentsLabels = {
     failedNotFound:
       'Die Transaktion wurde nicht rechtzeitig gefunden oder wurde ersetzt: Sie kann trotzdem angekommen sein.',
     failedDropped: 'Die Transaktion wurde im Netzwerk nicht gefunden: Sie kann trotzdem angekommen sein.',
-    failedTooEarly: 'Die Transaktion ist älter als die Zahlung und gehört nicht zu dieser Rückerstattung.',
+    failedTooEarly: 'Die Transaktion ist älter als die Zahlung und gehört nicht zu dieser Erstattung.',
     failedNoTransfer: 'Die Transaktion hat nichts an das Ziel-Wallet gesendet, was Quasar sehen könnte.',
     failedMayHaveLandedWarning:
       'Diese Erstattung hat den Käufer möglicherweise erreicht. Wenn die erste Erstattung den Käufer erreicht hat, erstattet eine neue doppelt. Prüfen Sie Ihr Wallet, bevor Sie bestätigen.',
