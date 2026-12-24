@@ -1271,10 +1271,13 @@ describe('createRefundStore', () => {
       reloaded.getState().reset();
     });
 
+    // Typed in from the wallet, the transaction is of the refund, and nobody says which request it answered
     it('closes every request of the refund when its transaction came another way', async () => {
       const { calls, open } = quasar();
-      await ask(page(calls));
+      const [first] = [idOf(await ask(page(calls)))];
       const store = page(calls);
+      await ask(store, [first]);
+      expect(open()).toHaveLength(2);
       expect(await store.getState().submit({ txHash: '0xtyped', from: WALLET })).toBe(true);
       expect(calls.submit).toHaveBeenLastCalledWith('ref_1', { txHash: '0xtyped', from: WALLET });
       expect(open()).toEqual([]);

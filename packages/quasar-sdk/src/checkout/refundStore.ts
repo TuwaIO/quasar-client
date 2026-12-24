@@ -823,14 +823,16 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   };
 
   /**
-   * Hands a transaction to Quasar, with the request it answers where Quasar was told of that one: after a reload that is
-   * the last one kept for the refund.
+   * Hands a transaction to Quasar, with the request it answers where Quasar was told of that one. `kept` is a transaction
+   * this browser kept as its wallet sent it: it answers the last request kept for the refund. Of any other without a
+   * request, such as one the merchant typed in, nobody knows which it answers.
    */
   const record = async (
     refundId: string,
     { txHash, from, requestId }: RefundSubmission,
+    { kept }: { kept: boolean },
   ): Promise<RefundWithRequests> => {
-    const told = (entry: KeptRefundRequest) => entry.refundId === refundId && isTold(entry.id);
+    const told = (entry: KeptRefundRequest) => kept && entry.refundId === refundId && isTold(entry.id);
     const answers = requestId ?? requests().filter(told).at(-1)?.id;
     const call = async (params: RefundSubmission) =>
       answerOf<RefundWithRequests>(await options.submit(refundId, params));
@@ -858,13 +860,14 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   const handOver = async (
     refundId: string,
     sent: RefundSubmission,
+    { kept }: { kept: boolean } = { kept: true },
   ): Promise<{ recorded: boolean; unheard: CheckoutError | null }> => {
     const forget = () => {
       forgetTransaction(refundId);
       knownRefunds.delete(refundId);
     };
     try {
-      await record(refundId, { txHash: sent.txHash, from: sent.from, requestId: sent.requestId });
+      await record(refundId, { txHash: sent.txHash, from: sent.from, requestId: sent.requestId }, { kept });
       forget();
       return { recorded: true, unheard: null };
     } catch (error) {
@@ -1235,6 +1238,11 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         const refund = get().refund;
         const sentTransaction = { txHash: params.txHash, from: params.from };
         const { requestId } = params;
+        const keptFor = (refundId: string) => ({
+          kept:
+            keptRefundHandOver(refundId, storage)?.txHash === params.txHash ||
+            get().sentTransaction?.txHash === params.txHash,
+        });
         // The wallet answered it, whatever Quasar says of the transaction. One Quasar was told of stays with it until it
         // has the transaction: refused, the money still left, and the next one who sends the refund has to know
         if (requestId && !isTold(requestId)) forgetRequests((entry) => entry.id === requestId);
@@ -1242,10 +1250,11 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           // The store reset or moved to another refund while the wallet prompt was open: persist the kept hand-over
           // before submitting so transient network/5xx/409 errors never lose the on-chain refund record.
           const target = knownRefunds.get(targetRefundId);
+          const again = keptFor(targetRefundId);
           if (target) {
             persistKept(targetRefundId, target.invoiceId, target.instructions, sentTransaction);
           }
-          const { recorded, unheard } = await handOver(targetRefundId, params);
+          const { recorded, unheard } = await handOver(targetRefundId, params, again);
           // Taken back before, that refund holds no transaction: this one pays the refund asked for in its place, or that
           // one is taken back too. The page shows which before anybody presses its button
           const shown = get();
@@ -1259,6 +1268,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           return false;
         }
         const refundId = refund.id;
+        const again = keptFor(refundId);
         // Kept before the call: a tab closed on the way must not lose the only record of money that left the wallet
         const instructions = get().instructions;
         if (instructions) {
@@ -1267,7 +1277,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         }
         set({ phase: 'submitting', error: null, sentTransaction });
         try {
-          const submitted = await record(refundId, params);
+          const submitted = await record(refundId, params, again);
           forgetTransaction(refundId);
           knownRefunds.delete(refundId);
           if (get().refund?.id === refundId) {
