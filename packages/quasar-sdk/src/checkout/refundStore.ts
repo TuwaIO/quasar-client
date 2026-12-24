@@ -27,6 +27,14 @@ export interface SentRefundTransaction {
   from: string;
 }
 
+/** A request to a wallet to send a refund that nobody saw answered ({@link RefundState.unansweredRequests}). */
+export interface UnansweredRefundRequest {
+  /** The request, as {@link RefundState.walletAsked} named it. */
+  id: string;
+  /** The refund it was asked to send. */
+  refundId: string;
+}
+
 /** An address a payment came from, one of several ({@link RefundQuestion.senders}). */
 export interface RefundPayer {
   /** The address, on the network of the payment. */
@@ -155,7 +163,8 @@ export interface RefundState {
    * Reads the refund again before a wallet is asked to send it. A window can stay open while the refund is withdrawn or sent
    * elsewhere, and a wallet asked then would pay out money nobody asks for any more. What it finds shows in `phase`. A
    * transaction the wallet sent for another refund of the same invoice, and Quasar has not recorded, is handed over
-   * first: it may have paid this one.
+   * first: it may have paid this one. One sent for this refund from another tab of the browser comes into
+   * `sentTransaction`.
    *
    * Side effects: one `get`, and one `submit` for each such transaction; follows a refund it finds submitted.
    *
@@ -167,13 +176,49 @@ export interface RefundState {
    * Hands over the refund transaction through `submit`, then follows the refund through `get` until it is final. The
    * transaction stays in `sentTransaction`, and in {@link RefundStoreOptions.handOverStorage}, until Quasar has recorded
    * it or refused it for good: a refusal of 4xx, other than one that says nothing about it (401, 403, 408, 425, 429, and
-   * one that names no code, which is of a proxy before Quasar).
+   * one that names no code, which is of a proxy before Quasar). After such a refusal the refund is read: `phase` says what
+   * became of it, and `error` why the transaction was refused while it still waits. The money left the wallet all the
+   * same, and Quasar does not show that transaction: a page tells its hash before it offers to send another.
    *
    * @param params - The transaction and the merchant wallet it was sent from.
    * @param refundId - Optional target refund ID when submitting a transaction whose prompt outlived a store switch or reset.
    * @returns Whether it was taken; `phase` is then `confirming`.
    */
   submit: (params: SubmitRefundParams, refundId?: string) => Promise<boolean>;
+  /**
+   * Says that a wallet is asked to send the refund: call it right before the request. The request is kept until it is
+   * answered, Quasar has the transaction of the refund, or thirty days have passed: a tab closed while its wallet asked
+   * takes along the hash the wallet gives later, and nobody else would know that the refund may have left.
+   *
+   * Side effects: `localStorage` under `quasar-sdk:refundRequests` ({@link RefundStoreOptions.handOverStorage}): the IDs
+   * of the request, the refund and the invoice, and when it was asked. An entry older than thirty days is removed the
+   * next time a refund store is created or reads it.
+   *
+   * @returns The ID of the request, and what to call once the wallet answered it: with a transaction handed to
+   *   {@link RefundState.submit}, or with a refusal that says that nothing was sent. An error that does not say so is no
+   *   answer.
+   */
+  walletAsked: () => { id: string; answered: () => void };
+  /**
+   * The requests to a wallet to send this refund, or another one of its invoice, that nobody saw answered, from every tab
+   * of the browser. Before a wallet is asked with one of another tab here, have the merchant look into the wallet: it may
+   * have sent the refund, or have the request open still.
+   *
+   * @returns The requests, the oldest first.
+   */
+  unansweredRequests: () => UnansweredRefundRequest[];
+  /**
+   * Takes the refund back through the option `withdraw`, so that another one can be asked for in its place: Quasar holds
+   * its amount until it is sent or taken back. `null` without the option. Takes back nothing a wallet may have sent
+   * ({@link RefundState.unansweredRequests}).
+   *
+   * Side effects: one `withdraw`, and one {@link RefundState.recheck} when Quasar refuses.
+   *
+   * @returns Whether it was taken back, here or by somebody else before; `phase` is then `idle`. `false` for a refund that
+   *   does not wait for its transaction, whose transaction the wallet sent (`sentTransaction`) or whose request nobody saw
+   *   answered, and when Quasar keeps it: `error` says why, or `phase` what became of it.
+   */
+  withdraw: (() => Promise<boolean>) | null;
   /** Stops reading the refund and keeps everything else, for when the window goes away. */
   stopFollowing: () => void;
   /** Reads the refund again after {@link RefundState.stopFollowing}, while it is `confirming`. */
@@ -185,7 +230,7 @@ export interface RefundState {
 }
 
 /**
- * Options of {@link createRefundStore}: the three calls, which the app runs on its server with the secret key. A call
+ * Options of {@link createRefundStore}: the calls, which the app runs on its server with the secret key. A call
  * refuses by throwing: the `QuasarSDKError` of the SDK, or from an app's own route an `Error` with the `code` of the
  * refusal, its `status`, its further fields as `details` (without them Quasar cannot ask anything:
  * {@link RefundState.question}) and optionally `text`, what to show in the reader's language. A Server Action cannot
@@ -202,13 +247,19 @@ export interface RefundStoreOptions {
   submit: (refundId: string, params: SubmitRefundParams) => Promise<Refund | RefusedRefundCall>;
   /** Reads the refund, for example through `quasar.payments.getRefund`. */
   get: (refundId: string) => Promise<Refund | RefusedRefundCall>;
+  /**
+   * Takes back a refund that waits for its transaction, for example through `quasar.payments.withdrawRefund`. Optional:
+   * without it a refund asked for can only be sent, and a window offers no way back to its amount.
+   */
+  withdraw?: (refundId: string) => Promise<Refund | RefusedRefundCall>;
   /** How often to read a refund being confirmed, in milliseconds. Defaults to `5000`. */
   pollMs?: number;
   /**
    * Where a transaction the wallet sent is kept until Quasar has recorded or refused it, so that a page closed or reloaded meanwhile
-   * hands it over instead of having the wallet send the refund again. Defaults to the browser's `localStorage` (every tab of
-   * the browser: the refund window opened again in a new tab hands over a transaction the closed one sent); `null` keeps it
-   * in memory only. Entries that are not such transactions are skipped.
+   * hands it over instead of having the wallet send the refund again, and a request to the wallet until it is answered
+   * ({@link RefundState.walletAsked}). Defaults to the browser's `localStorage` (every tab of the browser: the refund
+   * window opened again in a new tab hands over a transaction the closed one sent); `null` keeps them in memory only.
+   * Entries that are not such transactions or requests are skipped.
    */
   handOverStorage?: CheckoutHandOverStorage | null;
 }
@@ -260,6 +311,56 @@ export type RefundStore = StoreApi<RefundState>;
 
 /** The `localStorage` entry of the refund transactions Quasar has not recorded yet. */
 const HAND_OVERS_KEY = 'quasar-sdk:refundHandOvers';
+
+/** The `localStorage` entry of the requests to a wallet to send a refund that nobody saw answered. */
+const REQUESTS_KEY = 'quasar-sdk:refundRequests';
+/** How long one is kept that nobody ever answers, in milliseconds. */
+const REQUEST_KEPT_MS = 30 * 24 * 60 * 60_000;
+
+/**
+ * Such a request as kept: nothing of the wallet, nor of what it sends. The cookie policies of the apps name what stands
+ * here: a field more is a line more in each of them.
+ */
+interface KeptRefundRequest extends UnansweredRefundRequest {
+  invoiceId: string;
+  /** When the wallet was asked (epoch milliseconds). */
+  at: number;
+}
+
+/** Whether what the storage holds is a request, asked no more than thirty days ago. */
+const isKeptRequest = (entry: Partial<KeptRefundRequest> | null): entry is KeptRefundRequest =>
+  Boolean(
+    entry &&
+    [entry.id, entry.refundId, entry.invoiceId].every((id) => typeof id === 'string') &&
+    typeof entry.at === 'number' &&
+    Date.now() - entry.at < REQUEST_KEPT_MS,
+  );
+
+/** Keeps the requests in the storage, or removes the entry with the last of them. Throws where the storage does. */
+function keepRequests(storage: CheckoutHandOverStorage | null, entries: KeptRefundRequest[]): void {
+  if (entries.length > 0) storage?.setItem(REQUESTS_KEY, JSON.stringify(entries));
+  else storage?.removeItem(REQUESTS_KEY);
+}
+
+/** The requests kept in the storage. One older than thirty days, and what is no request, goes from it as it is read. */
+function readKeptRequests(storage: CheckoutHandOverStorage | null): KeptRefundRequest[] {
+  let requests: KeptRefundRequest[] = [];
+  try {
+    const text = storage?.getItem(REQUESTS_KEY) ?? null;
+    if (text === null) return requests;
+    let kept: unknown = null;
+    try {
+      kept = JSON.parse(text);
+    } catch {
+      // No list at all: it goes too
+    }
+    requests = Array.isArray(kept) ? kept.filter(isKeptRequest) : [];
+    if (!Array.isArray(kept) || requests.length < kept.length) keepRequests(storage, requests);
+  } catch {
+    // A blocked or full storage: what was read of it counts
+  }
+  return requests;
+}
 
 /** How long a submitted refund is read every `pollMs`. */
 const FOLLOW_CALMLY_AFTER_MS = 5 * 60_000;
@@ -341,6 +442,14 @@ const saysGone = (error: CheckoutError) => isRefusal(error) && error.status === 
  */
 const phaseOfEnded = (status: 'confirmed' | 'failed' | 'withdrawn'): RefundPhase =>
   status === 'confirmed' ? 'confirmed' : 'failed';
+
+/** Whether two hashes are of one transaction: those of EVM networks read the same in either case, a Solana signature not. */
+const isSameHash = (one: string | null, other: string) =>
+  one === other || (other.startsWith('0x') && one?.toLowerCase() === other.toLowerCase());
+
+/** Whether a refund was taken back: an engine without that status says that it failed because of it. */
+const isTakenBack = (refund: Refund | null) =>
+  refund?.status === 'withdrawn' || (refund?.status === 'failed' && refund.failureReason === 'withdrawn');
 
 /** The answer of a call, or the refusal {@link refundAction} returned, thrown as the store takes refusals. */
 function answerOf<Result>(answer: Result | RefusedRefundCall): Result {
@@ -477,14 +586,15 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
  * goes when Quasar asks that first ({@link RefundState.question}), send its
  * `instructions` with the wallet (Pulsar or the wallet itself; the store sends nothing on-chain), hand over the
  * transaction, then follow the refund until Quasar confirms it and issues the credit note, where one comes
- * ({@link RefundPhase}). The secret key never reaches the browser: the store calls `request`, `submit` and `get`, which
- * the app runs on its server (Server Actions or its own routes calling `quasar.payments`).
+ * ({@link RefundPhase}). A refund asked for and not sent yet can be taken back, with the option `withdraw`. The secret key
+ * never reaches the browser: the store calls `request`, `submit` and `get`, which the app runs on its server (Server
+ * Actions or its own routes calling `quasar.payments`).
  *
  * Side effects: the calls the app supplies; while `confirming`, `get` every `pollMs` for five minutes and every 30 seconds
- * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or Quasar's own 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
+ * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or Quasar's own 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded, and under `quasar-sdk:refundRequests` for a request nobody saw answered
  * ({@link RefundStoreOptions.handOverStorage}).
  *
- * @param options - The three calls and the poll interval.
+ * @param options - The calls and the poll interval.
  * @returns The store.
  *
  * @example
@@ -500,6 +610,7 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
  */
 export function createRefundStore(options: RefundStoreOptions): RefundStore {
   const pollMs = options.pollMs ?? 5_000;
+  const { withdraw } = options;
   let poll: ReturnType<typeof setTimeout> | null = null;
   /** Generation counter so a superseded `start()` call never commits over a newer `start()`, `resume()`, or `reset()`. */
   let startAttempt = 0;
@@ -524,6 +635,27 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   };
   const forgetTransaction = (refundId: string) =>
     writeKept(keptTransactions().filter((entry) => entry.refundId !== refundId));
+
+  // The requests a full or blocked storage did not take, and all of them without one: kept while the page lives
+  let unkeptRequests: KeptRefundRequest[] = [];
+  const requests = () => [...readKeptRequests(storage), ...unkeptRequests];
+  const writeRequests = (entries: KeptRefundRequest[]) => {
+    unkeptRequests = entries;
+    try {
+      keepRequests(storage, entries);
+      if (storage) unkeptRequests = [];
+    } catch {
+      // They stay in memory
+    }
+  };
+  // One that nobody answers goes with the first store made after its thirty days, whether or not anything is refunded
+  readKeptRequests(storage);
+  /** Forgets the requests to send a refund whose transaction Quasar has. */
+  const forgetRequests = (refundId: string) => {
+    const all = requests();
+    const others = all.filter((entry) => entry.refundId !== refundId);
+    if (others.length < all.length) writeRequests(others);
+  };
   // Remember each refund's invoiceId and instructions across reset/switch so a late submit(params, targetRefundId)
   // after a wallet prompt outlives a store reset can still persist the hand-over before calling options.submit.
   const knownRefunds = new Map<string, { invoiceId: string; instructions: RefundStart['instructions'] }>();
@@ -588,6 +720,9 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       const question = questionOf(error, invoiceId, params);
       return { error: errorOf(error), ...(question && { question }) };
     };
+
+    /** What the wallet sent for the refund on the page and Quasar has not recorded: another tab may be the one that knows. */
+    const sentFor = (refundId: string) => get().sentTransaction ?? keptRefundHandOver(refundId, storage);
 
     const follow = (refundId: string) => {
       stop();
@@ -753,6 +888,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       recheck: async () => {
         const asked = get().refund;
         if (!asked) return false;
+        set({ sentTransaction: sentFor(asked.id) });
         try {
           // Money that left for another refund of the invoice may have paid this one: Quasar hears of it before it is read
           for (const kept of keptForOthers(asked)) {
@@ -804,11 +940,15 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           }
           if (refund.status === 'submitted') {
             forgetTransaction(asked.id);
+            forgetRequests(asked.id);
             knownRefunds.delete(asked.id);
             set({ phase: 'confirming', refund, error: null, sentTransaction: null });
             follow(asked.id);
           } else if (refund.status === 'confirmed' || refund.status === 'failed' || refund.status === 'withdrawn') {
             forgetTransaction(asked.id);
+            // One that ended without its transaction, as taken back on another page, says nothing of what a wallet
+            // answered: its request may be open there still, and the refund asked for in its place has to know
+            if (refund.status === 'confirmed') forgetRequests(asked.id);
             knownRefunds.delete(asked.id);
             set({ phase: phaseOfEnded(refund.status), refund, error: null, sentTransaction: null });
           } else {
@@ -858,6 +998,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         try {
           const submitted = answerOf<Refund>(await options.submit(refundId, params));
           forgetTransaction(refundId);
+          forgetRequests(refundId);
           knownRefunds.delete(refundId);
           if (get().refund?.id === refundId) {
             set({ phase: 'confirming', refund: submitted, sentTransaction: null });
@@ -871,6 +1012,13 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
             knownRefunds.delete(refundId);
             if (get().refund?.id === refundId) {
               set({ phase: 'awaitingTransfer', error: refused, sentTransaction: null });
+              // Paid from elsewhere or taken back meanwhile, it takes no transaction: the page shows what became of it.
+              // Of one taken back, Quasar may have the transaction after all
+              await get().recheck();
+              const now = get();
+              if (now.refund?.id !== refundId) return false;
+              if (isSameHash(now.refund.txHash, params.txHash)) return true;
+              if (now.phase === 'awaitingTransfer') set({ error: refused });
             }
           } else if (get().refund?.id === refundId) {
             set({ phase: 'awaitingTransfer', error: refused });
@@ -878,6 +1026,48 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           return false;
         }
       },
+
+      walletAsked: () => {
+        const { refund } = get();
+        const at = Date.now();
+        const id = `${at.toString(36)}${Math.random().toString(36).slice(2)}`;
+        if (refund) writeRequests([...requests(), { id, refundId: refund.id, invoiceId: refund.invoiceId, at }]);
+        return { id, answered: () => writeRequests(requests().filter((entry) => entry.id !== id)) };
+      },
+
+      unansweredRequests: () => {
+        const { refund } = get();
+        return requests()
+          .filter(({ invoiceId }) => invoiceId === refund?.invoiceId)
+          .map(({ id, refundId }) => ({ id, refundId }));
+      },
+
+      withdraw: withdraw
+        ? async () => {
+            const { phase, refund, unansweredRequests } = get();
+            if (!refund || phase !== 'awaitingTransfer') return false;
+            if (unansweredRequests().some(({ refundId }) => refundId === refund.id)) return false;
+            const sentTransaction = sentFor(refund.id);
+            set({ error: null, sentTransaction });
+            if (sentTransaction) return false;
+            // The store may move to another refund meanwhile: nothing of this one is its business then
+            const held = () => get().refund?.id === refund.id;
+            try {
+              answerOf<Refund>(await withdraw(refund.id));
+            } catch (error) {
+              const told = errorOf(error);
+              // It may wait no more: sent from another tab, or taken back there, which is all that was wanted here
+              if (held() && isRefusal(told)) await get().recheck();
+              if (!held()) return false;
+              if (!isTakenBack(get().refund)) {
+                if (get().phase === 'awaitingTransfer') set({ error: told });
+                return false;
+              }
+            }
+            if (held()) get().reset();
+            return true;
+          }
+        : null,
 
       stopFollowing: stop,
 

@@ -590,6 +590,9 @@ export const itLabels: NovaPaymentsLabels = {
     failedUnmatchedNote:
       'Il trasferimento attende ancora il rimborso. Chiudi questa finestra: la sua riga indica cosa fare dopo.',
     notSent: 'Non inviato',
+    askedBeforeTitle: 'Controlla prima il wallet',
+    askedBefore:
+      "A un wallet è già stato chiesto di inviare un rimborso per questa fattura, ma questa pagina non sa com'è andata a finire. Se il wallet ha inviato il rimborso, registra la transazione. In caso contrario, rifiuta lì le richieste ancora aperte e invia il rimborso.",
     notEnough: '{symbol} insufficienti su {address}: contiene {balance}.',
     declined: 'Hai rifiutato la richiesta in {wallet}.',
     unsupported: '{wallet} non può inviare questo rimborso.',
@@ -622,6 +625,8 @@ export const itLabels: NovaPaymentsLabels = {
     notHandedOver:
       'Il rimborso è stato inviato, ma Quasar non ha ancora registrato la sua transazione. Invia di nuovo la transazione a Quasar: il rimborso non viene inviato due volte.',
     sentTitle: 'Rimborso inviato',
+    sentRefused:
+      "Il tuo wallet ha inviato questa transazione, ma Quasar non l'ha conteggiata per questo rimborso. Il denaro potrebbe aver raggiunto l'acquirente: controlla la transazione prima di inviare altro.",
     handOver: 'Invia di nuovo a Quasar',
     record: 'Registra rimborso',
     recordHint:

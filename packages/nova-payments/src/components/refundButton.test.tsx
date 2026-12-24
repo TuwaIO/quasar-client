@@ -57,6 +57,9 @@ const flowOf = (extra: Partial<RefundFlow> = {}): RefundFlow => ({
   question: null,
   askedWith: {},
   dropQuestion: vi.fn(),
+  back: null,
+  goingBack: false,
+  refusedTxKey: null,
   transfer: {
     family: 'eip155',
     chainId: 8453,
@@ -489,6 +492,70 @@ describe('RefundButton', () => {
     expect(flow.connect).toHaveBeenCalled();
   });
 
+  // The amount was asked for with "Continue": the steps after it could only send the refund or leave the window
+  describe('has a way back to what to refund', () => {
+    const steps = (flow: RefundFlow, extra: Props = {}) =>
+      render(RefundSteps, { flow, labels: defaultLabels, locale: 'en', close: vi.fn(), ...extra });
+    const backOf = (tree: unknown) =>
+      fixture
+        .ofType(tree, SecondaryButton)
+        .find((element) => element.props.children === defaultLabels.refund.movedBack);
+    const shown = (step: 'connect' | 'confirm', flow: Partial<RefundFlow>) => {
+      const all = flowOf({ step, ...(step === 'connect' && { wallet: null }), ...flow });
+      return step === 'connect' ? steps(all) : confirm(all);
+    };
+
+    it.each(['connect', 'confirm'] as const)('on the step "%s", where the refund can be taken back', (step) => {
+      const back = vi.fn(async () => undefined);
+      const button = backOf(shown(step, { back }));
+      expect(button?.props.disabled).toBeFalsy();
+      (button?.props.onClick as () => void)();
+      expect(back).toHaveBeenCalledOnce();
+      unmount();
+      expect(backOf(shown(step, { back: null }))).toBeUndefined();
+    });
+
+    it('and sends nothing while it goes back', () => {
+      const back = vi.fn(async () => undefined);
+      const tree = shown('confirm', { back, goingBack: true });
+      expect(backOf(tree)?.props.disabled).toBe(true);
+      expect(button(tree, PrimaryButton).props).toMatchObject({ disabled: true, busy: false });
+    });
+
+    // Continued from the page of the app, the window never had the step with the amount: it started with another one
+    it.each([
+      ['fiat_value', { mode: 'fiat_value', amount: '15.89', reason: 'Order cancelled' }],
+      ['exact_received', { mode: 'exact_received', amount: '15.89', reason: 'Order cancelled' }],
+    ])('with what a refund asked for elsewhere was asked for (%s)', async (mode, draft) => {
+      const back = vi.fn(async () => undefined);
+      const refund = { id: 'rf_1', mode, amount: '15.89', reason: 'Order cancelled' } as never;
+      const props = { defaultAmount: '20.00' };
+      const step = fixture.ofType(steps(flowOf({ back, refund }), props), ConfirmStep)[0] as ReactElement<Props>;
+      await (step.props.flow as RefundFlow).back?.();
+      expect(back).toHaveBeenCalledOnce();
+      const amount = fixture.ofType(steps(flowOf({ step: 'amount', refund: null }), props), AmountStep)[0];
+      expect((amount as ReactElement<Props>).props).toMatchObject({ draft, defaultAmount: '20.00' });
+    });
+
+    it('with what was typed in this window, whatever Quasar answered', async () => {
+      const typed = { mode: 'fiat_value', amount: '15.8', reason: '' };
+      const asked = fixture.ofType(steps(flowOf({ step: 'amount', refund: null })), AmountStep)[0];
+      ((asked as ReactElement<Props>).props.onDraft as (draft: object) => void)(typed);
+      const step = fixture.ofType(steps(flowOf({ back: vi.fn(async () => undefined) })), ConfirmStep)[0];
+      await ((step as ReactElement<Props>).props.flow as RefundFlow).back?.();
+      const again = fixture.ofType(steps(flowOf({ step: 'amount', refund: null })), AmountStep)[0];
+      expect((again as ReactElement<Props>).props.draft).toEqual(typed);
+    });
+
+    it('and says on each of them why Quasar did not take the refund back', () => {
+      for (const step of ['connect', 'confirm'] as const) {
+        const error = { code: 'request_failed', message: 'network' };
+        expect(textOf(shown(step, { back: vi.fn(), error }))).toContain(defaultLabels.refund.unreachable);
+        unmount();
+      }
+    });
+  });
+
   it('shows what goes where before the wallet asks, with the rows of the app', () => {
     const flow = flowOf({ fee: { amount: 12_000_000_000_000n, decimals: 18, symbol: 'ETH' } });
     const tree = confirm(flow, { details: <span>Frozen 7,950 units</span> });
@@ -537,6 +604,62 @@ describe('RefundButton', () => {
 
   // Opened again in another tab, a refund its wallet had sent said "Confirm the refund", without its hash or a word
   // that it was sent: the line that says so stood only in the window where handing it over failed
+  // Quasar refused the transaction of a transfer that had left: "Nothing was sent" asked for another one, and its hash was
+  // gone from the only page that knew it
+  describe('of a transfer that left and Quasar did not count', () => {
+    const HASH = '0x41be00000000009a07';
+    const window = (flow: Partial<RefundFlow>) =>
+      render(RefundSteps, {
+        flow: flowOf({ refusedTxKey: HASH, ...flow }),
+        labels: defaultLabels,
+        locale: 'en',
+        close: vi.fn(),
+        onRecord: vi.fn(),
+      });
+
+    it.each([
+      ['still waits', { step: 'confirm', error: { code: 'refund_not_submittable', message: '' } }],
+      [
+        'waits, with no wallet now',
+        { step: 'connect', wallet: null, error: { code: 'refund_not_waiting', message: '' } },
+      ],
+      ['was paid from another tab', { step: 'confirming', phase: 'confirming' }],
+      ['is confirmed with another transaction', { step: 'confirmed', phase: 'confirmed' }],
+      ['was taken back', { step: 'failed', phase: 'failed' }],
+    ] as const)('says that it left, with its hash, and offers to send no other: its refund %s', (_what, flow) => {
+      const tree = window(flow);
+      expect(button(tree, ScreenContent).props.title).toBe(defaultLabels.refund.sentTitle);
+      expect(textOf(tree)).toContain(defaultLabels.refund.sentRefused);
+      expect(textOf(tree)).not.toMatch(/nothing was sent/i);
+      expect(button(tree, ChainLink).props.hash).toBe(HASH);
+      const [main, ...others] = fixture.ofType(tree, PrimaryButton);
+      expect(main.props.children).toBe(defaultLabels.refund.close);
+      expect(others).toEqual([]);
+    });
+
+    it('but to the wallet it came from: it says why, and sends it again from another one', () => {
+      const flow = { step: 'confirm', error: { code: 'refund_from_buyer', message: '' } } as const;
+      expect(fixture.ofType(window(flow), ConfirmStep)).toHaveLength(1);
+      unmount();
+      const tree = confirm(flowOf({ refusedTxKey: HASH, ...flow }));
+      expect(textOf(tree)).toContain(defaultLabels.refund.failedFromBuyer);
+      expect(textOf(tree)).toContain(defaultLabels.refund.sendRefund);
+      expect(fixture.ofType(tree, ChainLink).map((link) => link.props.hash)).toContain(HASH);
+    });
+  });
+
+  // "Not sent" is what nobody knows here: the transfer may be on its way. Nor whether the wallet connected now is the one
+  // that was asked, so the text names none
+  it('sends the merchant to the wallet that was asked before, to record the refund or send it', () => {
+    const tree = confirm(flowOf({ problem: 'askedBefore' }), { onRecord: vi.fn() });
+    expect(button(tree, ScreenContent).props.title).toBe(defaultLabels.refund.askedBeforeTitle);
+    expect(textOf(tree)).toContain(defaultLabels.refund.askedBefore);
+    expect(defaultLabels.refund.askedBefore).not.toContain('{');
+    expect(textOf(tree)).not.toMatch(/not sent|nothing was sent/i);
+    expect(textOf(tree)).toContain(defaultLabels.refund.sendRefund);
+    expect(textOf(tree)).toContain('Record refund');
+  });
+
   it('says that a refund it holds the transaction of was sent, with its hash, before anything fails', () => {
     const tree = confirm(flowOf({ txKey: '0x41be00000000009a07' }));
     expect(button(tree, ScreenContent).props.title).toBe('Refund sent');

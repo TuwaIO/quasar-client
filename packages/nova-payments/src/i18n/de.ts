@@ -605,6 +605,9 @@ export const deLabels: NovaPaymentsLabels = {
     failedUnmatchedNote:
       'Der Transfer wartet weiter auf seine Erstattung. Schließen Sie dieses Fenster: In seiner Zeile steht, wie es weitergeht.',
     notSent: 'Nicht gesendet',
+    askedBeforeTitle: 'Prüfen Sie zuerst Ihr Wallet',
+    askedBefore:
+      'Ein Wallet wurde bereits gebeten, eine Erstattung für diese Rechnung zu senden, aber diese Seite weiß nicht, was daraus geworden ist. Wenn das Wallet die Erstattung gesendet hat, erfassen Sie die Transaktion. Wenn nicht, lehnen Sie dort noch offene Anfragen ab und senden Sie die Erstattung.',
     notEnough: 'Nicht genug {symbol} auf {address}: Das Guthaben beträgt {balance}.',
     declined: 'Sie haben die Anfrage in {wallet} abgelehnt.',
     unsupported: '{wallet} kann diese Erstattung nicht senden.',
@@ -640,6 +643,8 @@ export const deLabels: NovaPaymentsLabels = {
     notHandedOver:
       'Die Erstattung wurde gesendet, aber Quasar hat ihre Transaktion noch nicht erfasst. Senden Sie die Transaktion erneut an Quasar: Die Erstattung wird nicht doppelt gesendet.',
     sentTitle: 'Erstattung gesendet',
+    sentRefused:
+      'Ihr Wallet hat diese Transaktion gesendet, aber Quasar hat sie dieser Erstattung nicht zugeordnet. Das Geld kann den Käufer erreicht haben: Prüfen Sie die Transaktion, bevor Sie noch etwas senden.',
     handOver: 'Erneut an Quasar senden',
     record: 'Erstattung erfassen',
     recordHint:

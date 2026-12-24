@@ -155,7 +155,8 @@ export function RefundButton({ label, className, disabled, ...props }: RefundBut
  * The window of a refund from the merchant's wallet: what to refund (skipped with `params`), where it goes when Quasar
  * asks for that first, a wallet of the payment's network, the confirmation (what goes where, from which wallet with its
  * balance, the network fee, and the app's rows), the wallet's prompt, the transaction on its way, and the credit note,
- * where one comes. A refund the wallet did not send says why, offers to send it again and the app's "Record refund".
+ * where one comes. Until the wallet is asked, "Back" returns to what to refund where the store can take a refund back (its
+ * option `withdraw`). A refund the wallet did not send says why, offers to send it again and the app's "Record refund".
  * The refund goes on while the window is closed: the store follows it.
  *
  * Side effects: those of `useRefund` (the store's calls, wallet prompts, balance and fee reads, the Pulsar store).
@@ -207,9 +208,24 @@ export function RefundDialog({ open, onOpenChange, locale = 'en', onRefunded, ..
   );
 }
 
+/** What a refund was asked for with, for the step with the amount. */
+const draftOf = ({ mode, amount, reason }: Refund): RefundDraft => ({
+  mode: mode === 'exact_received' ? mode : 'fiat_value',
+  amount,
+  reason: reason ?? '',
+});
+
+/** The way back to what to refund, on the steps after it, where the refund asked for can be taken back. */
+const backAction = (flow: RefundFlow, text: NovaPaymentsLabels['refund']) =>
+  flow.back && (
+    <SecondaryButton disabled={flow.goingBack} onClick={() => void flow.back?.()}>
+      {text.movedBack}
+    </SecondaryButton>
+  );
+
 /** The step of a refund the window shows. @internal */
 export function RefundSteps({
-  flow,
+  flow: refundFlow,
   labels,
   locale,
   close,
@@ -232,6 +248,13 @@ export function RefundSteps({
   const text = labels.refund;
   // Asking replaces the amount step with a wait: after a refusal the step comes back with what was chosen and typed in it
   const [draft, setDraft] = useState<RefundDraft | null>(null);
+  // Nothing was typed here for a refund asked for elsewhere: it comes back with its own amount
+  const { back, refund } = refundFlow;
+  const takeBack = () => {
+    if (refund) setDraft((typed) => typed ?? draftOf(refund));
+    return back?.() ?? Promise.resolve();
+  };
+  const flow = { ...refundFlow, back: back && takeBack };
   // The same for what was answered, with the question it answers: another address may bring another question
   const [answered, setAnswered] = useState<{ question: RefundQuestion; answer: RefundAnswer } | null>(null);
   const values = {
@@ -254,6 +277,31 @@ export function RefundSteps({
       <FooterNote>{text.recordFailedHint}</FooterNote>
     </>
   );
+
+  // The money left the wallet, whatever Quasar says of the refund and whatever became of it: this window alone knows the
+  // hash. A transfer to the wallet it came from cost its fee: the step says so and sends the refund from another wallet
+  if (flow.refusedTxKey && flow.error?.code !== 'refund_from_buyer') {
+    return (
+      <>
+        <ScreenContent title={text.sentTitle}>
+          <DetailsCard>
+            <DetailRow name={text.transaction}>
+              <ChainLink
+                hash={flow.refusedTxKey}
+                explorerUrl={flow.transactionUrl(flow.refusedTxKey)}
+                labels={labels}
+              />
+            </DetailRow>
+          </DetailsCard>
+          <ScreenError>{text.sentRefused}</ScreenError>
+        </ScreenContent>
+        <ScreenFooter>
+          <PrimaryButton onClick={close}>{text.close}</PrimaryButton>
+          {recordAction}
+        </ScreenFooter>
+      </>
+    );
+  }
 
   // What Quasar asks first stands in place of the step that asked for the refund, until it is answered or left
   const { question } = flow;
@@ -331,6 +379,7 @@ export function RefundSteps({
             )}
             {flow.problem === 'noRecipient' && <ScreenError>{text.noRecipient}</ScreenError>}
             {!flow.canConnect && <ScreenError>{text.connectUnavailable}</ScreenError>}
+            {flow.error && <ScreenError>{refusalText(flow.error, text)}</ScreenError>}
           </ScreenContent>
           <ScreenFooter>
             {flow.canConnect && flow.problem !== 'noRecipient' && (
@@ -339,6 +388,7 @@ export function RefundSteps({
               </PrimaryButton>
             )}
             {recordAction}
+            {!savedHandOver && backAction(flow, text)}
           </ScreenFooter>
         </>
       );
@@ -521,7 +571,7 @@ const requestOf = (refund: Refund, askedWith: RefundFlow['askedWith']): RefundRe
 };
 
 /**
- * Asks for a refund after looking at what it would send: once asked for, it keeps its amount and nothing cancels it. A
+ * Asks for a refund after looking at what it would send: once asked for, it keeps its amount until it is taken back. A
  * refund that would send a noticeably different number of tokens than its amount took at the payment waits on a screen
  * of its own, and going on looks again, so the merchant never sends another number than the one read. Nothing is asked
  * for once the step is gone.
@@ -1150,22 +1200,26 @@ export function ConfirmStep({
     noRecipient: text.noRecipient,
     fromBuyer: text.failedFromBuyer,
     stillInWallet: formatLabel(labels.walletPrompt.stillWaiting, values),
+    askedBefore: text.askedBefore,
     unreachable: text.unreachable,
   };
   const notSent = Boolean(flow.problem);
+  // "Not sent" over a refund that may have left would have the merchant send it again
+  const problemTitle = flow.problem === 'askedBefore' ? text.askedBeforeTitle : text.notSent;
   // The wallet sent it and Quasar has not recorded it yet: hand the same transaction over again
   const handOver = Boolean(flow.txKey);
+  const sent = flow.txKey ?? flow.refusedTxKey;
   return (
     <>
       {/* A window that holds the transaction its wallet sent says so, wherever it was opened: in another tab the refund
           read "Confirm the refund", with no hash, until handing it over failed */}
-      <ScreenContent title={handOver ? text.sentTitle : notSent ? text.notSent : text.confirmTitle}>
+      <ScreenContent title={handOver ? text.sentTitle : notSent ? problemTitle : text.confirmTitle}>
         <DetailsCard>
           <DetailRow name={text.send}>{values.amount}</DetailRow>
           <DetailRow name={text.network}>{values.network}</DetailRow>
-          {flow.txKey && (
+          {sent && (
             <DetailRow name={text.transaction}>
-              <ChainLink hash={flow.txKey} explorerUrl={flow.transactionUrl(flow.txKey)} labels={labels} />
+              <ChainLink hash={sent} explorerUrl={flow.transactionUrl(sent)} labels={labels} />
             </DetailRow>
           )}
           {transfer && (
@@ -1193,7 +1247,7 @@ export function ConfirmStep({
           {details}
         </DetailsCard>
         {flow.problem && <ScreenError>{problems[flow.problem]}</ScreenError>}
-        {flow.problem && !['noRecipient', 'unreachable', 'stillInWallet'].includes(flow.problem) && (
+        {flow.problem && !['noRecipient', 'unreachable', 'stillInWallet', 'askedBefore'].includes(flow.problem) && (
           <FooterNote>{text.nothingSent}</FooterNote>
         )}
         {/* Why the button hands it over again; an error once handing it over failed */}
@@ -1211,11 +1265,11 @@ export function ConfirmStep({
       <ScreenFooter>
         {flow.problem !== 'noRecipient' &&
           (flow.wrongNetwork && !handOver ? (
-            <PrimaryButton onClick={() => void flow.switchNetwork()}>
+            <PrimaryButton disabled={flow.goingBack} onClick={() => void flow.switchNetwork()}>
               <CapsLabel label={text.switchTo} values={values} />
             </PrimaryButton>
           ) : (
-            <PrimaryButton busy={flow.sending} onClick={() => void flow.send()}>
+            <PrimaryButton busy={flow.sending} disabled={flow.goingBack} onClick={() => void flow.send()}>
               {handOver ? text.handOver : text.sendRefund}
             </PrimaryButton>
           ))}
@@ -1223,6 +1277,7 @@ export function ConfirmStep({
         {!notSent && !handOver && flow.wallet && (
           <SecondaryButton onClick={flow.connect}>{labels.pay.changeWallet}</SecondaryButton>
         )}
+        {backAction(flow, text)}
       </ScreenFooter>
     </>
   );

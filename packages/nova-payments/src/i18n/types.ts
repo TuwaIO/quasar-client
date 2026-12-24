@@ -1243,6 +1243,10 @@ export type NovaPaymentsLabels = {
     failedUnmatchedNote: string;
     /** Heading of a refund the wallet did not send (default: `Not sent`) */
     notSent: string;
+    /** The heading over `askedBefore`. */
+    askedBeforeTitle: string;
+    /** A wallet was asked by a tab that is gone, and nobody knows what came of it: under it stand `sendRefund` and `record`. */
+    askedBefore: string;
     /** The wallet holds too little; `{symbol}`, `{address}`, `{balance}` (default: `Not enough {symbol} on {address}: it holds {balance}.`) */
     notEnough: string;
     /** The merchant declined in the wallet; `{wallet}` (default: `You declined the request in {wallet}.`) */
@@ -1301,6 +1305,8 @@ export type NovaPaymentsLabels = {
     notHandedOver: string;
     /** Title of a refund its wallet sent and Quasar has not recorded yet, in any window that holds its transaction (default: `Refund sent`) */
     sentTitle: string;
+    /** Under `sentTitle` and the hash of a refund transaction Quasar refused: the money left the wallet all the same. */
+    sentRefused: string;
     /** Button that sends the transaction to Quasar again (default: `Send to Quasar again`) */
     handOver: string;
     /** Button of the other way: record a refund sent elsewhere (default: `Record refund`) */

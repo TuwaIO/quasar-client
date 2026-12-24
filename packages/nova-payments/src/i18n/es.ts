@@ -586,6 +586,9 @@ export const esLabels: NovaPaymentsLabels = {
     failedUnmatchedNote:
       'La transferencia sigue pendiente de devolución. Cierra esta ventana: su fila indica qué hacer a continuación.',
     notSent: 'No enviado',
+    askedBeforeTitle: 'Comprueba primero tu billetera',
+    askedBefore:
+      'Ya se pidió a una billetera que enviara un reembolso de esta factura, pero esta página no sabe qué pasó. Si la billetera envió el reembolso, registra la transacción. Si no, rechaza allí las solicitudes que sigan abiertas y envía el reembolso.',
     notEnough: 'No hay suficiente {symbol} en {address}: tiene {balance}.',
     declined: 'Rechazaste la solicitud en {wallet}.',
     unsupported: '{wallet} no puede enviar este reembolso.',
@@ -618,6 +621,8 @@ export const esLabels: NovaPaymentsLabels = {
     notHandedOver:
       'El reembolso se envió, pero Quasar aún no ha registrado su transacción. Envía la transacción a Quasar de nuevo: el reembolso no se envía dos veces.',
     sentTitle: 'Reembolso enviado',
+    sentRefused:
+      'Tu billetera envió esta transacción, pero Quasar no la contó para este reembolso. El dinero puede haber llegado al comprador: comprueba la transacción antes de enviar nada más.',
     handOver: 'Enviar a Quasar de nuevo',
     record: 'Registrar reembolso',
     recordHint:

@@ -135,11 +135,7 @@ export function usePayment({
   useEffect(() => {
     if (!invoiceId || openRequests.has(store)) return;
     const kept = keptBatchOf(invoiceId);
-    if (!kept) {
-      // Kept in the browser: a batch that no longer counts leaves it
-      forgetBatch(invoiceId);
-      return;
-    }
+    if (!kept) return;
     const paying = Promise.reject(
       new PaymentWalletError('sentUnconfirmed', 'The sponsored payment is not confirmed yet'),
     );

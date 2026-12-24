@@ -571,6 +571,9 @@ export const defaultLabels: NovaPaymentsLabels = {
     failedResendConfirmed: 'You confirmed that it did not leave your wallet: it can be sent again.',
     failedUnmatchedNote: 'The transfer still waits for its refund. Close this window: its row says what to do next.',
     notSent: 'Not sent',
+    askedBeforeTitle: 'Check your wallet first',
+    askedBefore:
+      'A wallet was already asked to send a refund for this invoice, and this page does not know what came of it. If the wallet sent the refund, record its transaction. If not, reject any request still open there and send the refund.',
     notEnough: 'Not enough {symbol} on {address}: it holds {balance}.',
     declined: 'You declined the request in {wallet}.',
     unsupported: "{wallet} can't send this refund.",
@@ -601,6 +604,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     notHandedOver:
       'The refund was sent, but Quasar has not recorded its transaction yet. Send the transaction to Quasar again: the refund is not sent twice.',
     sentTitle: 'Refund sent',
+    sentRefused:
+      'Your wallet sent this transaction, but Quasar did not count it for this refund. The money may have reached the buyer: check the transaction before you send anything else.',
     handOver: 'Send to Quasar again',
     record: 'Record refund',
     recordHint: 'Sent it another way? Record the refund with its transaction: Quasar checks it on-chain.',
