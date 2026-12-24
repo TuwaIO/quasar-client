@@ -20,7 +20,7 @@ import { inOneTab } from '../utils/oneTab';
 import { instructionsChainId } from '../utils/pay';
 import { refundRecipient, refundTransfer } from '../utils/refund';
 import { OPEN_REQUEST_MS } from '../utils/settlesWithin';
-import { walletErrorKind } from '../utils/walletErrors';
+import { isNamedByAdapter, type PaymentWalletErrorKind, walletErrorKind } from '../utils/walletErrors';
 import { useAsyncValue, useRereadValue } from './useAsyncValue';
 import { useConnectedWallet } from './useConnectedWallet';
 import { useNovaPayments } from './useNovaPayments';
@@ -50,9 +50,10 @@ export type RefundStep =
  * Why a refund was not sent: the wallet holds too little (`notEnough`), the merchant declined, the wallet cannot send
  * it or sent it on another network, it failed, Quasar does not know the payer (`noRecipient`), or Quasar did not answer when
  * the window looked again before asking the wallet (`unreachable`), the wallet is the one that paid and would only pay the
- * fee (`fromBuyer`), the request stays open in the wallet, as the merchant closed the wait for it or another tab of the
- * browser asked it (`stillInWallet`), or a wallet was asked by a tab that is gone, and nobody knows what came of it
- * (`askedBefore`: the merchant looks there, and the next {@link RefundFlow.send} asks it again).
+ * fee (`fromBuyer`), a request stays open in the wallet, as the merchant closed the wait for it, another tab of the
+ * browser asked it, or it has one already (`stillInWallet`), or a wallet was asked and nobody knows what came of it, as
+ * its tab is gone or it failed without a reason (`askedBefore`: the merchant looks there, and the next
+ * {@link RefundFlow.send} asks it again).
  */
 export type RefundProblem =
   | 'notEnough'
@@ -67,10 +68,10 @@ export type RefundProblem =
   | 'askedBefore';
 
 /** What the refund window says about a wallet that did not send: it has one text for a network, one for the rest. */
-function refundProblemOf(error: unknown): RefundProblem {
-  const kind = walletErrorKind(error);
+function refundProblemOf(kind: PaymentWalletErrorKind): RefundProblem {
   if (kind === 'switchFailed') return 'wrongNetwork';
-  if (kind === 'notAuthorized' || kind === 'alreadyPending' || kind === 'sentUnconfirmed') return 'failed';
+  if (kind === 'alreadyPending') return 'stillInWallet';
+  if (kind === 'notAuthorized' || kind === 'sentUnconfirmed') return 'failed';
   return kind;
 }
 
@@ -84,8 +85,7 @@ const askedWithParams = new WeakMap<RefundStore, string>();
 // A send, or the way back to what to refund: one of the two at a time
 const underWay = new WeakMap<RefundStore, { settled: Promise<void>; back: boolean }>();
 
-// The unanswered requests to a wallet that the merchant knows of: made through this store, or told about once. Kept with
-// the store too, whatever the window does
+// The unanswered requests to a wallet that the merchant was told of. Kept with the store too, whatever the window does
 const knownRequests = new WeakMap<RefundStore, Set<string>>();
 const knownRequestsOf = (store: RefundStore) => {
   const known = knownRequests.get(store) ?? new Set<string>();
@@ -338,7 +338,7 @@ export function useRefund({
       setStatus('switching');
       await adapter.switchChain(chainId!);
     } catch (error) {
-      setProblem(refundProblemOf(error));
+      setProblem(refundProblemOf(walletErrorKind(error)));
     } finally {
       setStatus('idle');
     }
@@ -381,8 +381,8 @@ export function useRefund({
       return;
     }
     if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
-    // A wallet was asked by a tab that is gone, and its hash with it if the merchant confirmed it later. Only they can see
-    // in the wallet what became of it: they are told once, and the next press sends the refund
+    // A wallet was asked by a tab that is gone, and its hash with it if the merchant confirmed it later, or it never answered
+    // this one. Only they can see in the wallet what became of it: they are told once, and the next press sends the refund
     const known = knownRequestsOf(store);
     const strange = store
       .getState()
@@ -401,7 +401,6 @@ export function useRefund({
       if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
       setStatus('wallet');
       asked = store.getState().walletAsked();
-      known.add(asked.id);
       const hash = await adapter.sendTransfer({
         instructions: transfer,
         account: wallet.address,
@@ -415,10 +414,15 @@ export function useRefund({
       await handedOver;
     } catch (error) {
       settle();
-      const failure = refundProblemOf(error);
-      // Of a failure the wallet gave no reason for, nobody knows whether anything was sent
-      if (failure !== 'failed') asked?.answered();
-      if (isCurrent()) setProblem(failure);
+      const kind = walletErrorKind(error);
+      // A wallet that failed without a reason may have sent the refund all the same: the merchant looks there before the
+      // next press asks it again
+      const unexplained = kind === 'sentUnconfirmed' || (kind === 'failed' && !isNamedByAdapter(error));
+      const unknown = unexplained ? asked : undefined;
+      if (!unknown) asked?.answered();
+      if (!isCurrent()) return;
+      if (unknown) known.add(unknown.id);
+      setProblem(unknown ? 'askedBefore' : refundProblemOf(kind));
     }
   };
 

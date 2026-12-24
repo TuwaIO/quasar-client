@@ -77,6 +77,18 @@ function clusterOf(chainId: string): SolanaClusterMoniker {
   return getCluster({ cluster: chainId }) as SolanaClusterMoniker;
 }
 
+/** What is read of the network before the wallet is asked: failed, it says that nothing was sent. */
+async function beforeTheWallet<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof PaymentWalletError) throw error;
+    throw new PaymentWalletError('failed', 'The network could not be read, so the wallet was not asked', {
+      cause: error,
+    });
+  }
+}
+
 const BLOCKHASH_NOT_FOUND = /blockhash ?not ?found/i;
 
 /**
@@ -226,9 +238,12 @@ export function paymentsSolanaAdapter({ rpcUrls }: PaymentsSolanaAdapterOptions 
       } catch (error) {
         throw new PaymentWalletError('unsupported', 'The wallet cannot send this transaction', { cause: error });
       }
-      const transfer = await transferInstructions(solana, signer);
-      // `confirmed` lives about a minute longer than the default, for a buyer who takes time in the wallet
-      const { value: blockhash } = await rpcOf(solana.chainId).getLatestBlockhash({ commitment: 'confirmed' }).send();
+      const { transfer, blockhash } = await beforeTheWallet(async () => {
+        const transfer = await transferInstructions(solana, signer);
+        // `confirmed` lives about a minute longer than the default, for a buyer who takes time in the wallet
+        const { value } = await rpcOf(solana.chainId).getLatestBlockhash({ commitment: 'confirmed' }).send();
+        return { transfer, blockhash: value };
+      });
       const message = pipe(
         createTransactionMessage({ version: 0 }),
         (draft) => setTransactionMessageFeePayerSigner(signer, draft),

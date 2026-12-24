@@ -182,6 +182,23 @@ describe('paymentsSolanaAdapter', () => {
     expect(transfer.accounts.map(({ address: key }) => key)).toEqual([PAYER, MERCHANT]);
   });
 
+  // Nobody can say so of an error of the wallet itself: it may have sent the transfer all the same
+  it('says that nothing was sent when the network does not answer before the wallet is asked', async () => {
+    const adapter = paymentsSolanaAdapter();
+    const silent = () => vi.fn(() => ({ send: () => Promise.reject(new Error('Failed to fetch')) }));
+    solana.rpc.getLatestBlockhash = silent();
+    const nothingSent = { name: 'PaymentWalletError', kind: 'failed' };
+    await expect(adapter.sendTransfer({ instructions: sol, account: PAYER, connection })).rejects.toMatchObject(
+      nothingSent,
+    );
+    solana.rpc.getAccountInfo = silent();
+    const unread = { ...usdc, token: PYUSD };
+    await expect(adapter.sendTransfer({ instructions: unread, account: PAYER, connection })).rejects.toMatchObject(
+      nothingSent,
+    );
+    expect(solana.signAndSend).not.toHaveBeenCalled();
+  });
+
   it('tells when the wallet sent on another Solana network: the blockhash of the payment is unknown there', async () => {
     const adapter = paymentsSolanaAdapter();
     // How wallets report it: the RPC error of their network, directly or as the cause

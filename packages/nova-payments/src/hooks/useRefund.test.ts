@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentsAdapter } from '../adapters/types';
 import type { CheckoutWallet } from '../utils/methods';
 import { OPEN_REQUEST_MS } from '../utils/settlesWithin';
+import { PaymentWalletError } from '../utils/walletErrors';
 
 vi.mock('react', async () => ({
   ...(await vi.importActual<object>('react')),
@@ -843,12 +844,72 @@ describe('useRefund', () => {
       await flow().send();
       expect(adapter.sendTransfer).toHaveBeenCalledOnce();
       await vi.advanceTimersByTimeAsync(1);
+      // It may stand open in the wallet all the same: they look there first
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+      expect(flow().problem).toBe('askedBefore');
       await flow().send();
       expect(adapter.sendTransfer).toHaveBeenCalledTimes(2);
       store.getState().reset();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // "The wallet did not send the refund. Try again" was said of a failure without a reason too: a wallet that lost its
+  // network may have sent it all the same, and the next press sent it twice
+  describe('when the wallet fails', () => {
+    const failing = async (error: unknown) => {
+      wallet = merchantWallet();
+      const context = setup();
+      vi.mocked(context.adapter.sendTransfer).mockRejectedValueOnce(error);
+      await context.flow().start({ mode: 'exact_received' });
+      await context.flow().send();
+      return context;
+    };
+
+    it.each([
+      ['it gave no reason', new Error('Failed to fetch')],
+      ['it sent and nobody saw what came of it', new PaymentWalletError('sentUnconfirmed', 'Not confirmed yet')],
+    ])('has the merchant look into it where %s, and sends the refund at the next press', async (_name, error) => {
+      const { adapter, flow, store } = await failing(error);
+      expect(flow()).toMatchObject({ step: 'confirm', problem: 'askedBefore', sending: false });
+      expect(store.getState().unansweredRequests()).toHaveLength(1);
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledTimes(2);
+      store.getState().reset();
+    });
+
+    it.each([
+      ['it may not ask the merchant', Object.assign(new Error('Not authorized'), { code: 4100 }), 'failed'],
+      ['it has another request open', Object.assign(new Error('Pending'), { code: -32002 }), 'stillInWallet'],
+      ['the adapter says so', new PaymentWalletError('failed', 'It expired in the wallet'), 'failed'],
+    ])('says that nothing was sent where %s', async (_name, error, problem) => {
+      const { flow, store } = await failing(error);
+      expect(flow()).toMatchObject({ step: 'confirm', problem });
+      expect(store.getState().unansweredRequests()).toEqual([]);
+    });
+
+    it('says so at the next press where the merchant had stopped waiting for it', async () => {
+      wallet = merchantWallet();
+      const { adapter, flow, store } = setup();
+      let fail: () => void = () => undefined;
+      vi.mocked(adapter.sendTransfer).mockImplementationOnce(
+        () => new Promise((_, reject) => (fail = () => reject(new Error('Failed to fetch')))),
+      );
+      await flow().start({ mode: 'exact_received' });
+      const asked = flow().send();
+      await tick();
+      flow().dismiss();
+      fail();
+      await asked;
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+      expect(flow().problem).toBe('askedBefore');
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledTimes(2);
+      store.getState().reset();
+    });
   });
 
   it.each([
@@ -958,7 +1019,7 @@ describe('useRefund', () => {
       vi.mocked(failed.adapter.sendTransfer).mockRejectedValue(new Error('Something else'));
       await failed.flow().start({ amount: '15.89' });
       await failed.flow().send();
-      expect(failed.flow()).toMatchObject({ step: 'confirm', problem: 'failed', back: null });
+      expect(failed.flow()).toMatchObject({ step: 'confirm', problem: 'askedBefore', back: null });
       wallet = { ...merchantWallet(), address: PAYER };
       expect(failed.flow()).toMatchObject({ step: 'confirm', problem: null, back: null });
     });

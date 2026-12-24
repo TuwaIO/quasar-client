@@ -138,3 +138,13 @@ export function walletErrorKind(error: unknown): PaymentWalletErrorKind {
   if (process.env.NODE_ENV === 'development') console.error('[nova-payments] The wallet failed:', error);
   return 'failed';
 }
+
+/**
+ * Whether the payments adapter named the failure ({@link PaymentWalletError}): it knows what became of the request. An
+ * error of the wallet that no code explains says nothing of that, as of a wallet that lost its network once it had sent.
+ *
+ * @internal
+ * @param error - What the request to the wallet failed with.
+ */
+export const isNamedByAdapter = (error: unknown): boolean =>
+  expandErrorChain(error).some((item) => item instanceof PaymentWalletError);

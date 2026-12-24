@@ -103,6 +103,9 @@ export interface PaymentsAdapter {
    * @param params - The quote's instructions, the sender, and the Satellite Connect connection of the wallet (the
    *   Solana adapter signs with its Wallet Standard account).
    * @returns The transaction hash (EVM) or signature (Solana).
+   * @throws PaymentWalletError when it knows why nothing was sent, also for what fails before the wallet is asked. After
+   *   any other error the wallet may have sent the transfer: the refund window has the merchant look there before it asks
+   *   again.
    */
   sendTransfer: (params: {
     instructions: PaymentInstructions;
