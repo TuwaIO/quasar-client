@@ -191,7 +191,8 @@ export interface RefundState {
    * takes along the hash the wallet gives later, and nobody else would know that the refund may have left.
    *
    * Side effects: `localStorage` under `quasar-sdk:refundRequests` ({@link RefundStoreOptions.handOverStorage}): the IDs
-   * of the request, the refund and the invoice, and when it was asked.
+   * of the request, the refund and the invoice, and when it was asked. An entry older than thirty days is removed the
+   * next time a refund store is created or reads it.
    *
    * @returns The ID of the request, and what to call once the wallet answered it: with a transaction handed to
    *   {@link RefundState.submit}, or with a refusal that says that nothing was sent. An error that does not say so is no
@@ -326,22 +327,39 @@ interface KeptRefundRequest extends UnansweredRefundRequest {
   at: number;
 }
 
-/** The requests kept in the storage; one older than thirty days, and what is no request, is skipped. */
+/** Whether what the storage holds is a request, asked no more than thirty days ago. */
+const isKeptRequest = (entry: Partial<KeptRefundRequest> | null): entry is KeptRefundRequest =>
+  Boolean(
+    entry &&
+    [entry.id, entry.refundId, entry.invoiceId].every((id) => typeof id === 'string') &&
+    typeof entry.at === 'number' &&
+    Date.now() - entry.at < REQUEST_KEPT_MS,
+  );
+
+/** Keeps the requests in the storage, or removes the entry with the last of them. Throws where the storage does. */
+function keepRequests(storage: CheckoutHandOverStorage | null, entries: KeptRefundRequest[]): void {
+  if (entries.length > 0) storage?.setItem(REQUESTS_KEY, JSON.stringify(entries));
+  else storage?.removeItem(REQUESTS_KEY);
+}
+
+/** The requests kept in the storage. One older than thirty days, and what is no request, goes from it as it is read. */
 function readKeptRequests(storage: CheckoutHandOverStorage | null): KeptRefundRequest[] {
+  let requests: KeptRefundRequest[] = [];
   try {
-    const kept: unknown = JSON.parse(storage?.getItem(REQUESTS_KEY) ?? '[]');
-    if (!Array.isArray(kept)) return [];
-    return kept.filter((entry: Partial<KeptRefundRequest> | null): entry is KeptRefundRequest =>
-      Boolean(
-        entry &&
-        [entry.id, entry.refundId, entry.invoiceId].every((id) => typeof id === 'string') &&
-        typeof entry.at === 'number' &&
-        Date.now() - entry.at < REQUEST_KEPT_MS,
-      ),
-    );
+    const text = storage?.getItem(REQUESTS_KEY) ?? null;
+    if (text === null) return requests;
+    let kept: unknown = null;
+    try {
+      kept = JSON.parse(text);
+    } catch {
+      // No list at all: it goes too
+    }
+    requests = Array.isArray(kept) ? kept.filter(isKeptRequest) : [];
+    if (!Array.isArray(kept) || requests.length < kept.length) keepRequests(storage, requests);
   } catch {
-    return [];
+    // A blocked or full storage: what was read of it counts
   }
+  return requests;
 }
 
 /** How long a submitted refund is read every `pollMs`. */
@@ -624,13 +642,14 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   const writeRequests = (entries: KeptRefundRequest[]) => {
     unkeptRequests = entries;
     try {
-      if (entries.length > 0) storage?.setItem(REQUESTS_KEY, JSON.stringify(entries));
-      else storage?.removeItem(REQUESTS_KEY);
+      keepRequests(storage, entries);
       if (storage) unkeptRequests = [];
     } catch {
       // They stay in memory
     }
   };
+  // One that nobody answers goes with the first store made after its thirty days, whether or not anything is refunded
+  readKeptRequests(storage);
   /** Forgets the requests to send a refund that ended, or whose transaction Quasar has. */
   const forgetRequests = (refundId: string) => {
     const all = requests();

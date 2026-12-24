@@ -960,6 +960,24 @@ describe('createRefundStore', () => {
       expect(store.getState().unansweredRequests()).toEqual([]);
     });
 
+    // Skipped alone, one that nobody answers lay in the browser until the next refund, past the thirty days it is kept for
+    it('is gone from the browser too once it is read after thirty days, by any refund store', () => {
+      const storage = browser();
+      const at = Date.now();
+      const kept = { id: 'b', refundId: 'ref_1', invoiceId: 'inv_1', at: at - 29 * 864e5 };
+      storage.items.set(KEY, JSON.stringify([{ ...kept, id: 'a', at: at - 30 * 864e5 }, kept, { id: 'c' }]));
+      const open = () =>
+        createRefundStore({ request: vi.fn(), submit: vi.fn(), get: vi.fn(), handOverStorage: storage });
+      open();
+      expect(JSON.parse(storage.items.get(KEY) ?? '')).toEqual([kept]);
+      storage.items.set(KEY, JSON.stringify([{ ...kept, at: at - 31 * 864e5 }]));
+      open();
+      expect(storage.items.has(KEY)).toBe(false);
+      storage.items.set(KEY, 'no JSON');
+      open();
+      expect(storage.items.has(KEY)).toBe(false);
+    });
+
     it('is kept in memory alone where the store keeps nothing in the browser, or the browser takes nothing', async () => {
       const full = {
         ...browser(),
