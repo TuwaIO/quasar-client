@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundQuestion
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:52](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L52)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:118](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L118)
 
 What Quasar asks before it prepares a refund (`refund_destination_required`): where the refund goes. It prepares none
 to a contract on its own, nor to one of several addresses a payment came from, nor to an address that a FinCEN
@@ -17,7 +17,7 @@ special measure or the app's own list names. Ask for the refund again with the m
 
 > `optional` **accounts?**: `number`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:71](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L71)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:137](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L137)
 
 How many addresses the payment came from in all, those Quasar does not name included, with `several_senders`.
 
@@ -27,7 +27,7 @@ How many addresses the payment came from in all, those Quasar does not name incl
 
 > `optional` **decimals?**: `number`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:75](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L75)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:141](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L141)
 
 The decimals of that asset.
 
@@ -37,7 +37,7 @@ The decimals of that asset.
 
 > `optional` **destination?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:82](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L82)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:148](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L148)
 
 The address the refund would go to, with the other two reasons.
 
@@ -47,7 +47,7 @@ The address the refund would go to, with the other two reasons.
 
 > **institutions**: `string`[]
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:89](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L89)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:155](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L155)
 
 The institutions the special measures name, each once.
 
@@ -57,7 +57,7 @@ The institutions the special measures name, each once.
 
 > **invoiceId**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:54](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L54)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:120](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L120)
 
 The invoice of the refund.
 
@@ -67,7 +67,7 @@ The invoice of the refund.
 
 > `optional` **listedAt?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:91](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L91)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:157](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L157)
 
 Since when the app's own list holds `destination`, where it does (ISO 8601), beside a special measure too.
 
@@ -77,7 +77,7 @@ Since when the app's own list holds `destination`, where it does (ISO 8601), bes
 
 > `optional` **mustBeWhole?**: `true`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:80](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L80)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:146](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L146)
 
 Whether the refund can only be of the whole payment (one on review, the overpaid excess), with `several_senders`:
 then the merchant cannot send a refund to each address.
@@ -88,7 +88,7 @@ then the merchant cannot send a refund to each address.
 
 > **params**: [`RefundParams`](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs)
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:56](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L56)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:122](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L122)
 
 What the refund was asked for with: the answer goes with the same.
 
@@ -98,7 +98,7 @@ What the refund was asked for with: the answer goes with the same.
 
 > **reason**: `"sender_is_contract"` \| `"several_senders"` \| `"special_measure"` \| `"merchant_list"` \| `"unknown"`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:65](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L65)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:131](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L131)
 
 Why Quasar asks: `sender_is_contract` (the payment came from a contract, such as a pool, a router or an exchange,
 and a refund sent back to it may be lost: the merchant asks the buyer for an address), `several_senders` (the
@@ -113,7 +113,7 @@ from holds the address). `unknown` is a reason this version of the package does 
 
 > **reasons**: `string`[]
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:87](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L87)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:153](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L153)
 
 What the merchant confirms to have the refund go to `destination` all the same (`confirmReasons` of
 [RefundParams](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs)): `fincen:<measure>`, `merchant:listed`. Empty where only another address answers.
@@ -124,7 +124,7 @@ What the merchant confirms to have the refund go to `destination` all the same (
 
 > `optional` **sender?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:67](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L67)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:133](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L133)
 
 The contract that sent the payment, with `sender_is_contract`.
 
@@ -134,7 +134,7 @@ The contract that sent the payment, with `sender_is_contract`.
 
 > `optional` **senders?**: [`RefundPayer`](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundpayer--docs)[]
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:69](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L69)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:135](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L135)
 
 The addresses the payment came from, the first to pay first, with `several_senders`: at most as many as Quasar names.
 
@@ -144,7 +144,7 @@ The addresses the payment came from, the first to pay first, with `several_sende
 
 > `optional` **symbol?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:73](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L73)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:139](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L139)
 
 The symbol of the asset of the amounts of `senders`, where there are any.
 
@@ -154,6 +154,6 @@ The symbol of the asset of the amounts of `senders`, where there are any.
 
 > `optional` **text?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:93](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L93)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:159](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L159)
 
 Why Quasar asks, in the reader's language, when the app said it: a window prefers it to its own words.

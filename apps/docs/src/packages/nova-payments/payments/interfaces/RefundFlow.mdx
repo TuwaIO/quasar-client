@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundFlow
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:107](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L107)
+Defined in: [nova-payments/src/hooks/useRefund.ts:123](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L123)
 
 What [useRefund](?path=/docs/packages-nova-payments-payments-functions-userefund--docs) returns.
 
@@ -14,7 +14,7 @@ What [useRefund](?path=/docs/packages-nova-payments-payments-functions-userefund
 
 > **addressUrl**: (`address`) => `string` \| `undefined`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:154](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L154)
+Defined in: [nova-payments/src/hooks/useRefund.ts:187](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L187)
 
 The explorer link of an address on the chain of the refund, when the chain has one.
 
@@ -34,7 +34,7 @@ The explorer link of an address on the chain of the refund, when the chain has o
 
 > **amount**: `string`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:138](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L138)
+Defined in: [nova-payments/src/hooks/useRefund.ts:154](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L154)
 
 The amount to send with its symbol.
 
@@ -44,9 +44,22 @@ The amount to send with its symbol.
 
 > **askedWith**: [`RefundParams`](?path=/docs/packages-quasar-sdk-server-interfaces-refundparams--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:130](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L130)
+Defined in: [nova-payments/src/hooks/useRefund.ts:146](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L146)
 
 What the refund was asked for with, the answer to a question included; `null` for a refund asked for elsewhere.
+
+***
+
+### back
+
+> **back**: (() => `Promise`\<`void`\>) \| `null`
+
+Defined in: [nova-payments/src/hooks/useRefund.ts:206](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L206)
+
+Takes the refund back and returns to what to refund (`withdraw` of the refund store): asked for, it keeps its amount
+until then. `null` where that is not possible: the app gave its store no `withdraw`; the window did not ask what to
+refund (`params`, the overpaid excess, a transfer tied to no invoice); the wallet sent it, still has its request, or
+failed without saying why, so it may have sent it.
 
 ***
 
@@ -54,7 +67,7 @@ What the refund was asked for with, the answer to a question included; `null` fo
 
 > **balance**: `bigint` \| `null` \| `undefined`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:144](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L144)
+Defined in: [nova-payments/src/hooks/useRefund.ts:160](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L160)
 
 What the wallet holds of the asset: `undefined` while read, `null` when unknown.
 
@@ -64,7 +77,7 @@ What the wallet holds of the asset: `undefined` while read, `null` when unknown.
 
 > **canConnect**: `boolean`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:156](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L156)
+Defined in: [nova-payments/src/hooks/useRefund.ts:189](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L189)
 
 Whether the page can connect a wallet.
 
@@ -74,7 +87,7 @@ Whether the page can connect a wallet.
 
 > **chainId**: `string` \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:134](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L134)
+Defined in: [nova-payments/src/hooks/useRefund.ts:150](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L150)
 
 The CAIP-2 chain of the payment.
 
@@ -84,7 +97,7 @@ The CAIP-2 chain of the payment.
 
 > **connect**: () => `void`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:168](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L168)
+Defined in: [nova-payments/src/hooks/useRefund.ts:210](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L210)
 
 Asks the merchant to connect a wallet of the payment's chain family.
 
@@ -98,7 +111,7 @@ Asks the merchant to connect a wallet of the payment's chain family.
 
 > **connecting**: `boolean`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:158](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L158)
+Defined in: [nova-payments/src/hooks/useRefund.ts:191](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L191)
 
 Whether the connect modal is open.
 
@@ -108,7 +121,7 @@ Whether the connect modal is open.
 
 > **dismiss**: () => `void`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:177](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L177)
+Defined in: [nova-payments/src/hooks/useRefund.ts:219](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L219)
 
 Closes the wait for the wallet. Its request stays open there: a transaction it sends later is still handed to Quasar, a
 refusal is not shown, and [RefundFlow.send](#send) asks it nothing more meanwhile.
@@ -123,7 +136,7 @@ refusal is not shown, and [RefundFlow.send](#send) asks it nothing more meanwhil
 
 > **dropQuestion**: () => `void`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:166](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L166)
+Defined in: [nova-payments/src/hooks/useRefund.ts:199](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L199)
 
 Leaves the question of Quasar unanswered: the step that asked for the refund shows again.
 
@@ -137,7 +150,7 @@ Leaves the question of Quasar unanswered: the step that asked for the refund sho
 
 > **error**: [`CheckoutError`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkouterror--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:122](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L122)
+Defined in: [nova-payments/src/hooks/useRefund.ts:138](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L138)
 
 Why the last request to Quasar failed.
 
@@ -147,9 +160,30 @@ Why the last request to Quasar failed.
 
 > **fee**: [`NativeFee`](?path=/docs/packages-nova-payments-payments-interfaces-nativefee--docs) \| `null` \| `undefined`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:146](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L146)
+Defined in: [nova-payments/src/hooks/useRefund.ts:162](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L162)
 
 The estimated network fee.
+
+***
+
+### foundTxKey
+
+> **foundTxKey**: `string` \| `null`
+
+Defined in: [nova-payments/src/hooks/useRefund.ts:177](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L177)
+
+With the problem `askedBefore`, a transaction Quasar found on the network that may be the answer to that request, else
+`null`: the refund left the wallet then, and sending it again pays the buyer twice.
+
+***
+
+### goingBack
+
+> **goingBack**: `boolean`
+
+Defined in: [nova-payments/src/hooks/useRefund.ts:208](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L208)
+
+Whether [RefundFlow.back](#back) is under way, from the press on: nothing is sent meanwhile.
 
 ***
 
@@ -157,9 +191,21 @@ The estimated network fee.
 
 > **network**: `string`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:136](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L136)
+Defined in: [nova-payments/src/hooks/useRefund.ts:152](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L152)
 
 The name of its network.
+
+***
+
+### otherRequest
+
+> **otherRequest**: `boolean`
+
+Defined in: [nova-payments/src/hooks/useRefund.ts:183](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L183)
+
+Whether another request to a wallet, for this refund or another one of its invoice, is still unanswered while this
+refund is on its way or confirmed: have the merchant refuse that one in the wallet, or the buyer may be paid twice. Not
+one for a refund that Quasar says still waits: that is another part of the invoice.
 
 ***
 
@@ -167,7 +213,7 @@ The name of its network.
 
 > **phase**: [`RefundPhase`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-refundphase--docs)
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:111](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L111)
+Defined in: [nova-payments/src/hooks/useRefund.ts:127](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L127)
 
 The refund store's phase.
 
@@ -177,7 +223,7 @@ The refund store's phase.
 
 > **preview**: (`request`) => `Promise`\<[`RefundPreview`](?path=/docs/packages-quasar-sdk-server-interfaces-refundpreview--docs) \| `"refused"` \| `null`\>
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:118](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L118)
+Defined in: [nova-payments/src/hooks/useRefund.ts:134](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L134)
 
 What a refund would send, before it is asked for: a requested refund keeps its amount until it is sent.
 
@@ -201,7 +247,7 @@ The preview; `null` when the store cannot show one; `refused` when Quasar would 
 
 > **problem**: [`RefundProblem`](?path=/docs/packages-nova-payments-payments-type-aliases-refundproblem--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:148](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L148)
+Defined in: [nova-payments/src/hooks/useRefund.ts:164](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L164)
 
 Why the refund was not sent, until the next try.
 
@@ -211,7 +257,7 @@ Why the refund was not sent, until the next try.
 
 > **question**: [`RefundQuestion`](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundquestion--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:128](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L128)
+Defined in: [nova-payments/src/hooks/useRefund.ts:144](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L144)
 
 What Quasar asks before it prepares a refund of this invoice, or `null`: where it goes (`RefundQuestion` of
 `@tuwaio/quasar-sdk/checkout`). Show it in place of the step that asked for the refund, and ask again with the
@@ -221,11 +267,23 @@ answer (`answerRefundQuestion`); it stays while Quasar refuses the answer for an
 
 ### refund
 
-> **refund**: [`Refund`](?path=/docs/packages-quasar-sdk-server-interfaces-refund--docs) \| `null`
+> **refund**: [`RefundWithRequests`](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundwithrequests--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:120](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L120)
+Defined in: [nova-payments/src/hooks/useRefund.ts:136](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L136)
 
 The refund, once asked for.
+
+***
+
+### refusedTxKey
+
+> **refusedTxKey**: `string` \| `null`
+
+Defined in: [nova-payments/src/hooks/useRefund.ts:172](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L172)
+
+The transaction the wallet sent for this refund and Quasar refused for good, until the window opens anew or another
+one is sent. The money left the wallet, and Quasar shows the transaction nowhere: tell its hash, and never that nothing
+was sent.
 
 ***
 
@@ -233,7 +291,7 @@ The refund, once asked for.
 
 > **send**: () => `Promise`\<`void`\>
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:172](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L172)
+Defined in: [nova-payments/src/hooks/useRefund.ts:214](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L214)
 
 Sends the refund from the wallet (switching its network first) and hands its transaction to Quasar.
 
@@ -247,7 +305,7 @@ Sends the refund from the wallet (switching its network first) and hands its tra
 
 > **sending**: `boolean`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:179](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L179)
+Defined in: [nova-payments/src/hooks/useRefund.ts:221](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L221)
 
 Whether a send is under way, from the press on: the button shows it, and another press sends nothing.
 
@@ -257,7 +315,7 @@ Whether a send is under way, from the press on: the button shows it, and another
 
 > **start**: (`params`) => `Promise`\<`void`\>
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:164](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L164)
+Defined in: [nova-payments/src/hooks/useRefund.ts:197](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L197)
 
 Asks Quasar for the refund.
 
@@ -279,7 +337,7 @@ Amount, mode and reason.
 
 > **step**: [`RefundStep`](?path=/docs/packages-nova-payments-payments-type-aliases-refundstep--docs)
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:109](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L109)
+Defined in: [nova-payments/src/hooks/useRefund.ts:125](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L125)
 
 Where the refund stands.
 
@@ -289,7 +347,7 @@ Where the refund stands.
 
 > **switchNetwork**: () => `Promise`\<`void`\>
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:170](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L170)
+Defined in: [nova-payments/src/hooks/useRefund.ts:212](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L212)
 
 Asks the EVM wallet to switch to the payment's network; sends nothing.
 
@@ -303,7 +361,7 @@ Asks the EVM wallet to switch to the payment's network; sends nothing.
 
 > **transactionUrl**: (`hash`) => `string` \| `undefined`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:152](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L152)
+Defined in: [nova-payments/src/hooks/useRefund.ts:185](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L185)
 
 The explorer link of a transaction of the refund, when the chain has one.
 
@@ -323,7 +381,7 @@ The explorer link of a transaction of the refund, when the chain has one.
 
 > **transfer**: [`PaymentInstructions`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-paymentinstructions--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:132](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L132)
+Defined in: [nova-payments/src/hooks/useRefund.ts:148](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L148)
 
 What the wallet sends, or `null` before the refund is asked for or without a payer.
 
@@ -333,7 +391,7 @@ What the wallet sends, or `null` before the refund is asked for or without a pay
 
 > **txKey**: `string` \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:150](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L150)
+Defined in: [nova-payments/src/hooks/useRefund.ts:166](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L166)
 
 The transaction the wallet sent; while Quasar has not recorded it, [RefundFlow.send](#send) hands it over again.
 
@@ -343,7 +401,7 @@ The transaction the wallet sent; while Quasar has not recorded it, [RefundFlow.s
 
 > **wallet**: [`CheckoutWallet`](?path=/docs/packages-nova-payments-payments-interfaces-checkoutwallet--docs) \| `null`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:140](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L140)
+Defined in: [nova-payments/src/hooks/useRefund.ts:156](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L156)
 
 The connected wallet, when it is of the payment's chain family.
 
@@ -353,6 +411,6 @@ The connected wallet, when it is of the payment's chain family.
 
 > **wrongNetwork**: `boolean`
 
-Defined in: [nova-payments/src/hooks/useRefund.ts:142](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L142)
+Defined in: [nova-payments/src/hooks/useRefund.ts:158](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useRefund.ts#L158)
 
 Whether the EVM wallet is on another network than the payment's: [RefundFlow.switchNetwork](#switchnetwork) first.

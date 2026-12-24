@@ -2195,6 +2195,18 @@ The box that confirms the refund to the address Quasar asks about (default: `Ref
 Why it asks: `sender_is_contract` (default: `This payment came from a contract (a pool, a router or an exchange),
 not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.`)
 
+#### askedBefore
+
+> **askedBefore**: `string`
+
+A wallet was asked by a tab that is gone, and nobody knows what came of it: under it stand `sendRefund` and `record`.
+
+#### askedBeforeTitle
+
+> **askedBeforeTitle**: `string`
+
+The heading over `askedBefore`.
+
 #### askListedSince
 
 > **askListedSince**: `string`
@@ -2607,6 +2619,13 @@ Heading of a refund the wallet did not send (default: `Not sent`)
 
 Heading while the network confirms it (default: `On its way`)
 
+#### otherRequest
+
+> **otherRequest**: `string`
+
+On the refund that is on its way or done: a wallet was asked before to send one for the same invoice, nobody saw it
+answer, and that request may be open still.
+
 #### pending
 
 > **pending**: `string`
@@ -2757,6 +2776,12 @@ Row: what is sent (default: `Send`)
 > **sendRefund**: `string`
 
 Button that sends the refund (default: `Send refund`)
+
+#### sentRefused
+
+> **sentRefused**: `string`
+
+Under `sentTitle` and the hash of a refund transaction Quasar refused: the money left the wallet all the same.
 
 #### sentTitle
 

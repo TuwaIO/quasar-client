@@ -1,0 +1,50 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Interfaces/UnansweredRefundRequest" />
+
+# UnansweredRefundRequest
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:31](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L31)
+
+A request to a wallet to send a refund that nobody saw answered ([RefundState.unansweredRequests](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#unansweredrequests)).
+
+## Properties
+
+### id
+
+> **id**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:33](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L33)
+
+The request, as [RefundState.walletAsked](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#walletasked) named it.
+
+***
+
+### refundId
+
+> **refundId**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:35](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L35)
+
+The refund it was asked to send.
+
+***
+
+### refundStatus?
+
+> `optional` **refundStatus?**: `"requested"` \| `"submitted"` \| `"confirmed"` \| `"failed"` \| `"withdrawn"`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:42](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L42)
+
+How that refund stands, where Quasar says it. One of another refund that still waits (`requested`) is in its place: the
+merchant refunds the invoice in parts.
+
+***
+
+### txHash?
+
+> `optional` **txHash?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:37](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L37)
+
+A transaction Quasar found on the network that may be its answer: the refund left then, and asking again pays twice.

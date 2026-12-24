@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { RefundWithRequests } from '../checkout';
 import { answerRefundQuestion, createRefundStore, keptRefundHandOver, refundAction } from '../checkout';
 import { QuasarSDKError } from '../core/errors';
 import type { Refund, RefundStart } from '../modules/payments/types';
 
-const refund = (status: Refund['status'], extra: Partial<Refund> = {}): Refund =>
-  ({ id: 'ref_1', object: 'refund', invoiceId: 'inv_1', status, amount: '10.00', ...extra }) as Refund;
+const refund = (status: Refund['status'], extra: Partial<RefundWithRequests> = {}): RefundWithRequests =>
+  ({ id: 'ref_1', object: 'refund', invoiceId: 'inv_1', status, amount: '10.00', ...extra }) as RefundWithRequests;
 
 const START: RefundStart = {
   refund: refund('requested'),
@@ -154,6 +155,7 @@ describe('createRefundStore', () => {
 
     it.each([
       ['stays kept, and no second refund is asked for, while its refund reads as a 404 that names no code', {}, false],
+      ['stays kept while its refund reads as a 404 of something else', { code: 'not_found' }, false],
       ['is dropped once Quasar says that its refund does not exist', { code: 'refund_not_found' }, true],
     ])('%s', async (_name, named, asked) => {
       const storage = memory();
@@ -950,6 +952,23 @@ describe('createRefundStore', () => {
       },
     );
 
+    // Of two requests the wallet answered one: the other can still send the refund a second time
+    it('is over alone with the transaction that names it, whether or not Quasar takes that one', async () => {
+      const storage = browser();
+      const no = vi.fn().mockRejectedValue(Object.assign(new Error('No'), { status: 409, code: 'refund_from_buyer' }));
+      for (const submit of [vi.fn().mockResolvedValue(refund('submitted')), no]) {
+        const store = await tab(storage, { submit });
+        const other = store.getState().walletAsked();
+        const { id } = store.getState().walletAsked();
+        await store.getState().submit({ txHash: '0xsent', from: '0xmerchant', requestId: id });
+        // Of a request made in this browser alone Quasar is told nothing
+        expect(submit).toHaveBeenLastCalledWith('ref_1', { txHash: '0xsent', from: '0xmerchant' });
+        expect(store.getState().unansweredRequests()).toEqual([{ id: other.id, refundId: 'ref_1' }]);
+        other.answered();
+        store.getState().reset();
+      }
+    });
+
     it('stays while Quasar does not take the transaction: another request may have sent it too', async () => {
       const store = await tab(browser(), {
         submit: vi.fn().mockRejectedValue(Object.assign(new Error('No'), { status: 409, code: 'refund_from_buyer' })),
@@ -1014,6 +1033,509 @@ describe('createRefundStore', () => {
         expect(store.getState().unansweredRequests()).toEqual([]);
       }
     });
+  });
+
+  // The browser knows of its own requests alone: a refund a closed tab had asked a phone to send was sent again from
+  // another computer, without a word
+  describe('a request to a wallet that Quasar is told of', () => {
+    const KEY = 'quasar-sdk:refundRequests';
+    const WALLET = '0xmerchant';
+    const refused = (status: number, code?: string, details?: Record<string, unknown>) =>
+      Object.assign(new Error(code ?? 'Not found'), { status, code, details });
+    const browser = () => {
+      const items = new Map<string, string>();
+      return {
+        items,
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+      };
+    };
+
+    /** Quasar, as far as these requests go: what it writes down of each, what it refuses, and what it says of a refund. */
+    const quasar = () => {
+      const refunds = new Map([['ref_1', refund('requested', { amountToSend: '10000000' })]]);
+      const events: { type: string; id?: string; refundId: string; from?: string; amount?: string }[] = [];
+      const open = () =>
+        events.filter(
+          (asked) =>
+            asked.type === 'asked' &&
+            !events.some(
+              ({ type, id, refundId }) =>
+                type !== 'asked' && refundId === asked.refundId && (id === asked.id || (type === 'submitted' && !id)),
+            ),
+        );
+      const requestsOf = (list: typeof events) =>
+        list.map(({ id }) => ({ id, at: '2026-12-25T10:00:00.000Z', actor: 'u' }));
+      const read = (refundId: string) => {
+        const row = refunds.get(refundId);
+        if (!row) throw refused(404, 'refund_not_found');
+        return {
+          ...row,
+          askedInWallet: requestsOf(open().filter((asked) => asked.refundId === refundId)),
+        } as RefundWithRequests;
+      };
+      const calls = {
+        askWallet: vi.fn<NonNullable<Parameters<typeof createRefundStore>[0]['askWallet']>>(
+          async (refundId, { id, seen, amount, from }) => {
+            const now = read(refundId);
+            if (now.status !== 'requested') throw refused(409, 'refund_not_waiting', { refund: now });
+            if (now.amountToSend !== amount) throw refused(409, 'refund_repriced', { refund: now });
+            const same = events.find((event) => event.type === 'asked' && event.id === id);
+            const over = same && (same.from !== from || same.amount !== amount || !open().includes(same));
+            if (over) throw refused(409, 'refund_request_used');
+            const strange = open().filter((asked) => asked.id !== id && !seen.includes(asked.id!));
+            if (strange.length > 0) {
+              const requests = strange.map((asked) => ({ ...requestsOf([asked])[0], refundId: asked.refundId }));
+              throw refused(409, 'refund_asked_before', { requests });
+            }
+            if (!same) events.push({ type: 'asked', id, refundId, from, amount });
+            return read(refundId);
+          },
+        ),
+        walletAnswered: vi.fn(async (refundId: string, id: string) => {
+          events.push({ type: 'answered', id, refundId });
+          return read(refundId);
+        }),
+        submit: vi.fn(async (refundId: string, params: { txHash: string; from: string; requestId?: string }) => {
+          const now = read(refundId);
+          if (now.status !== 'requested') throw refused(409, 'refund_not_submittable');
+          events.push({ type: 'submitted', id: params.requestId, refundId });
+          refunds.set(refundId, { ...refunds.get(refundId)!, status: 'submitted', txHash: params.txHash });
+          return read(refundId);
+        }),
+        get: vi.fn(async (refundId: string) => read(refundId)),
+      };
+      return { refunds, events, open, calls, asked: () => events.filter(({ type }) => type === 'asked') };
+    };
+    type Calls = Partial<Parameters<typeof createRefundStore>[0]>;
+    /** A window of one browser, on the refund of the invoice. */
+    const page = (calls: Calls, handOverStorage: ReturnType<typeof browser> = browser(), of = START) => {
+      const store = createRefundStore({
+        request: vi.fn(),
+        submit: vi.fn(),
+        get: vi.fn(),
+        withdraw: vi.fn(async () => refund('withdrawn')),
+        pollMs: 60_000,
+        handOverStorage,
+        ...calls,
+      });
+      store.getState().resume(of.refund, of.instructions);
+      return store;
+    };
+    /** Asks as a page does that told the merchant of the requests in `seen`. */
+    const ask = (store: ReturnType<typeof page>, seen: string[] = [], from = WALLET) =>
+      store.getState().askWallet!(from, seen);
+    const idOf = (asked: Awaited<ReturnType<typeof ask>>) => {
+      if (!asked || !('id' in asked)) throw new Error('The wallet was not to be asked');
+      return asked.id;
+    };
+
+    it('is nothing the store can do unless the app gave it the call', () => {
+      expect(page({}).getState().askWallet).toBeNull();
+    });
+
+    it('is written down once, with the wallet and what it is asked to send', async () => {
+      const { calls, asked } = quasar();
+      const store = page(calls);
+      const id = idOf(await ask(store));
+      expect(asked()).toEqual([{ type: 'asked', id, refundId: 'ref_1', from: WALLET, amount: '10000000' }]);
+      // The answer is the refund as it is now: nothing else is read between the button and the wallet
+      expect(calls.get).not.toHaveBeenCalled();
+      expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', error: null });
+      expect(store.getState().unansweredRequests()).toEqual([{ id, refundId: 'ref_1' }]);
+    });
+
+    it('is told to another browser, which asks its wallet once the merchant was told', async () => {
+      const { calls, asked } = quasar();
+      const first = idOf(await ask(page(calls)));
+      const elsewhere = page(calls);
+      expect(await ask(elsewhere)).toEqual({ askedBefore: [{ id: first, refundId: 'ref_1' }] });
+      expect(asked()).toHaveLength(1);
+      // Known from here on, also to the window that goes back to what to refund
+      expect(elsewhere.getState().unansweredRequests()).toEqual([{ id: first, refundId: 'ref_1' }]);
+      const second = idOf(await ask(elsewhere, [first]));
+      expect(asked().map(({ id }) => id)).toEqual([first, second]);
+      // Named by a refusal and by the refund, it is one request
+      expect(elsewhere.getState().unansweredRequests()).toEqual(
+        [first, second].map((id) => ({ id, refundId: 'ref_1' })),
+      );
+    });
+
+    it('is over everywhere once Quasar tells it no more, also in the browser that made it', async () => {
+      const { calls } = quasar();
+      const storage = browser();
+      const closed = await ask(page(calls, storage));
+      const here = page(calls, storage);
+      const elsewhere = page(calls);
+      await ask(elsewhere);
+      for (const store of [here, elsewhere]) expect(store.getState().unansweredRequests()).toHaveLength(1);
+      await calls.walletAnswered('ref_1', idOf(closed));
+      for (const store of [here, elsewhere]) {
+        expect(await store.getState().recheck()).toBe(true);
+        expect(store.getState().unansweredRequests()).toEqual([]);
+      }
+    });
+
+    it('is known to a page that had read the refund before it was made, with a transaction Quasar found for it', async () => {
+      const { calls } = quasar();
+      const before = { ...START, refund: refund('requested', { amountToSend: '10000000', askedInWallet: [] }) };
+      const elsewhere = page(calls, browser(), before);
+      const id = idOf(await ask(page(calls)));
+      const told = { id, refundId: 'ref_1', txHash: '0xfound', refundStatus: 'requested' };
+      const found = { ...told, at: '2026-12-25T10:00:00.000Z', actor: 'u' };
+      calls.askWallet.mockRejectedValueOnce(refused(409, 'refund_asked_before', { requests: [found, null, { id }] }));
+      expect(await ask(elsewhere)).toEqual({ askedBefore: [told] });
+      expect(elsewhere.getState().unansweredRequests()).toEqual([told]);
+      expect(await elsewhere.getState().withdraw?.()).toBe(false);
+    });
+
+    // Its refund was taken back, and the wallet can still send it beside the one asked for in its place
+    it('of another refund of the invoice is still told once this one is sent', async () => {
+      const of = quasar();
+      of.refunds.set('ref_2', refund('requested', { id: 'ref_2', amountToSend: '10000000' }));
+      const first = idOf(await ask(page(of.calls)));
+      of.refunds.set('ref_1', refund('withdrawn'));
+      const instead = page(of.calls, browser(), { ...START, refund: refund('requested', { id: 'ref_2' }) });
+      expect(await ask(instead)).toEqual({ askedBefore: [{ id: first, refundId: 'ref_1' }] });
+      const id = idOf(await ask(instead, [first]));
+      expect(await instead.getState().submit({ txHash: '0xsent', from: WALLET, requestId: id })).toBe(true);
+      expect(instead.getState().unansweredRequests()).toEqual([{ id: first, refundId: 'ref_1' }]);
+      instead.getState().reset();
+    });
+
+    it('asks one wallet of two administrators who press at the same moment', async () => {
+      const { calls, asked } = quasar();
+      const answers = await Promise.all([ask(page(calls)), ask(page(calls))]);
+      expect(answers.filter((answer) => answer && 'id' in answer)).toHaveLength(1);
+      expect(asked()).toHaveLength(1);
+    });
+
+    it('is over once the wallet refused it: another browser is told nothing', async () => {
+      const { calls, open } = quasar();
+      const store = page(calls);
+      const asked = await ask(store);
+      if (!asked || !('id' in asked)) throw new Error('The wallet was not to be asked');
+      asked.answered();
+      // At once on this page, whether or not Quasar heard of it
+      expect(store.getState().unansweredRequests()).toEqual([]);
+      await vi.waitFor(() => expect(open()).toEqual([]));
+      idOf(await ask(page(calls)));
+    });
+
+    it('does not hold the page while Quasar does not hear that the wallet refused', async () => {
+      const { calls } = quasar();
+      // No mock: one handles what it rejects with by itself
+      const walletAnswered = async () => {
+        throw new Error('No network');
+      };
+      const unhandled = vi.fn();
+      process.once('unhandledRejection', unhandled);
+      const store = page({ ...calls, walletAnswered });
+      const asked = await ask(store);
+      if (asked && 'id' in asked) asked.answered();
+      await new Promise((done) => setTimeout(done, 5));
+      process.off('unhandledRejection', unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', error: null });
+    });
+
+    // Both could leave: the second was sent on purpose, while the first is still open in the phone
+    it('is over with the transaction it answered, and leaves another one of the refund open', async () => {
+      const { calls, open } = quasar();
+      const first = idOf(await ask(page(calls)));
+      const store = page(calls);
+      const second = idOf(await ask(store, [first]));
+      expect(await store.getState().submit({ txHash: '0xsent', from: WALLET, requestId: second })).toBe(true);
+      expect(calls.submit).toHaveBeenLastCalledWith('ref_1', { txHash: '0xsent', from: WALLET, requestId: second });
+      expect(open().map(({ id }) => id)).toEqual([first]);
+      expect(store.getState()).toMatchObject({ phase: 'confirming' });
+      expect(store.getState().unansweredRequests()).toEqual([{ id: first, refundId: 'ref_1' }]);
+      store.getState().reset();
+    });
+
+    it('is named again by a page that hands over what the closed one sent', async () => {
+      const { calls, events } = quasar();
+      const storage = browser();
+      const closed = page({ ...calls, submit: vi.fn().mockRejectedValue(new Error('No network')) }, storage);
+      const id = idOf(await ask(closed));
+      expect(await closed.getState().submit({ txHash: '0xsent', from: WALLET, requestId: id })).toBe(false);
+      // Nothing more is kept of the transaction than before
+      expect(Object.keys(JSON.parse(storage.items.get('quasar-sdk:refundHandOvers')!)[0]).sort()).toEqual(
+        ['from', 'instructions', 'invoiceId', 'refundId', 'txHash'].sort(),
+      );
+      const reloaded = page(calls, storage);
+      expect(await reloaded.getState().submit(reloaded.getState().sentTransaction!)).toBe(true);
+      expect(events.at(-1)).toMatchObject({ type: 'submitted', id });
+      expect(storage.items.has(KEY)).toBe(false);
+      reloaded.getState().reset();
+    });
+
+    it('closes every request of the refund when its transaction came another way', async () => {
+      const { calls, open } = quasar();
+      await ask(page(calls));
+      const store = page(calls);
+      expect(await store.getState().submit({ txHash: '0xtyped', from: WALLET })).toBe(true);
+      expect(calls.submit).toHaveBeenLastCalledWith('ref_1', { txHash: '0xtyped', from: WALLET });
+      expect(open()).toEqual([]);
+      expect(store.getState().unansweredRequests()).toEqual([]);
+      store.getState().reset();
+    });
+
+    it('keeps its refund from being taken back in any browser', async () => {
+      const { calls } = quasar();
+      await ask(page(calls));
+      const elsewhere = page(calls);
+      await ask(elsewhere);
+      expect(await elsewhere.getState().withdraw?.()).toBe(false);
+    });
+
+    describe('when Quasar did not answer', () => {
+      const lost = (of: ReturnType<typeof quasar>, { heard }: { heard: boolean }) =>
+        vi.fn(async (...args: Parameters<typeof of.calls.askWallet>) => {
+          if (heard) await of.calls.askWallet(...args);
+          throw new Error('No network');
+        });
+
+      it.each([true, false])(
+        'asks no wallet, and says the same request once more on the next press (heard: %s)',
+        async (heard) => {
+          const of = quasar();
+          const calls = { ...of.calls, askWallet: lost(of, { heard }) as (typeof of.calls)['askWallet'] };
+          const store = page(calls);
+          expect(await ask(store)).toBeNull();
+          expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', error: { code: 'request_failed' } });
+          const [[, { id }]] = calls.askWallet.mock.calls;
+          calls.askWallet.mockImplementation(of.calls.askWallet);
+          // Under a new ID Quasar would warn the merchant of a request no wallet ever saw
+          expect(idOf(await ask(store))).toBe(id);
+          expect(of.asked()).toHaveLength(1);
+          expect(store.getState().error).toBeNull();
+        },
+      );
+
+      it('is refused as anew when the refund was sent from elsewhere meanwhile', async () => {
+        const of = quasar();
+        const calls = { ...of.calls, askWallet: lost(of, { heard: true }) as (typeof of.calls)['askWallet'] };
+        const store = page(calls);
+        await ask(store);
+        const [first] = of.asked();
+        const elsewhere = page(of.calls);
+        const second = idOf(await ask(elsewhere, [first.id!]));
+        await elsewhere.getState().submit({ txHash: '0xother', from: WALLET, requestId: second });
+        elsewhere.getState().reset();
+        calls.askWallet.mockImplementation(of.calls.askWallet);
+        expect(await ask(store)).toBeNull();
+        expect(store.getState()).toMatchObject({ phase: 'confirming', refund: { txHash: '0xother' }, error: null });
+        // No wallet has the request of this page: nobody is told to refuse it there
+        expect(store.getState().unansweredRequests()).toEqual([]);
+        await vi.waitFor(() => expect(of.open()).toEqual([]));
+        store.getState().reset();
+      });
+
+      it('says that no wallet was asked when the page left the refund meanwhile', async () => {
+        const of = quasar();
+        const calls = { ...of.calls, askWallet: lost(of, { heard: true }) as (typeof of.calls)['askWallet'] };
+        const store = page(calls);
+        const asking = ask(store);
+        store.getState().reset();
+        expect(await asking).toBeNull();
+        await vi.waitFor(() => expect(of.calls.walletAnswered).toHaveBeenCalledOnce());
+        expect(of.open()).toEqual([]);
+      });
+
+      it('says of a request another browser made meanwhile, and keeps its own for the next press', async () => {
+        const of = quasar();
+        const calls = { ...of.calls, askWallet: lost(of, { heard: true }) as (typeof of.calls)['askWallet'] };
+        const store = page(calls);
+        await ask(store);
+        const [own] = of.asked();
+        const other = idOf(await ask(page(of.calls), [own.id!]));
+        calls.askWallet.mockImplementation(of.calls.askWallet);
+        expect(await ask(store)).toEqual({ askedBefore: [{ id: other, refundId: 'ref_1' }] });
+        expect(idOf(await ask(store, [other]))).toBe(own.id);
+        expect(of.asked()).toHaveLength(2);
+      });
+
+      // The search of Quasar would look for a transfer from the wallet of the first request
+      it('closes the request no wallet saw when another wallet or another amount is asked next', async () => {
+        const of = quasar();
+        const calls = { ...of.calls, askWallet: lost(of, { heard: true }) as (typeof of.calls)['askWallet'] };
+        const store = page(calls);
+        await ask(store);
+        const [first] = of.asked();
+        calls.askWallet.mockImplementation(of.calls.askWallet);
+        const second = idOf(await ask(store, [first.id!], '0xanother'));
+        expect(second).not.toBe(first.id);
+        expect(of.asked().at(-1)).toMatchObject({ id: second, from: '0xanother' });
+        await vi.waitFor(() => expect(of.open().map(({ id }) => id)).toEqual([second]));
+      });
+    });
+
+    it('takes another ID where Quasar has an answer to this one already, in the same press', async () => {
+      const of = quasar();
+      let first = true;
+      const askWallet = vi.fn(async (...args: Parameters<typeof of.calls.askWallet>) => {
+        if (!first) return of.calls.askWallet(...args);
+        first = false;
+        throw refused(409, 'refund_request_used');
+      });
+      const id = idOf(await ask(page({ ...of.calls, askWallet })));
+      const [[, { id: used }]] = askWallet.mock.calls;
+      expect(id).not.toBe(used);
+      expect(of.asked().map((asked) => asked.id)).toEqual([id]);
+      // Never for ever: an engine that takes none is told as a refusal
+      const never = page({ ...of.calls, askWallet: vi.fn().mockRejectedValue(refused(409, 'refund_request_used')) });
+      expect(await ask(never)).toBeNull();
+      expect(never.getState().error).toMatchObject({ code: 'refund_request_used' });
+    });
+
+    it('asks no wallet for an amount Quasar priced again, and shows the new one', async () => {
+      const { calls, refunds, asked } = quasar();
+      refunds.set('ref_1', refund('requested', { amountToSend: '9000000' }));
+      const store = page(calls);
+      expect(await ask(store)).toBeNull();
+      expect(store.getState()).toMatchObject({
+        phase: 'awaitingTransfer',
+        error: { code: 'refund_repriced' },
+        instructions: { amount: '9000000' },
+      });
+      expect(asked()).toEqual([]);
+      idOf(await ask(store));
+      expect(asked()).toMatchObject([{ amount: '9000000' }]);
+      // Quasar wrote nothing of the first one down
+      expect(calls.walletAnswered).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['withdrawn', 'failed'],
+      ['submitted', 'confirming'],
+      ['confirmed', 'confirmed'],
+    ] as const)('asks no wallet for a refund that is %s, and shows it', async (status, phase) => {
+      const { calls, refunds, asked } = quasar();
+      refunds.set('ref_1', refund(status));
+      const store = page(calls);
+      expect(await ask(store)).toBeNull();
+      expect(store.getState()).toMatchObject({ phase, refund: { status }, error: null });
+      expect(asked()).toEqual([]);
+      store.getState().reset();
+    });
+
+    it.each(['refund_not_waiting', 'refund_repriced'])('reads the refund where %s does not show it', async (code) => {
+      const { calls } = quasar();
+      calls.get.mockResolvedValue(refund('requested', { amountToSend: '9000000', askedInWallet: [] }));
+      const store = page({ ...calls, askWallet: vi.fn().mockRejectedValue(refused(409, code)) });
+      expect(await ask(store)).toBeNull();
+      expect(store.getState()).toMatchObject({
+        instructions: { amount: '9000000' },
+        error: { code: 'refund_repriced' },
+      });
+    });
+
+    it('says why Quasar keeps the wallet from being asked, and asks it nothing', async () => {
+      const { calls } = quasar();
+      const store = page({ ...calls, askWallet: vi.fn().mockRejectedValue(refused(409, 'refund_operation_open')) });
+      expect(await ask(store)).toBeNull();
+      expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', error: { code: 'refund_operation_open' } });
+    });
+
+    it('hands over what a wallet sent before, and asks no wallet then', async () => {
+      const { calls, asked } = quasar();
+      const storage = browser();
+      const sent = { txHash: '0xsent', from: WALLET };
+      const closed = page({ submit: vi.fn().mockRejectedValue(new Error('No network')) }, storage);
+      const store = page(calls, storage);
+      await closed.getState().submit(sent);
+      expect(await ask(store)).toBeNull();
+      expect(store.getState().sentTransaction).toEqual(sent);
+      expect(asked()).toEqual([]);
+    });
+
+    it('leaves alone a refund the store took meanwhile, and tells Quasar that no wallet was asked', async () => {
+      const { calls, open } = quasar();
+      const store = page(calls);
+      const asking = ask(store);
+      store.getState().reset();
+      expect(await asking).toBeNull();
+      expect(store.getState()).toMatchObject({ phase: 'idle', refund: null });
+      await vi.waitFor(() => expect(open()).toEqual([]));
+    });
+
+    describe('where Quasar does not know of such requests yet', () => {
+      // A dashboard refuses an action that is not on its list with a code of its own, and an engine a path it lacks with none
+      it.each([undefined, 'not_found'])(
+        'asks as before, and keeps the request in this browser (code: %s)',
+        async (code) => {
+          const storage = browser();
+          const strict = vi.fn(async (_id: string, params: object) => {
+            if ('requestId' in params) throw refused(400, 'invalid_request');
+            return refund('submitted');
+          });
+          const old = {
+            askWallet: vi.fn().mockRejectedValue(refused(404, code)),
+            walletAnswered: vi.fn(),
+            submit: strict,
+            get: vi.fn().mockResolvedValue(refund('requested')),
+          };
+          const store = page(old, storage);
+          const id = idOf(await ask(store));
+          // Read again first, as nothing else says that the refund still waits
+          expect(old.get).toHaveBeenCalledTimes(1);
+          expect(store.getState().error).toBeNull();
+          expect(JSON.parse(storage.items.get(KEY)!)).toMatchObject([{ id, refundId: 'ref_1' }]);
+          const next = page(old, storage);
+          expect(await ask(next)).toEqual({ askedBefore: [{ id, refundId: 'ref_1' }] });
+          expect(await store.getState().submit({ txHash: '0xsent', from: WALLET, requestId: id })).toBe(true);
+          expect(strict).toHaveBeenLastCalledWith('ref_1', { txHash: '0xsent', from: WALLET });
+          expect(storage.items.has(KEY)).toBe(false);
+          store.getState().reset();
+        },
+      );
+
+      it('asks no wallet when the refund cannot be read either', async () => {
+        const storage = browser();
+        const store = page(
+          { askWallet: vi.fn().mockRejectedValue(refused(404)), get: vi.fn().mockRejectedValue(new Error('No')) },
+          storage,
+        );
+        expect(await ask(store)).toBeNull();
+        expect(store.getState().error).toMatchObject({ code: 'request_failed' });
+        expect(storage.items.has(KEY)).toBe(false);
+      });
+
+      it('takes a refund Quasar does not have for that, and not for an older Quasar', async () => {
+        const get = vi.fn();
+        const store = page({ askWallet: vi.fn().mockRejectedValue(refused(404, 'refund_not_found')), get });
+        expect(await ask(store)).toBeNull();
+        expect(store.getState().error).toMatchObject({ code: 'refund_not_found' });
+        expect(get).not.toHaveBeenCalled();
+      });
+
+      // Refused for the ID alone, the hash of money that had left was forgotten with the refusal
+      it('hands the transaction over without its request when Quasar went back to such a version meanwhile', async () => {
+        const { calls } = quasar();
+        const submit = vi.fn(async (_id: string, params: object) => {
+          if ('requestId' in params) throw refused(400, 'invalid_request');
+          return refund('submitted');
+        });
+        const store = page({ ...calls, submit });
+        const id = idOf(await ask(store));
+        expect(await store.getState().submit({ txHash: '0xsent', from: WALLET, requestId: id })).toBe(true);
+        expect(submit.mock.calls.map(([, params]) => 'requestId' in params)).toEqual([true, false]);
+        store.getState().reset();
+      });
+    });
+  });
+
+  // A dashboard answers an action it does not know with a 404 and a code of its own: the hash went with the refusal
+  it('keeps what a wallet sent while a 404 does not say that the refund is gone', async () => {
+    const answer = (code?: string) => vi.fn().mockRejectedValue(Object.assign(new Error('No'), { status: 404, code }));
+    for (const code of [undefined, 'not_found']) {
+      const store = createRefundStore({ request: vi.fn(), submit: answer(code), get: vi.fn(), handOverStorage: null });
+      store.getState().resume(START.refund, START.instructions);
+      expect(await store.getState().submit({ txHash: '0xsent', from: '0xmerchant' })).toBe(false);
+      expect(store.getState().sentTransaction, code).toMatchObject({ txHash: '0xsent' });
+    }
   });
 
   // A refund asked for holds its amount until it goes out: a window without this left the merchant with the amount they typed
