@@ -81,6 +81,8 @@ const flowOf = (question: RefundQuestion | null, extra: Partial<RefundFlow> = {}
   back: null,
   goingBack: false,
   refusedTxKey: null,
+  foundTxKey: null,
+  otherRequest: false,
   refund: null,
   error: question ? { code: 'refund_destination_required', message: 'Say where it goes' } : null,
   transfer: null,

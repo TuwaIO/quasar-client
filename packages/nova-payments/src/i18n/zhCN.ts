@@ -533,6 +533,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     askedBeforeTitle: '请先查看钱包',
     askedBefore:
       '已有钱包收到发送此发票退款的请求，但本页面不知道结果如何。如果钱包已发送退款，请登记其交易。如果没有，请在钱包中拒绝仍在等待的请求，然后发送退款。',
+    otherRequest:
+      '您的钱包或其他钱包中可能还有另一个发送此发票退款的请求在等待。请在该钱包中拒绝它：如果它也被确认，买方可能会收到两次款项。',
     notEnough: '{address} 上的 {symbol} 不足：余额为 {balance}。',
     declined: '您在 {wallet} 中拒绝了请求。',
     unsupported: '{wallet} 无法发送此退款。',

@@ -608,6 +608,8 @@ export const deLabels: NovaPaymentsLabels = {
     askedBeforeTitle: 'Prüfen Sie zuerst Ihr Wallet',
     askedBefore:
       'Ein Wallet wurde bereits gebeten, eine Erstattung für diese Rechnung zu senden, aber diese Seite weiß nicht, was daraus geworden ist. Wenn das Wallet die Erstattung gesendet hat, erfassen Sie die Transaktion. Wenn nicht, lehnen Sie dort noch offene Anfragen ab und senden Sie die Erstattung.',
+    otherRequest:
+      'In Ihrem oder einem anderen Wallet ist möglicherweise noch eine weitere Anfrage offen, eine Erstattung für diese Rechnung zu senden. Lehnen Sie sie dort ab: Wird auch sie bestätigt, erhält der Käufer das Geld möglicherweise doppelt.',
     notEnough: 'Nicht genug {symbol} auf {address}: Das Guthaben beträgt {balance}.',
     declined: 'Sie haben die Anfrage in {wallet} abgelehnt.',
     unsupported: '{wallet} kann diese Erstattung nicht senden.',

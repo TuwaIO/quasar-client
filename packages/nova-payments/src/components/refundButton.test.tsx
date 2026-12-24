@@ -60,6 +60,8 @@ const flowOf = (extra: Partial<RefundFlow> = {}): RefundFlow => ({
   back: null,
   goingBack: false,
   refusedTxKey: null,
+  foundTxKey: null,
+  otherRequest: false,
   transfer: {
     family: 'eip155',
     chainId: 8453,
@@ -658,6 +660,26 @@ describe('RefundButton', () => {
     expect(textOf(tree)).not.toMatch(/not sent|nothing was sent/i);
     expect(textOf(tree)).toContain(defaultLabels.refund.sendRefund);
     expect(textOf(tree)).toContain('Record refund');
+  });
+
+  it('shows them the transaction Quasar found for that request', () => {
+    const tree = confirm(flowOf({ problem: 'askedBefore', foundTxKey: '0x41be00000000009a07' }));
+    expect(fixture.ofType(tree, ChainLink).map((link) => (link.props as Props).hash)).toContain('0x41be00000000009a07');
+    // Quasar saw it on the network, and nobody has said that it is this refund
+    expect(button(tree, ScreenContent).props.title).toBe(defaultLabels.refund.askedBeforeTitle);
+  });
+
+  // The other one stands in a phone still: confirmed there after this refund went out, it pays the buyer twice
+  it.each(['confirming', 'confirmed'] as const)('says to refuse another request once the refund is %s', (step) => {
+    const words = defaultLabels.refund.otherRequest;
+    const shown = (otherRequest: boolean) => {
+      const flow = flowOf({ step, phase: step, otherRequest });
+      const tree = render(RefundSteps, { flow, labels: defaultLabels, locale: 'en', close: vi.fn() });
+      unmount();
+      return textOf(tree);
+    };
+    expect(shown(true)).toContain(words);
+    expect(shown(false)).not.toContain(words);
   });
 
   it('says that a refund it holds the transaction of was sent, with its hash, before anything fails', () => {

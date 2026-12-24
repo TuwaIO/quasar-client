@@ -593,6 +593,8 @@ export const itLabels: NovaPaymentsLabels = {
     askedBeforeTitle: 'Controlla prima il wallet',
     askedBefore:
       "A un wallet è già stato chiesto di inviare un rimborso per questa fattura, ma questa pagina non sa com'è andata a finire. Se il wallet ha inviato il rimborso, registra la transazione. In caso contrario, rifiuta lì le richieste ancora aperte e invia il rimborso.",
+    otherRequest:
+      "Nel tuo wallet o in un altro potrebbe essere ancora aperta un'altra richiesta di inviare un rimborso per questa fattura. Rifiutala lì: se viene confermata anche quella, l'acquirente potrebbe ricevere il denaro due volte.",
     notEnough: '{symbol} insufficienti su {address}: contiene {balance}.',
     declined: 'Hai rifiutato la richiesta in {wallet}.',
     unsupported: '{wallet} non può inviare questo rimborso.',

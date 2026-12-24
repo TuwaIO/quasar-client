@@ -1,13 +1,14 @@
 import { isSameAddress } from '@tuwaio/orbit-core';
 import type { RefundPreview } from '@tuwaio/quasar-sdk';
 import type {
+  AskedWallet,
   CheckoutError,
   PaymentInstructions,
   RefundPhase,
   RefundQuestion,
   RefundState,
   RefundStore,
-  SentRefundTransaction,
+  RefundSubmission,
 } from '@tuwaio/quasar-sdk/checkout';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -169,6 +170,17 @@ export interface RefundFlow {
    * was sent.
    */
   refusedTxKey: string | null;
+  /**
+   * With the problem `askedBefore`, a transaction Quasar found on the network that may be the answer to that request, else
+   * `null`: the refund left the wallet then, and sending it again pays the buyer twice.
+   */
+  foundTxKey: string | null;
+  /**
+   * Whether another request to a wallet, for this refund or another one of its invoice, is still unanswered while this
+   * refund is on its way or confirmed: have the merchant refuse that one in the wallet, or the buyer may be paid twice. Not
+   * one for a refund that Quasar says still waits: that is another part of the invoice.
+   */
+  otherRequest: boolean;
   /** The explorer link of a transaction of the refund, when the chain has one. */
   transactionUrl: (hash: string) => string | undefined;
   /** The explorer link of an address on the chain of the refund, when the chain has one. */
@@ -214,8 +226,9 @@ export interface RefundFlow {
  * sends its transfer to the address it goes to with the payments adapter of the chain family (switching the wallet to the
  * payment's network first, and never prompting a wallet that holds too little), hands the transaction to Quasar and lets the
  * store follow it until Quasar confirms it and issues the credit note, where one comes. A transaction the wallet sent
- * is handed over again on the next {@link RefundFlow.send}, never sent twice. Before the wallet is asked the refund is
- * read again, and nothing goes out when it no longer waits or Quasar does not answer. With the app's Pulsar store
+ * is handed over again on the next {@link RefundFlow.send}, never sent twice. Before the wallet is asked Quasar is told of
+ * the request, or the refund read again where the store has no call for that (`askWallet`), and nothing goes out when it no
+ * longer waits or Quasar does not answer. With the app's Pulsar store
  * (`pulsar` of `NovaPaymentsProvider`) and an adapter that describes its transactions, the refund is also tracked by
  * Pulsar, and Nova Transactions shows its toast.
  *
@@ -344,7 +357,7 @@ export function useRefund({
     }
   };
 
-  const submit = async (sent: SentRefundTransaction, refundId: string | undefined) => {
+  const submit = async (sent: RefundSubmission, refundId: string | undefined) => {
     const taken = await store.getState().submit(sent, refundId);
     const { refund, sentTransaction } = store.getState();
     // Forgotten by the store, as handing it over again cannot help
@@ -372,35 +385,50 @@ export function useRefund({
     const targetAskedWith = store.getState().askedWith;
     const targetRefundId = targetRefund?.id;
     // The window may have stood open while the refund was withdrawn or sent elsewhere: a wallet asked now would pay out money
-    // nobody asks for any more. Nothing goes out unless Quasar says that the refund still waits.
-    if (!(await store.getState().recheck())) {
-      if (!isCurrent()) return settle();
-      const after = store.getState();
-      const repriced = after.error?.code === 'refund_repriced';
-      if (after.phase === 'awaitingTransfer' && !after.sentTransaction && !repriced) setProblem('unreachable');
-      return;
-    }
+    // nobody asks for any more. Nothing goes out unless Quasar says that the refund still waits. One that is told of the
+    // request says so with its answer, once the wallet is on the right network
+    const { askWallet } = store.getState();
+    const notAsked = () => {
+      const { phase, sentTransaction, error } = store.getState();
+      // A refusal has words of its own, and an amount priced again shows on the page
+      const said = error?.code === 'refund_repriced' || (askWallet && error && error.code !== 'request_failed');
+      if (phase === 'awaitingTransfer' && !sentTransaction && !said) setProblem('unreachable');
+    };
+    if (!askWallet && !(await store.getState().recheck())) return isCurrent() ? notAsked() : settle();
     if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
     // A wallet was asked by a tab that is gone, and its hash with it if the merchant confirmed it later, or it never answered
     // this one. Only they can see in the wallet what became of it: they are told once, and the next press sends the refund
     const known = knownRequestsOf(store);
+    const lookFirst = (strange: { id: string }[]) => {
+      for (const request of strange) known.add(request.id);
+      setProblem('askedBefore');
+    };
     const strange = store
       .getState()
       .unansweredRequests()
       .filter((request) => !known.has(request.id));
-    if (strange.length > 0) {
-      for (const request of strange) known.add(request.id);
-      return setProblem('askedBefore');
-    }
-    let asked: ReturnType<RefundState['walletAsked']> | undefined;
+    if (strange.length > 0) return lookFirst(strange);
+    let asked: AskedWallet | undefined;
     try {
       if (wrongNetwork && adapter.switchChain) {
         setStatus('switching');
         await adapter.switchChain(chainId!);
       }
       if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
+      if (askWallet) {
+        const answer = await askWallet(wallet.address, [...known]);
+        if (!isCurrent()) {
+          // Closed meanwhile: no wallet is asked, and nobody has to look into one for it
+          if (answer && 'answered' in answer) answer.answered();
+          return settle();
+        }
+        if (!answer || 'askedBefore' in answer) {
+          settle();
+          return answer ? lookFirst(answer.askedBefore) : notAsked();
+        }
+        asked = answer;
+      } else asked = store.getState().walletAsked();
       setStatus('wallet');
-      asked = store.getState().walletAsked();
       const hash = await adapter.sendTransfer({
         instructions: transfer,
         account: wallet.address,
@@ -408,10 +436,8 @@ export function useRefund({
       });
       settle();
       void handOver(hash, wallet, transfer, targetRefund, targetAskedWith);
-      const handedOver = submit({ txHash: hash, from: wallet.address }, targetRefundId);
-      // The store keeps the hash from here on
-      asked.answered();
-      await handedOver;
+      // The store keeps the hash from here on, and knows which request it answers
+      await submit({ txHash: hash, from: wallet.address, requestId: asked.id }, targetRefundId);
     } catch (error) {
       settle();
       const kind = walletErrorKind(error);
@@ -457,11 +483,8 @@ export function useRefund({
   const asksAmount = !params && !state.refund?.unmatchedTransfer && state.refund?.mode !== 'excess';
   const refundId = state.refund?.id;
   const refusedTxKey = refused && refused.refundId === refundId ? refused.txHash : null;
-  const mayBeSent = () =>
-    store
-      .getState()
-      .unansweredRequests()
-      .some((request) => request.refundId === refundId);
+  const unanswered = () => store.getState().unansweredRequests();
+  const mayBeSent = () => unanswered().some((request) => request.refundId === refundId);
   const back =
     withdraw && state.phase === 'awaitingTransfer' && asksAmount && !txKey && !refusedTxKey && !sending && !mayBeSent()
       ? () =>
@@ -504,6 +527,10 @@ export function useRefund({
     problem: problem ?? (state.instructions && !transfer ? 'noRecipient' : null),
     txKey,
     refusedTxKey,
+    foundTxKey: problem === 'askedBefore' ? (unanswered().find(({ txHash }) => txHash)?.txHash ?? null) : null,
+    otherRequest:
+      (state.phase === 'confirming' || state.phase === 'confirmed') &&
+      unanswered().some((request) => request.refundId === refundId || request.refundStatus !== 'requested'),
     transactionUrl: (hash) => (chainId ? adapter?.explorerUrl?.({ chainId, txKey: hash }) : undefined),
     addressUrl: (address) => (chainId ? adapter?.explorerAddressUrl?.({ chainId, address }) : undefined),
     canConnect: connection.canConnect,

@@ -417,6 +417,7 @@ export function RefundSteps({
               )}
               <DetailRow name={text.network}>{formatLabel(text.waiting, values)}</DetailRow>
             </DetailsCard>
+            {flow.otherRequest && <Caution>{text.otherRequest}</Caution>}
             {/* Nobody knows it landed: a replacement in the wallet has another hash, and the merchant can see which */}
             {isSlow(flow.refund) && <FooterNote>{text.slowNote}</FooterNote>}
           </ScreenContent>
@@ -441,6 +442,7 @@ export function RefundSteps({
               )}
               {details?.done}
             </DetailsCard>
+            {flow.otherRequest && <Caution>{text.otherRequest}</Caution>}
           </ScreenContent>
           <ScreenFooter>
             <PrimaryButton onClick={close}>{text.done}</PrimaryButton>
@@ -691,17 +693,7 @@ export function FailedStep({
     <>
       <ScreenContent title={failureTitle(flow.refund, text)}>
         <ScreenError>{failureText(flow.refund, text, values)}</ScreenError>
-        {warnBeforeRetry && (
-          <p
-            className={cn(
-              pendingNote,
-              'novapay:m-0 novapay:flex novapay:gap-2 novapay:px-3 novapay:py-2 novapay:text-xs',
-            )}
-          >
-            <ExclamationTriangleIcon aria-hidden className="novapay:h-4 novapay:w-4 novapay:shrink-0" />
-            <span>{text.failedMayHaveLandedWarning}</span>
-          </p>
-        )}
+        {warnBeforeRetry && <Caution>{text.failedMayHaveLandedWarning}</Caution>}
         {flow.error && <ScreenError>{refusalText(flow.error, text)}</ScreenError>}
       </ScreenContent>
       <ScreenFooter>
@@ -718,6 +710,16 @@ export function FailedStep({
         {recordAction}
       </ScreenFooter>
     </>
+  );
+}
+
+/** What can still have the buyer paid twice. */
+function Caution({ children }: { children: ReactNode }) {
+  return (
+    <p className={cn(pendingNote, 'novapay:m-0 novapay:flex novapay:gap-2 novapay:px-3 novapay:py-2 novapay:text-xs')}>
+      <ExclamationTriangleIcon aria-hidden className="novapay:h-4 novapay:w-4 novapay:shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -1208,7 +1210,7 @@ export function ConfirmStep({
   const problemTitle = flow.problem === 'askedBefore' ? text.askedBeforeTitle : text.notSent;
   // The wallet sent it and Quasar has not recorded it yet: hand the same transaction over again
   const handOver = Boolean(flow.txKey);
-  const sent = flow.txKey ?? flow.refusedTxKey;
+  const sent = flow.txKey ?? flow.refusedTxKey ?? flow.foundTxKey;
   return (
     <>
       {/* A window that holds the transaction its wallet sent says so, wherever it was opened: in another tab the refund

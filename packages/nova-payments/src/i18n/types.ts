@@ -1247,6 +1247,11 @@ export type NovaPaymentsLabels = {
     askedBeforeTitle: string;
     /** A wallet was asked by a tab that is gone, and nobody knows what came of it: under it stand `sendRefund` and `record`. */
     askedBefore: string;
+    /**
+     * On the refund that is on its way or done: a wallet was asked before to send one for the same invoice, nobody saw it
+     * answer, and that request may be open still.
+     */
+    otherRequest: string;
     /** The wallet holds too little; `{symbol}`, `{address}`, `{balance}` (default: `Not enough {symbol} on {address}: it holds {balance}.`) */
     notEnough: string;
     /** The merchant declined in the wallet; `{wallet}` (default: `You declined the request in {wallet}.`) */
