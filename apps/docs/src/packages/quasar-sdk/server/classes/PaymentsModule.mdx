@@ -538,9 +538,10 @@ One page; pass `nextCursor` as `cursor` for the next.
 
 > **listMethods**(): `Promise`\<\{ `data`: [`PaymentMethod`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentmethod--docs)[]; `object`: `"list"`; \}\>
 
-Defined in: [quasar-sdk/src/modules/payments/index.ts:665](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L665)
+Defined in: [quasar-sdk/src/modules/payments/index.ts:666](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/index.ts#L666)
 
-Lists the app's active payment methods, in their order (`GET /v1/payments/methods`).
+Lists the app's active payment methods, in their order (`GET /v1/payments/methods`), each with why the checkout
+does not offer it, if it does not ([PaymentMethod.notOffered](?path=/docs/packages-quasar-sdk-server-interfaces-paymentmethod--docs#notoffered)).
 
 #### Returns
 
