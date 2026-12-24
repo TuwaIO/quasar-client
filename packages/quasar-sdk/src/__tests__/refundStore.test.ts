@@ -263,6 +263,20 @@ describe('createRefundStore', () => {
       expect(reloaded.getState().sentTransaction).toBeNull();
     });
 
+    // This tab was open before the other one sent the refund, so it knows of no transaction: its wallet was asked to pay the
+    // refund a second time
+    it('is found by another tab before that one asks its wallet too', async () => {
+      const storage = memory();
+      const here = page(storage);
+      const there = page(storage);
+      await here.getState().start('inv_1');
+      await there.getState().start('inv_1');
+      await there.getState().submit(SENT);
+      expect(here.getState().sentTransaction).toBeNull();
+      expect(await here.getState().recheck()).toBe(false);
+      expect(here.getState()).toMatchObject({ phase: 'awaitingTransfer', sentTransaction: SENT });
+    });
+
     // Its hash is in the browser and not in this store: taken back and asked for anew, the refund would go out twice
     it('keeps its refund from being taken back in another tab, which shows it as sent', async () => {
       const storage = memory();

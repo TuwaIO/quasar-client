@@ -155,7 +155,8 @@ export interface RefundState {
    * Reads the refund again before a wallet is asked to send it. A window can stay open while the refund is withdrawn or sent
    * elsewhere, and a wallet asked then would pay out money nobody asks for any more. What it finds shows in `phase`. A
    * transaction the wallet sent for another refund of the same invoice, and Quasar has not recorded, is handed over
-   * first: it may have paid this one.
+   * first: it may have paid this one. One sent for this refund from another tab of the browser comes into
+   * `sentTransaction`.
    *
    * Side effects: one `get`, and one `submit` for each such transaction; follows a refund it finds submitted.
    *
@@ -612,6 +613,9 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       return { error: errorOf(error), ...(question && { question }) };
     };
 
+    /** What the wallet sent for the refund on the page and Quasar has not recorded: another tab may be the one that knows. */
+    const sentFor = (refundId: string) => get().sentTransaction ?? keptRefundHandOver(refundId, storage);
+
     const follow = (refundId: string) => {
       stop();
       const since = Date.now();
@@ -776,6 +780,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       recheck: async () => {
         const asked = get().refund;
         if (!asked) return false;
+        set({ sentTransaction: sentFor(asked.id) });
         try {
           // Money that left for another refund of the invoice may have paid this one: Quasar hears of it before it is read
           for (const kept of keptForOthers(asked)) {
@@ -906,8 +911,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         ? async () => {
             const { phase, refund } = get();
             if (!refund || phase !== 'awaitingTransfer') return false;
-            // Another tab may have had its wallet send it: the page shows that, as the money left
-            const sentTransaction = get().sentTransaction ?? keptRefundHandOver(refund.id, storage);
+            const sentTransaction = sentFor(refund.id);
             set({ error: null, sentTransaction });
             if (sentTransaction) return false;
             // The store may move to another refund meanwhile: nothing of this one is its business then
