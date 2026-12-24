@@ -521,6 +521,31 @@ describe('RefundButton', () => {
       expect(button(tree, PrimaryButton).props).toMatchObject({ disabled: true, busy: false });
     });
 
+    // Continued from the page of the app, the window never had the step with the amount: it started with another one
+    it.each([
+      ['fiat_value', { mode: 'fiat_value', amount: '15.89', reason: 'Order cancelled' }],
+      ['exact_received', { mode: 'exact_received', amount: '15.89', reason: 'Order cancelled' }],
+    ])('with what a refund asked for elsewhere was asked for (%s)', async (mode, draft) => {
+      const back = vi.fn(async () => undefined);
+      const refund = { id: 'rf_1', mode, amount: '15.89', reason: 'Order cancelled' } as never;
+      const props = { defaultAmount: '20.00' };
+      const step = fixture.ofType(steps(flowOf({ back, refund }), props), ConfirmStep)[0] as ReactElement<Props>;
+      await (step.props.flow as RefundFlow).back?.();
+      expect(back).toHaveBeenCalledOnce();
+      const amount = fixture.ofType(steps(flowOf({ step: 'amount', refund: null }), props), AmountStep)[0];
+      expect((amount as ReactElement<Props>).props).toMatchObject({ draft, defaultAmount: '20.00' });
+    });
+
+    it('with what was typed in this window, whatever Quasar answered', async () => {
+      const typed = { mode: 'fiat_value', amount: '15.8', reason: '' };
+      const asked = fixture.ofType(steps(flowOf({ step: 'amount', refund: null })), AmountStep)[0];
+      ((asked as ReactElement<Props>).props.onDraft as (draft: object) => void)(typed);
+      const step = fixture.ofType(steps(flowOf({ back: vi.fn(async () => undefined) })), ConfirmStep)[0];
+      await ((step as ReactElement<Props>).props.flow as RefundFlow).back?.();
+      const again = fixture.ofType(steps(flowOf({ step: 'amount', refund: null })), AmountStep)[0];
+      expect((again as ReactElement<Props>).props.draft).toEqual(typed);
+    });
+
     it('and says on each of them why Quasar did not take the refund back', () => {
       for (const step of ['connect', 'confirm'] as const) {
         const error = { code: 'request_failed', message: 'network' };

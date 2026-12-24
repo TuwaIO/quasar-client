@@ -208,6 +208,13 @@ export function RefundDialog({ open, onOpenChange, locale = 'en', onRefunded, ..
   );
 }
 
+/** What a refund was asked for with, for the step with the amount. */
+const draftOf = ({ mode, amount, reason }: Refund): RefundDraft => ({
+  mode: mode === 'exact_received' ? mode : 'fiat_value',
+  amount,
+  reason: reason ?? '',
+});
+
 /** The way back to what to refund, on the steps after it, where the refund asked for can be taken back. */
 const backAction = (flow: RefundFlow, text: NovaPaymentsLabels['refund']) =>
   flow.back && (
@@ -218,7 +225,7 @@ const backAction = (flow: RefundFlow, text: NovaPaymentsLabels['refund']) =>
 
 /** The step of a refund the window shows. @internal */
 export function RefundSteps({
-  flow,
+  flow: refundFlow,
   labels,
   locale,
   close,
@@ -241,6 +248,13 @@ export function RefundSteps({
   const text = labels.refund;
   // Asking replaces the amount step with a wait: after a refusal the step comes back with what was chosen and typed in it
   const [draft, setDraft] = useState<RefundDraft | null>(null);
+  // Nothing was typed here for a refund asked for elsewhere: it comes back with its own amount
+  const { back, refund } = refundFlow;
+  const takeBack = () => {
+    if (refund) setDraft((typed) => typed ?? draftOf(refund));
+    return back?.() ?? Promise.resolve();
+  };
+  const flow = { ...refundFlow, back: back && takeBack };
   // The same for what was answered, with the question it answers: another address may bring another question
   const [answered, setAnswered] = useState<{ question: RefundQuestion; answer: RefundAnswer } | null>(null);
   const values = {
