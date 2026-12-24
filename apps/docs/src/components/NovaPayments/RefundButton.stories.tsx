@@ -503,6 +503,22 @@ export const AskedBefore: Story = {
   },
 };
 
+/**
+ * The merchant looked and sent the refund, while the request of the closed tab may stand in the wallet still: confirmed there
+ * too, it would pay the buyer a second time, so the window says to refuse it until it is closed.
+ */
+export const OtherRequestOpen: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, asked: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await page.findByRole('heading', { name: 'Check your wallet first' });
+    await userEvent.click(page.getByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
+    await expect(page.getByText(/^Another request to send a refund for this invoice may still be open/)).toBeVisible();
+  },
+};
+
 /** Quasar does not know the payer's wallet: the refund can only be recorded after sending it another way. */
 export const NoPayer: Story = { args: { params: EVERYTHING, payer: false } };
 
