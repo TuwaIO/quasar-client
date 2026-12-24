@@ -22,8 +22,11 @@ interface RefundSimulation {
   chain?: 'base' | 'solana';
   /** Quasar knows the payer's wallet. */
   payer?: boolean;
-  /** What happens to the refund transaction: confirmed, failed on-chain, or not taken by Quasar the first time. */
-  outcome?: 'confirmed' | 'failed' | 'notTaken';
+  /**
+   * What happens to the refund transaction: confirmed, failed on-chain, not taken by Quasar the first time, or not counted
+   * for this refund, which was paid from elsewhere meanwhile.
+   */
+  outcome?: 'confirmed' | 'failed' | 'notTaken' | 'notCounted';
   /** The price moved since the payment, so the amount takes another number of tokens. */
   moved?: boolean;
   /**
@@ -181,6 +184,10 @@ function simulatedRefundStore({
         lost = true;
         throw new Error('Quasar did not answer');
       }
+      if (outcome === 'notCounted') {
+        refund = { ...refund, status: 'confirmed', txHash: `0x${'5e'.repeat(32)}` };
+        return refused('refund_not_submittable', 409);
+      }
       sentAt = Date.now();
       refund = { ...refund, status: 'submitted', txHash: params.txHash, from: params.from };
       return refund;
@@ -271,7 +278,7 @@ const meta: Meta<typeof SimulatedRefund> = {
   args: { chain: 'base', payer: true, outcome: 'confirmed', record: true },
   argTypes: {
     chain: { control: 'inline-radio', options: ['base', 'solana'] },
-    outcome: { control: 'inline-radio', options: ['confirmed', 'failed', 'notTaken'] },
+    outcome: { control: 'inline-radio', options: ['confirmed', 'failed', 'notTaken', 'notCounted'] },
     asks: { control: 'select', options: [undefined, 'contract', 'several', 'specialMeasure', 'ownList'] },
     connection: { control: false },
   },
@@ -445,6 +452,21 @@ export const NotHandedOver: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
     await expect(await page.findByRole('button', { name: 'Send to Quasar again' }, { timeout: 5000 })).toBeVisible();
+  },
+};
+
+/**
+ * The refund was paid from elsewhere while the wallet had its request, and Quasar does not count this transfer for it: the
+ * money left all the same, so the window keeps the hash and offers to send no other.
+ */
+export const NotCounted: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, outcome: 'notCounted' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByText(/did not count it for this refund/, {}, { timeout: 5000 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Refund sent' })).toBeVisible();
+    await expect(page.queryByRole('button', { name: 'Send refund' })).toBeNull();
   },
 };
 
