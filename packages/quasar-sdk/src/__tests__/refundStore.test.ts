@@ -969,6 +969,20 @@ describe('createRefundStore', () => {
       }
     });
 
+    // The page was reloaded before Quasar had the transaction: which request it answered is over by then, and another one is
+    // not
+    it('stays when a page that was reloaded hands over what the wallet sent for another one', async () => {
+      const storage = browser();
+      const other = (await tab(storage)).getState().walletAsked();
+      const closed = await tab(storage, { submit: vi.fn().mockRejectedValue(new Error('No network')) });
+      const { id } = closed.getState().walletAsked();
+      await closed.getState().submit({ txHash: '0xsent', from: '0xmerchant', requestId: id });
+      const reloaded = await tab(storage);
+      expect(await reloaded.getState().submit(reloaded.getState().sentTransaction!)).toBe(true);
+      expect(reloaded.getState().unansweredRequests()).toEqual([{ id: other.id, refundId: 'ref_1' }]);
+      reloaded.getState().reset();
+    });
+
     it('stays while Quasar does not take the transaction: another request may have sent it too', async () => {
       const store = await tab(browser(), {
         submit: vi.fn().mockRejectedValue(Object.assign(new Error('No'), { status: 409, code: 'refund_from_buyer' })),
@@ -1269,6 +1283,26 @@ describe('createRefundStore', () => {
       expect(events.at(-1)).toMatchObject({ type: 'submitted', id });
       expect(storage.items.has(KEY)).toBe(false);
       reloaded.getState().reset();
+    });
+
+    // Quasar tells of the other one, to every browser: what this one keeps names a request with the hash of a closed page
+    it('leaves the browser once Quasar has the transaction of the refund, or refused it for good', async () => {
+      const { calls, open } = quasar();
+      const storage = browser();
+      const first = idOf(await ask(page(calls, storage)));
+      const store = page(calls, storage);
+      const second = idOf(await ask(store, [first]));
+      expect(JSON.parse(storage.items.get(KEY)!)).toHaveLength(2);
+      calls.submit.mockRejectedValueOnce(refused(409, 'refund_from_buyer'));
+      await store.getState().submit({ txHash: '0xrefused', from: WALLET, requestId: second });
+      expect(JSON.parse(storage.items.get(KEY)!)).toMatchObject([{ id: first }]);
+      // The money may have left all the same: Quasar goes on telling of it
+      expect(open()).toHaveLength(2);
+      const third = idOf(await ask(store, [first, second]));
+      expect(await store.getState().submit({ txHash: '0xsent', from: WALLET, requestId: third })).toBe(true);
+      expect(storage.items.has(KEY)).toBe(false);
+      expect(store.getState().unansweredRequests()).toEqual([first, second].map((id) => ({ id, refundId: 'ref_1' })));
+      store.getState().reset();
     });
 
     // Typed in from the wallet, the transaction is of the refund, and nobody says which request it answered

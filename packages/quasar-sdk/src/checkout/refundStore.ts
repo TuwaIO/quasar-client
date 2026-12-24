@@ -431,8 +431,8 @@ const isKeptRequest = (entry: Partial<KeptRefundRequest> | null): entry is KeptR
   );
 
 /**
- * How the ID of a request begins that Quasar was told of; that of another begins with the time. Quasar counts these
- * itself, for every browser: here one is kept only to name it with the hash of a page that was closed.
+ * How the ID of a request begins that Quasar was told of; that of another begins with the time. Quasar tells of these to
+ * every browser itself: this one keeps them only to name one with the transaction of a page that was closed or reloaded.
  */
 const TOLD = 'ask';
 const isTold = (id: string) => id.startsWith(TOLD);
@@ -837,18 +837,26 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
     const call = async (params: RefundSubmission) =>
       answerOf<RefundWithRequests>(await options.submit(refundId, params));
     const named = answers !== undefined && isTold(answers) ? { txHash, from, requestId: answers } : null;
-    const taken = await (named
-      ? call(named).catch((error: unknown) => {
-          // A Quasar gone back to one without such requests refuses the whole call for the ID, and the hash of money that
-          // left would be forgotten with the refusal
-          if (errorOf(error).status !== 400) throw error;
-          return call({ txHash, from });
-        })
-      : call({ txHash, from }));
-    if (answers === undefined) forgetRequests((entry) => entry.refundId === refundId);
-    else forgetRequests((entry) => entry.id === answers);
-    heardOf(taken);
-    return taken;
+    try {
+      const taken = await (named
+        ? call(named).catch((error: unknown) => {
+            // A Quasar gone back to one without such requests refuses the whole call for the ID, and the hash of money
+            // that left would be forgotten with the refusal
+            if (errorOf(error).status !== 400) throw error;
+            return call({ txHash, from });
+          })
+        : call({ txHash, from }));
+      // Of the requests Quasar was told of it tells every browser itself. Of the others, one that a kept transaction
+      // answered was over as this browser kept it, and a transaction typed in may have answered any of them
+      const any = requestId === undefined && !kept;
+      forgetRequests((entry) => entry.refundId === refundId && (any || isTold(entry.id)));
+      heardOf(taken);
+      return taken;
+    } catch (error) {
+      // The transaction is handed over no more, and nothing is left to name with it
+      if (named && refusedForGood(errorOf(error))) forgetRequests((entry) => entry.id === named.requestId);
+      throw error;
+    }
   };
 
   /**
