@@ -876,7 +876,17 @@ describe('createRefundStore', () => {
 
     it('is told to the other tabs of the browser, for the refunds of its invoice, with nothing of the wallet', async () => {
       const storage = browser();
-      const here = await tab(storage);
+      const whole = refund('requested', {
+        to: '0x1',
+        from: '0xmerchant',
+        currency: 'USD',
+        cryptoAmount: '10000000',
+        assetId: START.instructions.assetId,
+        chainId: START.instructions.chainId,
+        reason: 'Order cancelled',
+        createdAt: '2026-12-24T09:00:00.000Z',
+      });
+      const here = await tab(storage, { request: vi.fn().mockResolvedValue({ ...START, refund: whole }) });
       const { id } = here.getState().walletAsked();
       // The cookie policy of an app names what is kept here: these four, and never an address, an amount or a wallet
       expect(JSON.parse(storage.items.get(KEY) ?? '')).toStrictEqual([
