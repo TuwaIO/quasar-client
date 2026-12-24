@@ -340,7 +340,7 @@ export const BackToAmount: Story = {
     await userEvent.clear(amount);
     await userEvent.type(amount, '4.00');
     await userEvent.click(page.getByRole('button', { name: 'Continue' }));
-    await expect(await page.findByText('4 USDC', {}, { timeout: 5000 })).toBeVisible();
+    await expect(await page.findByText('4.00 USDC', {}, { timeout: 5000 })).toBeVisible();
   },
 };
 
