@@ -263,6 +263,21 @@ describe('createRefundStore', () => {
       expect(reloaded.getState().sentTransaction).toBeNull();
     });
 
+    // Its hash is in the browser and not in this store: taken back and asked for anew, the refund would go out twice
+    it('keeps its refund from being taken back in another tab, which shows it as sent', async () => {
+      const storage = memory();
+      const withdraw = vi.fn();
+      const here = page(storage, { withdraw });
+      const there = page(storage);
+      await here.getState().start('inv_1');
+      await there.getState().start('inv_1');
+      await there.getState().submit(SENT);
+      expect(here.getState().sentTransaction).toBeNull();
+      expect(await here.getState().withdraw?.()).toBe(false);
+      expect(withdraw).not.toHaveBeenCalled();
+      expect(here.getState()).toMatchObject({ phase: 'awaitingTransfer', sentTransaction: SENT });
+    });
+
     it('works without a storage: a full or blocked one only loses the reload', async () => {
       const blocked = {
         getItem: () => {
@@ -789,6 +804,125 @@ describe('createRefundStore', () => {
       resolveThird(START);
       expect(await third).toBe(false);
       expect(store.getState()).toMatchObject({ phase: 'idle', refund: null });
+    });
+  });
+
+  // A refund asked for holds its amount until it goes out: a window without this left the merchant with the amount they typed
+  describe('withdraw, for another refund in its place', () => {
+    const refusedWith = (code: string) => Object.assign(new Error(code), { status: 409, code });
+    const started = async (calls: Partial<Parameters<typeof createRefundStore>[0]> = {}) => {
+      const request = vi.fn().mockResolvedValue(START);
+      const store = createRefundStore({
+        request,
+        submit: vi.fn().mockRejectedValue(new Error('Quasar did not answer')),
+        get: vi.fn().mockResolvedValue(refund('requested')),
+        withdraw: vi.fn().mockResolvedValue(refund('withdrawn')),
+        pollMs: 60_000,
+        handOverStorage: null,
+        ...calls,
+      });
+      await store.getState().start('inv_1', { amount: '10.00' });
+      return { store, request };
+    };
+    const NOTHING_HELD = { phase: 'idle', refund: null, instructions: null, askedWith: null, error: null };
+
+    it('takes back the refund that waits, and another one can be asked for', async () => {
+      const withdraw = vi.fn().mockResolvedValue(refund('withdrawn'));
+      const { store, request } = await started({ withdraw });
+      expect(await store.getState().withdraw?.()).toBe(true);
+      expect(withdraw).toHaveBeenCalledExactlyOnceWith('ref_1');
+      expect(store.getState()).toMatchObject(NOTHING_HELD);
+
+      expect(await store.getState().start('inv_1', { amount: '4.00' })).toBe(true);
+      expect(request).toHaveBeenLastCalledWith('inv_1', { amount: '4.00' });
+    });
+
+    it('is nothing the store can do unless the app gave it the call', async () => {
+      const { store } = await started({ withdraw: undefined });
+      expect(store.getState().withdraw).toBeNull();
+    });
+
+    it('takes back nothing the wallet has sent, and nothing that does not wait for its transaction', async () => {
+      const withdraw = vi.fn();
+      const sent = { txHash: '0xsent', from: '0xmerchant' };
+      const { store } = await started({ withdraw });
+      await store.getState().submit(sent);
+      expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', sentTransaction: sent });
+      expect(await store.getState().withdraw?.()).toBe(false);
+      store.getState().reset();
+      expect(await store.getState().withdraw?.()).toBe(false);
+
+      const taken = await started({ withdraw, submit: vi.fn().mockResolvedValue(refund('submitted')) });
+      await taken.store.getState().submit(sent);
+      expect(taken.store.getState()).toMatchObject({ phase: 'confirming', sentTransaction: null });
+      expect(await taken.store.getState().withdraw?.()).toBe(false);
+      taken.store.getState().reset();
+      expect(withdraw).not.toHaveBeenCalled();
+    });
+
+    it('stays with the refund and says why while Quasar does not answer', async () => {
+      const { store } = await started({ withdraw: vi.fn().mockRejectedValue(new Error('network')) });
+      expect(await store.getState().withdraw?.()).toBe(false);
+      expect(store.getState()).toMatchObject({
+        phase: 'awaitingTransfer',
+        refund: { id: 'ref_1' },
+        error: { code: 'request_failed' },
+      });
+    });
+
+    it('stays with a refund Quasar keeps, and says why, through a Server Action too', async () => {
+      for (const withdraw of [
+        vi.fn().mockRejectedValue(refusedWith('refund_operation_open')),
+        vi.fn().mockResolvedValue({ refused: { code: 'refund_operation_open', message: 'Under way', status: 409 } }),
+      ]) {
+        const { store } = await started({ withdraw });
+        expect(await store.getState().withdraw?.()).toBe(false);
+        expect(store.getState()).toMatchObject({
+          phase: 'awaitingTransfer',
+          refund: { id: 'ref_1' },
+          error: { code: 'refund_operation_open' },
+        });
+      }
+    });
+
+    it('shows what became of a refund that no longer waits: sent from another tab, it is followed', async () => {
+      const { store } = await started({
+        withdraw: vi.fn().mockRejectedValue(refusedWith('refund_not_waiting')),
+        get: vi.fn().mockResolvedValue(refund('submitted', { txHash: '0xfeed' })),
+      });
+      expect(await store.getState().withdraw?.()).toBe(false);
+      expect(store.getState()).toMatchObject({ phase: 'confirming', refund: { txHash: '0xfeed' }, error: null });
+      store.getState().reset();
+    });
+
+    // What the merchant wanted is done: "you took the refund back" would be one more screen with no way to the amount
+    it.each([
+      ['with a status of its own', refund('withdrawn')],
+      ['as a failed one, by an engine without that status', refund('failed', { failureReason: 'withdrawn' })],
+    ])('goes on when somebody else took it back first (%s)', async (_which, now) => {
+      const { store } = await started({
+        withdraw: vi.fn().mockRejectedValue(refusedWith('refund_not_waiting')),
+        get: vi.fn().mockResolvedValue(now),
+      });
+      expect(await store.getState().withdraw?.()).toBe(true);
+      expect(store.getState()).toMatchObject(NOTHING_HELD);
+    });
+
+    it('leaves alone a refund the store took meanwhile', async () => {
+      for (const answer of [refund('withdrawn'), refusedWith('refund_operation_open')]) {
+        let end: () => void = () => undefined;
+        const { store } = await started({
+          withdraw: () =>
+            new Promise(
+              (resolve, reject) => (end = () => (answer instanceof Error ? reject(answer) : resolve(answer))),
+            ),
+        });
+        const asked = store.getState().withdraw?.();
+        store.getState().resume(refund('requested', { id: 'ref_2' }), START.instructions);
+        end();
+        await asked;
+        expect(store.getState()).toMatchObject({ phase: 'awaitingTransfer', refund: { id: 'ref_2' }, error: null });
+      }
     });
   });
 

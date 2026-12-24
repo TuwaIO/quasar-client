@@ -199,6 +199,12 @@ function simulatedRefundStore({
       }
       return refund;
     },
+    withdraw: async (refundId) => {
+      action('withdraw')(refundId);
+      await wait(400);
+      refund = { ...refund, status: 'withdrawn' };
+      return refund;
+    },
     pollMs: 500,
   });
 }
@@ -295,6 +301,23 @@ export const ConnectWallet: Story = { args: { params: EVERYTHING } };
  * asked for, since a requested refund holds its amount.
  */
 export const PriceMoved: Story = { args: { moved: true, wallet: METAMASK_ON_BASE_SEPOLIA } };
+
+/** Until the wallet is asked, "Back" takes the refund back and returns to its amount, as it was typed. */
+export const BackToAmount: Story = {
+  args: { wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await page.findByRole('textbox', { name: /Amount/ }), '10.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(await page.findByRole('button', { name: 'Back' }, { timeout: 5000 }));
+    const amount = await page.findByRole('textbox', { name: /Amount/ }, { timeout: 5000 });
+    await expect(amount).toHaveValue('10.00');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '4.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await expect(await page.findByText('4 USDC', {}, { timeout: 5000 })).toBeVisible();
+  },
+};
 
 /**
  * The payment came from a contract (a pool, a router, an exchange), and a refund sent back to it may be lost: Quasar

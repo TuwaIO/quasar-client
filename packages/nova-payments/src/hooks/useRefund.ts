@@ -75,8 +75,9 @@ const SENT_TO = { named: 'txDescriptionNamed', sender: 'txDescriptionSender', pa
 // The invoice a store was asked a refund for with `params`: once per store and invoice, whatever the window does
 const askedWithParams = new WeakMap<RefundStore, string>();
 
-// A send under way, per store and not per window: the window can be opened again while the wallet still has the request
-const sendsUnderWay = new WeakMap<RefundStore, { settled: Promise<void> }>();
+// What is under way, per store and not per window: the window can be opened again while the wallet still has the request.
+// A send, or the way back to what to refund: one of the two at a time
+const underWay = new WeakMap<RefundStore, { settled: Promise<void>; back: boolean }>();
 
 /** What {@link useRefund} needs. */
 export interface UseRefundParams {
@@ -164,6 +165,15 @@ export interface RefundFlow {
   start: (params: RefundRequest) => Promise<void>;
   /** Leaves the question of Quasar unanswered: the step that asked for the refund shows again. */
   dropQuestion: () => void;
+  /**
+   * Takes the refund back and returns to what to refund (`withdraw` of the refund store): asked for, it keeps its amount
+   * until then. `null` where that is not possible: the app gave its store no `withdraw`; the window did not ask what to
+   * refund (`params`, the overpaid excess, a transfer tied to no invoice); the wallet sent it, still has its request, or
+   * failed without saying why, so it may have sent it.
+   */
+  back: (() => Promise<void>) | null;
+  /** Whether {@link RefundFlow.back} is under way, from the press on: nothing is sent meanwhile. */
+  goingBack: boolean;
   /** Asks the merchant to connect a wallet of the payment's chain family. */
   connect: () => void;
   /** Asks the EVM wallet to switch to the payment's network; sends nothing. */
@@ -211,7 +221,8 @@ export function useRefund({
   const [status, setStatus] = useState<'idle' | 'switching' | 'wallet'>('idle');
   const [why, setWhy] = useState<{ problem: RefundProblem; account: string | undefined } | null>(null);
   const [, rerender] = useState(0);
-  const sending = sendsUnderWay.has(store);
+  const busy = underWay.get(store);
+  const sending = busy?.back === false;
   // Each wallet request gets a number; a dismissed one no longer changes the page
   const request = useRef(0);
   const wasOpen = useRef(open);
@@ -259,10 +270,10 @@ export function useRefund({
     return () => store.getState().stopFollowing();
   }, [store]);
 
-  // A window opened while a send is under way: it learns when that send ends
+  // A window opened while a send or the way back is under way: it learns when that ends
   useEffect(() => {
     let mounted = true;
-    void sendsUnderWay.get(store)?.settled.then(() => {
+    void underWay.get(store)?.settled.then(() => {
       if (mounted) rerender((count) => count + 1);
     });
     return () => {
@@ -363,27 +374,38 @@ export function useRefund({
     }
   };
 
-  const send = async () => {
+  const alone = async (run: () => Promise<unknown>, { back }: { back: boolean }) => {
     // A double click, or a press after the window was opened again, must not ask the wallet for a second transfer: the
-    // merchant could confirm both, and the buyer is refunded twice. A wallet that never answers stops holding it in the end
-    if (sendsUnderWay.has(store)) return;
+    // merchant could confirm both, and the buyer is refunded twice. Nor may the wallet be asked to send a refund on its way
+    // back. A wallet that never answers stops holding it in the end
+    if (underWay.has(store)) return;
     let finish!: () => void;
-    const entry = { settled: new Promise<void>((resolve) => (finish = resolve)) };
+    const entry = { back, settled: new Promise<void>((resolve) => (finish = resolve)) };
     const end = () => {
-      if (sendsUnderWay.get(store) === entry) sendsUnderWay.delete(store);
+      if (underWay.get(store) === entry) underWay.delete(store);
       finish();
       rerender((count) => count + 1);
     };
     const limit = setTimeout(end, OPEN_REQUEST_MS);
-    sendsUnderWay.set(store, entry);
+    underWay.set(store, entry);
     rerender((count) => count + 1);
     try {
-      await sendOnce();
+      await run();
     } finally {
       clearTimeout(limit);
       end();
     }
   };
+
+  // The step with the amount asks for a refund of the invoice: neither the overpaid excess nor a transfer tied to no invoice
+  // is asked for there. And a refund whose wallet may still send it is not taken back, whichever wallet is connected now
+  const { withdraw } = state;
+  const asksAmount = !params && !state.refund?.unmatchedTransfer && state.refund?.mode !== 'excess';
+  const nothingSent = !txKey && !sending && why?.problem !== 'failed' && why?.problem !== 'stillInWallet';
+  const back =
+    withdraw && state.phase === 'awaitingTransfer' && asksAmount && nothingSent
+      ? () => alone(withdraw, { back: true })
+      : null;
 
   const awaiting: RefundStep = status !== 'idle' ? status : wallet || state.sentTransaction ? 'confirm' : 'connect';
   const step: RefundStep =
@@ -428,11 +450,13 @@ export function useRefund({
       await store.getState().start(invoiceId, request);
     },
     dropQuestion: () => store.getState().dropQuestion(),
+    back,
+    goingBack: busy?.back === true,
     connect: () => {
       if (family) connection.connect(family);
     },
     switchNetwork,
-    send,
+    send: () => alone(sendOnce, { back: false }),
     dismiss: () => {
       request.current++;
       setStatus('idle');

@@ -174,6 +174,18 @@ export interface RefundState {
    * @returns Whether it was taken; `phase` is then `confirming`.
    */
   submit: (params: SubmitRefundParams, refundId?: string) => Promise<boolean>;
+  /**
+   * Takes the refund back through the option `withdraw`, so that another one can be asked for in its place: Quasar holds
+   * its amount until it is sent or taken back. `null` without the option. Never call it while a wallet has its request open:
+   * the merchant could still confirm it there.
+   *
+   * Side effects: one `withdraw`, and one {@link RefundState.recheck} when Quasar refuses.
+   *
+   * @returns Whether it was taken back, here or by somebody else before; `phase` is then `idle`. `false` for a refund that
+   *   does not wait for its transaction or whose transaction the wallet sent (`sentTransaction`), and when Quasar keeps it:
+   *   `error` says why, or `phase` what became of it.
+   */
+  withdraw: (() => Promise<boolean>) | null;
   /** Stops reading the refund and keeps everything else, for when the window goes away. */
   stopFollowing: () => void;
   /** Reads the refund again after {@link RefundState.stopFollowing}, while it is `confirming`. */
@@ -185,7 +197,7 @@ export interface RefundState {
 }
 
 /**
- * Options of {@link createRefundStore}: the three calls, which the app runs on its server with the secret key. A call
+ * Options of {@link createRefundStore}: the calls, which the app runs on its server with the secret key. A call
  * refuses by throwing: the `QuasarSDKError` of the SDK, or from an app's own route an `Error` with the `code` of the
  * refusal, its `status`, its further fields as `details` (without them Quasar cannot ask anything:
  * {@link RefundState.question}) and optionally `text`, what to show in the reader's language. A Server Action cannot
@@ -202,6 +214,11 @@ export interface RefundStoreOptions {
   submit: (refundId: string, params: SubmitRefundParams) => Promise<Refund | RefusedRefundCall>;
   /** Reads the refund, for example through `quasar.payments.getRefund`. */
   get: (refundId: string) => Promise<Refund | RefusedRefundCall>;
+  /**
+   * Takes back a refund that waits for its transaction, for example through `quasar.payments.withdrawRefund`. Optional:
+   * without it a refund asked for can only be sent, and a window offers no way back to its amount.
+   */
+  withdraw?: (refundId: string) => Promise<Refund | RefusedRefundCall>;
   /** How often to read a refund being confirmed, in milliseconds. Defaults to `5000`. */
   pollMs?: number;
   /**
@@ -342,6 +359,10 @@ const saysGone = (error: CheckoutError) => isRefusal(error) && error.status === 
 const phaseOfEnded = (status: 'confirmed' | 'failed' | 'withdrawn'): RefundPhase =>
   status === 'confirmed' ? 'confirmed' : 'failed';
 
+/** Whether a refund was taken back: an engine without that status says that it failed because of it. */
+const isTakenBack = (refund: Refund | null) =>
+  refund?.status === 'withdrawn' || (refund?.status === 'failed' && refund.failureReason === 'withdrawn');
+
 /** The answer of a call, or the refusal {@link refundAction} returned, thrown as the store takes refusals. */
 function answerOf<Result>(answer: Result | RefusedRefundCall): Result {
   if (answer && typeof answer === 'object' && 'refused' in answer) {
@@ -477,14 +498,15 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
  * goes when Quasar asks that first ({@link RefundState.question}), send its
  * `instructions` with the wallet (Pulsar or the wallet itself; the store sends nothing on-chain), hand over the
  * transaction, then follow the refund until Quasar confirms it and issues the credit note, where one comes
- * ({@link RefundPhase}). The secret key never reaches the browser: the store calls `request`, `submit` and `get`, which
- * the app runs on its server (Server Actions or its own routes calling `quasar.payments`).
+ * ({@link RefundPhase}). A refund asked for and not sent yet can be taken back, with the option `withdraw`. The secret key
+ * never reaches the browser: the store calls `request`, `submit` and `get`, which the app runs on its server (Server
+ * Actions or its own routes calling `quasar.payments`).
  *
  * Side effects: the calls the app supplies; while `confirming`, `get` every `pollMs` for five minutes and every 30 seconds
  * after that, until the refund is final, `reset` or `stopFollowing` is called, or a read answers 401, 403 or Quasar's own 404; `localStorage` under `quasar-sdk:refundHandOvers` for a sent transaction Quasar has not recorded
  * ({@link RefundStoreOptions.handOverStorage}).
  *
- * @param options - The three calls and the poll interval.
+ * @param options - The calls and the poll interval.
  * @returns The store.
  *
  * @example
@@ -500,6 +522,7 @@ export function answerRefundQuestion(question: RefundQuestion, to?: string): Ref
  */
 export function createRefundStore(options: RefundStoreOptions): RefundStore {
   const pollMs = options.pollMs ?? 5_000;
+  const { withdraw } = options;
   let poll: ReturnType<typeof setTimeout> | null = null;
   /** Generation counter so a superseded `start()` call never commits over a newer `start()`, `resume()`, or `reset()`. */
   let startAttempt = 0;
@@ -878,6 +901,33 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           return false;
         }
       },
+
+      withdraw: withdraw
+        ? async () => {
+            const { phase, refund } = get();
+            if (!refund || phase !== 'awaitingTransfer') return false;
+            // Another tab may have had its wallet send it: the page shows that, as the money left
+            const sentTransaction = get().sentTransaction ?? keptRefundHandOver(refund.id, storage);
+            set({ error: null, sentTransaction });
+            if (sentTransaction) return false;
+            // The store may move to another refund meanwhile: nothing of this one is its business then
+            const held = () => get().refund?.id === refund.id;
+            try {
+              answerOf<Refund>(await withdraw(refund.id));
+            } catch (error) {
+              const told = errorOf(error);
+              // It may wait no more: sent from another tab, or taken back there, which is all that was wanted here
+              if (held() && isRefusal(told)) await get().recheck();
+              if (!held()) return false;
+              if (!isTakenBack(get().refund)) {
+                if (get().phase === 'awaitingTransfer') set({ error: told });
+                return false;
+              }
+            }
+            if (held()) get().reset();
+            return true;
+          }
+        : null,
 
       stopFollowing: stop,
 

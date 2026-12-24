@@ -69,7 +69,9 @@ function setup(
     balance?: bigint;
     to?: string | null;
     submit?: RefundStoreOptions['submit'];
+    withdraw?: RefundStoreOptions['withdraw'];
     unmatchedTransfer?: string;
+    mode?: string;
   } = {},
 ) {
   const adapter: PaymentsAdapter = {
@@ -81,17 +83,20 @@ function setup(
   };
   settings.adapters = [adapter];
   settings.pulsar = undefined;
+  const { unmatchedTransfer, mode } = options;
   const request = vi.fn(async () => ({
-    refund: options.unmatchedTransfer
-      ? ({ ...(refund as object), unmatchedTransfer: options.unmatchedTransfer } as never)
-      : refund,
+    refund: {
+      ...(refund as object),
+      ...(unmatchedTransfer && { unmatchedTransfer }),
+      ...(mode && { mode }),
+    } as never,
     instructions: { ...instructions, to: options.to === undefined ? PAYER : options.to },
   }));
   const submit = vi.fn(
     options.submit ?? (async () => ({ ...(refund as object), status: 'submitted', txHash: '0xrefund' }) as never),
   );
   const get = vi.fn(async () => refund);
-  const store = createRefundStore({ request, submit, get, pollMs: 60_000 });
+  const store = createRefundStore({ request, submit, get, withdraw: options.withdraw, pollMs: 60_000 });
   const params = { store, invoiceId: 'inv_1', invoice: 'INV-2026-7', labels: defaultLabels, locale: 'en' };
   const flow = (extra: object = {}) => render(useRefund, { ...params, ...extra }) as ReturnType<typeof useRefund>;
   return { adapter, request, submit, store, flow, get };
@@ -544,6 +549,138 @@ describe('useRefund', () => {
     flow({ open: true });
     await tick();
     expect(flow({ open: true }).step).toBe('amount');
+  });
+
+  // Asked for, a refund keeps its amount: a merchant who saw a wrong one could only send it or leave the window
+  describe('goes back to what to refund', () => {
+    const takesBack = () => vi.fn(async () => ({ ...(refund as object), status: 'withdrawn' }) as never);
+
+    it('by taking back a refund that nobody sent, with a wallet and without one', async () => {
+      for (const connected of [null, merchantWallet()]) {
+        wallet = connected;
+        const withdraw = takesBack();
+        const { flow } = setup({ withdraw });
+        await flow().start({ amount: '15.89' });
+        expect(flow().step).toBe(connected ? 'confirm' : 'connect');
+        await flow().back?.();
+        expect(withdraw).toHaveBeenCalledExactlyOnceWith('rf_1');
+        expect(flow()).toMatchObject({ step: 'amount', refund: null, error: null, back: null });
+        unmount();
+      }
+    });
+
+    it('from a refund whose wallet declined it or holds too little, and forgets that', async () => {
+      const { adapter, flow } = setup({ withdraw: takesBack(), balance: 1n });
+      wallet = merchantWallet();
+      await flow().start({ amount: '15.89' });
+      flow();
+      await tick();
+      await flow().send();
+      expect(flow().problem).toBe('notEnough');
+      await flow().back?.();
+      expect(flow().step).toBe('amount');
+      expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      await flow().start({ amount: '4.00' });
+      expect(flow()).toMatchObject({ step: 'confirm', problem: null });
+    });
+
+    it('nowhere without the call of the app, or where the window did not ask what to refund', async () => {
+      wallet = merchantWallet();
+      const without = setup();
+      await without.flow().start({ amount: '15.89' });
+      expect(without.flow()).toMatchObject({ step: 'confirm', back: null });
+      unmount();
+
+      // The app worked the refund out: the window has no step with the amount
+      const params = { amount: '15.89' };
+      const workedOut = setup({ withdraw: takesBack() });
+      workedOut.flow({ params });
+      await tick();
+      expect(workedOut.flow({ params })).toMatchObject({ step: 'confirm', back: null });
+      unmount();
+
+      // Asked for with an amount, what came in too much and a transfer tied to no invoice would be a refund of the invoice
+      for (const options of [{ mode: 'excess' }, { unmatchedTransfer: 'ut_1' }]) {
+        const { flow } = setup({ withdraw: takesBack(), ...options });
+        await flow().start({});
+        expect(flow()).toMatchObject({ step: 'confirm', back: null });
+        unmount();
+      }
+    });
+
+    it('nowhere once the wallet sent it, or while the wallet may still send it', async () => {
+      wallet = merchantWallet();
+      const sent = setup({
+        withdraw: takesBack(),
+        submit: async () => {
+          throw new Error('Quasar did not answer');
+        },
+      });
+      await sent.flow().start({ amount: '15.89' });
+      await sent.flow().send();
+      expect(sent.flow()).toMatchObject({ step: 'confirm', txKey: '0xrefund', back: null });
+      sent.store.getState().reset();
+      unmount();
+
+      let answer: (hash: string) => void = () => undefined;
+      const open = setup({ withdraw: takesBack() });
+      vi.mocked(open.adapter.sendTransfer).mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      await open.flow().start({ amount: '15.89' });
+      const sending = open.flow().send();
+      await tick();
+      expect(open.flow()).toMatchObject({ step: 'wallet', back: null });
+      open.flow().dismiss();
+      expect(open.flow()).toMatchObject({ step: 'confirm', problem: 'stillInWallet', back: null });
+      // Nor with another wallet connected: the first one still has the request
+      wallet = { ...merchantWallet(), address: PAYER };
+      expect(open.flow()).toMatchObject({ step: 'confirm', problem: null, back: null });
+      wallet = merchantWallet();
+      answer('0xrefund');
+      await sending;
+      open.store.getState().reset();
+      unmount();
+
+      // It says nothing of what became of the request
+      const failed = setup({ withdraw: takesBack() });
+      vi.mocked(failed.adapter.sendTransfer).mockRejectedValue(new Error('Something else'));
+      await failed.flow().start({ amount: '15.89' });
+      await failed.flow().send();
+      expect(failed.flow()).toMatchObject({ step: 'confirm', problem: 'failed', back: null });
+      wallet = { ...merchantWallet(), address: PAYER };
+      expect(failed.flow()).toMatchObject({ step: 'confirm', problem: null, back: null });
+    });
+
+    it('asks the wallet nothing meanwhile, and takes nothing back while the wallet is asked', async () => {
+      wallet = merchantWallet();
+      let end: () => void = () => undefined;
+      const withdraw = vi.fn(
+        () =>
+          new Promise<never>(
+            (resolve) => (end = () => resolve({ ...(refund as object), status: 'withdrawn' } as never)),
+          ),
+      );
+      const { adapter, flow } = setup({ withdraw });
+      await flow().start({ amount: '15.89' });
+      const { back, send } = flow();
+      const leaving = back?.();
+      expect(flow()).toMatchObject({ goingBack: true, sending: false });
+      await send();
+      await back?.();
+      expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(withdraw).toHaveBeenCalledOnce();
+      end();
+      await leaving;
+      expect(flow()).toMatchObject({ step: 'amount', goingBack: false });
+    });
+
+    it('stays, and says why, when Quasar does not take it back', async () => {
+      wallet = merchantWallet();
+      const { flow } = setup({ withdraw: vi.fn().mockRejectedValue(new Error('network')) });
+      await flow().start({ amount: '15.89' });
+      await flow().back?.();
+      expect(flow()).toMatchObject({ step: 'confirm', error: { code: 'request_failed' }, goingBack: false });
+      expect(flow().back).not.toBeNull();
+    });
   });
 
   it('keeps asking Quasar only while the window lives, and goes on when it comes back', async () => {

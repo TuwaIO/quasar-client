@@ -57,6 +57,8 @@ const flowOf = (extra: Partial<RefundFlow> = {}): RefundFlow => ({
   question: null,
   askedWith: {},
   dropQuestion: vi.fn(),
+  back: null,
+  goingBack: false,
   transfer: {
     family: 'eip155',
     chainId: 8453,
@@ -487,6 +489,45 @@ describe('RefundButton', () => {
     );
     (button(tree, PrimaryButton).props.onClick as () => void)();
     expect(flow.connect).toHaveBeenCalled();
+  });
+
+  // The amount was asked for with "Continue": the steps after it could only send the refund or leave the window
+  describe('has a way back to what to refund', () => {
+    const steps = (flow: RefundFlow, extra: Props = {}) =>
+      render(RefundSteps, { flow, labels: defaultLabels, locale: 'en', close: vi.fn(), ...extra });
+    const backOf = (tree: unknown) =>
+      fixture
+        .ofType(tree, SecondaryButton)
+        .find((element) => element.props.children === defaultLabels.refund.movedBack);
+    const shown = (step: 'connect' | 'confirm', flow: Partial<RefundFlow>) => {
+      const all = flowOf({ step, ...(step === 'connect' && { wallet: null }), ...flow });
+      return step === 'connect' ? steps(all) : confirm(all);
+    };
+
+    it.each(['connect', 'confirm'] as const)('on the step "%s", where the refund can be taken back', (step) => {
+      const back = vi.fn(async () => undefined);
+      const button = backOf(shown(step, { back }));
+      expect(button?.props.disabled).toBeFalsy();
+      (button?.props.onClick as () => void)();
+      expect(back).toHaveBeenCalledOnce();
+      unmount();
+      expect(backOf(shown(step, { back: null }))).toBeUndefined();
+    });
+
+    it('and sends nothing while it goes back', () => {
+      const back = vi.fn(async () => undefined);
+      const tree = shown('confirm', { back, goingBack: true });
+      expect(backOf(tree)?.props.disabled).toBe(true);
+      expect(button(tree, PrimaryButton).props).toMatchObject({ disabled: true, busy: false });
+    });
+
+    it('and says on each of them why Quasar did not take the refund back', () => {
+      for (const step of ['connect', 'confirm'] as const) {
+        const error = { code: 'request_failed', message: 'network' };
+        expect(textOf(shown(step, { back: vi.fn(), error }))).toContain(defaultLabels.refund.unreachable);
+        unmount();
+      }
+    });
   });
 
   it('shows what goes where before the wallet asks, with the rows of the app', () => {

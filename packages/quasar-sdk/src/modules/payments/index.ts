@@ -463,7 +463,7 @@ export class PaymentsModule {
    * Takes back a refund still waiting for its transaction (`POST /v1/payments/refunds/:id/withdraw`): it keeps its
    * amount until it goes out, and nothing else ends it. A refund continued later is priced again at the rate of then. Call
    * `reset()` on a refund store that holds it (`createRefundStore`): it would still offer to send it, and Quasar would
-   * refuse to record what was sent.
+   * refuse to record what was sent. The store takes its own refund back, given this call as `withdraw`.
    *
    * @param refundId - The refund.
    * @returns The refund, `withdrawn` (`failed` with `failureReason` `withdrawn` from an engine without that status).

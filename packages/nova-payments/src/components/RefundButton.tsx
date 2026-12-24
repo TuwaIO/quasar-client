@@ -155,7 +155,8 @@ export function RefundButton({ label, className, disabled, ...props }: RefundBut
  * The window of a refund from the merchant's wallet: what to refund (skipped with `params`), where it goes when Quasar
  * asks for that first, a wallet of the payment's network, the confirmation (what goes where, from which wallet with its
  * balance, the network fee, and the app's rows), the wallet's prompt, the transaction on its way, and the credit note,
- * where one comes. A refund the wallet did not send says why, offers to send it again and the app's "Record refund".
+ * where one comes. Until the wallet is asked, "Back" returns to what to refund where the store can take a refund back (its
+ * option `withdraw`). A refund the wallet did not send says why, offers to send it again and the app's "Record refund".
  * The refund goes on while the window is closed: the store follows it.
  *
  * Side effects: those of `useRefund` (the store's calls, wallet prompts, balance and fee reads, the Pulsar store).
@@ -206,6 +207,14 @@ export function RefundDialog({ open, onOpenChange, locale = 'en', onRefunded, ..
     </Dialog>
   );
 }
+
+/** The way back to what to refund, on the steps after it, where the refund asked for can be taken back. */
+const backAction = (flow: RefundFlow, text: NovaPaymentsLabels['refund']) =>
+  flow.back && (
+    <SecondaryButton disabled={flow.goingBack} onClick={() => void flow.back?.()}>
+      {text.movedBack}
+    </SecondaryButton>
+  );
 
 /** The step of a refund the window shows. @internal */
 export function RefundSteps({
@@ -331,6 +340,7 @@ export function RefundSteps({
             )}
             {flow.problem === 'noRecipient' && <ScreenError>{text.noRecipient}</ScreenError>}
             {!flow.canConnect && <ScreenError>{text.connectUnavailable}</ScreenError>}
+            {flow.error && <ScreenError>{refusalText(flow.error, text)}</ScreenError>}
           </ScreenContent>
           <ScreenFooter>
             {flow.canConnect && flow.problem !== 'noRecipient' && (
@@ -339,6 +349,7 @@ export function RefundSteps({
               </PrimaryButton>
             )}
             {recordAction}
+            {!savedHandOver && backAction(flow, text)}
           </ScreenFooter>
         </>
       );
@@ -521,7 +532,7 @@ const requestOf = (refund: Refund, askedWith: RefundFlow['askedWith']): RefundRe
 };
 
 /**
- * Asks for a refund after looking at what it would send: once asked for, it keeps its amount and nothing cancels it. A
+ * Asks for a refund after looking at what it would send: once asked for, it keeps its amount until it is taken back. A
  * refund that would send a noticeably different number of tokens than its amount took at the payment waits on a screen
  * of its own, and going on looks again, so the merchant never sends another number than the one read. Nothing is asked
  * for once the step is gone.
@@ -1211,11 +1222,11 @@ export function ConfirmStep({
       <ScreenFooter>
         {flow.problem !== 'noRecipient' &&
           (flow.wrongNetwork && !handOver ? (
-            <PrimaryButton onClick={() => void flow.switchNetwork()}>
+            <PrimaryButton disabled={flow.goingBack} onClick={() => void flow.switchNetwork()}>
               <CapsLabel label={text.switchTo} values={values} />
             </PrimaryButton>
           ) : (
-            <PrimaryButton busy={flow.sending} onClick={() => void flow.send()}>
+            <PrimaryButton busy={flow.sending} disabled={flow.goingBack} onClick={() => void flow.send()}>
               {handOver ? text.handOver : text.sendRefund}
             </PrimaryButton>
           ))}
@@ -1223,6 +1234,7 @@ export function ConfirmStep({
         {!notSent && !handOver && flow.wallet && (
           <SecondaryButton onClick={flow.connect}>{labels.pay.changeWallet}</SecondaryButton>
         )}
+        {backAction(flow, text)}
       </ScreenFooter>
     </>
   );
