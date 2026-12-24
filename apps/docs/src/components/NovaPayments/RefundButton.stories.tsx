@@ -29,6 +29,8 @@ interface RefundSimulation {
   outcome?: 'confirmed' | 'failed' | 'notTaken' | 'notCounted';
   /** The price moved since the payment, so the amount takes another number of tokens. */
   moved?: boolean;
+  /** A tab that is gone asked its wallet to send this refund, and nobody knows what came of it. */
+  asked?: boolean;
   /**
    * What Quasar asks about before it prepares a refund: a contract that sent the payment, the several addresses it came
    * from, or an address a list names.
@@ -98,6 +100,21 @@ const refused = (code: string, status: number, details?: Record<string, unknown>
   refused: { code, status, message: code, details },
 });
 
+/** What the closed tab left in the browser, kept in memory so that no other story finds it. */
+const requestOfClosedTab = () => {
+  const items = new Map([
+    [
+      'quasar-sdk:refundRequests',
+      JSON.stringify([{ id: 'closed_tab', refundId: 'rf_story', invoiceId: 'inv_story', at: Date.now() }]),
+    ],
+  ]);
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A refund store on a simulated Quasar: a moment per call, the refund confirmed or failed two seconds after it is sent. */
@@ -106,6 +123,7 @@ function simulatedRefundStore({
   payer = true,
   outcome = 'confirmed',
   moved = false,
+  asked = false,
   asks,
 }: RefundSimulation) {
   const payment = PAYMENT[chain];
@@ -119,7 +137,7 @@ function simulatedRefundStore({
   };
   return createRefundStore({
     // Each story starts clean: a kept transaction would carry over to the next one, as it does over a reload
-    handOverStorage: null,
+    handOverStorage: asked ? requestOfClosedTab() : null,
     // The token fell since the payment: the amount takes more of it, and the window shows that before asking
     preview: async (invoiceId, params) => {
       await wait(400);
@@ -227,10 +245,10 @@ function SimulatedRefund({
   connection,
   ...simulation
 }: StoryProps) {
-  const { chain, payer, outcome, moved, asks } = simulation;
+  const { chain, payer, outcome, moved, asked, asks } = simulation;
   const store = useMemo(
-    () => simulatedRefundStore({ chain, payer, outcome, moved, asks }),
-    [chain, payer, outcome, moved, asks],
+    () => simulatedRefundStore({ chain, payer, outcome, moved, asked, asks }),
+    [chain, payer, outcome, moved, asked, asks],
   );
   const [open, setOpen] = useState(true);
   const props = {
@@ -467,6 +485,21 @@ export const NotCounted: Story = {
     await expect(await page.findByText(/did not count it for this refund/, {}, { timeout: 5000 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Refund sent' })).toBeVisible();
     await expect(page.queryByRole('button', { name: 'Send refund' })).toBeNull();
+  },
+};
+
+/**
+ * A tab that was closed had asked its wallet for this refund, and the merchant may have confirmed it since: the first press
+ * sends them to look into the wallet, and the next one sends the refund.
+ */
+export const AskedBefore: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, asked: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByRole('heading', { name: 'Check your wallet first' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Record refund' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send refund' })).toBeEnabled();
   },
 };
 
