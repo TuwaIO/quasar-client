@@ -125,4 +125,33 @@ describe('generated Quasar OpenAPI specification', () => {
       /^`aml`: .*more wallets than Quasar screens.* `unverified_arrival`: .*more smart accounts than Quasar screens/,
     );
   });
+
+  // A shop with a checkout of its own learnt from a refused price alone that a method it offered could not be paid
+  it('says why the checkout offers a method to no new invoice', () => {
+    type Field = { type: string | string[]; description: string; enum?: unknown[] };
+    const { PaymentMethod } = spec.components?.schemas as unknown as {
+      PaymentMethod: {
+        required: string[];
+        properties: { notOffered: Field & { required: string[]; properties: Record<string, Field> } };
+      };
+    };
+    expect(PaymentMethod.required).toContain('notOffered');
+    const { type, description, required, properties } = PaymentMethod.properties.notOffered;
+    expect(type).toEqual(['object', 'null']);
+    expect(description).toContain('`null` while it offers it');
+    expect(required).toEqual(['code', 'message', 'currency']);
+    // The rate a price in EUR reads besides can keep a method from the invoices in EUR alone
+    expect(properties.currency.enum).toEqual(['EUR', null]);
+    for (const code of [
+      'no_rpc',
+      'price_no_rpc',
+      'method_not_priced',
+      'payee_unsigned',
+      'testnet_required',
+      'mainnet_required',
+      'mainnet_disabled_on_node',
+    ]) {
+      expect(properties.code.description).toContain(`\`${code}\``);
+    }
+  });
 });

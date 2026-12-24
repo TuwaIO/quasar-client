@@ -1027,6 +1027,26 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       discount: z.union([z.string(), z.number()]).nullable(),
       gasless: z.string().nullable(),
       featured: z.boolean().openapi({ description: 'Marked "Popular" in the checkout.' }),
+      notOffered: z
+        .object({
+          code: z.string().openapi({
+            description:
+              'Stable code of the refusal: `no_rpc` (the app has no RPC endpoint of the network of the method), `price_no_rpc` (none of the network its price is read on, often another one), `method_not_priced` (nothing prices it), `payee_unsigned` (its receiving wallet has not signed its payout record), `testnet_required` or `mainnet_required` (a test app takes test networks only, a live one main networks only), `mainnet_disabled_on_node` (the node takes test networks only).',
+          }),
+          message: z.string().openapi({
+            description:
+              'The refusal in words, in English and for you, not for the buyer. Where an RPC endpoint is missing it names the network and where to add one.',
+          }),
+          currency: z.enum(['EUR']).nullable().openapi({
+            description:
+              '`EUR` when only invoices in EUR are refused, whose price also reads the EUR/USD rate; `null` when every invoice is.',
+          }),
+        })
+        .nullable()
+        .openapi({
+          description:
+            'Why the checkout does not offer the method to a new invoice, whatever its total: a price in it is refused now, for every invoice or for those in EUR alone (`currency`). `null` while it offers it. A checkout of your own leaves the method out of the same invoices.',
+        }),
     })
     .openapi('PaymentMethod');
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1651,15 +1671,22 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       },
     },
   );
-  route('get', '/methods', 'Invoices', 'List payment methods', 'The active methods of the app, in their order.', {
-    responses: {
-      200: {
-        description: 'The methods.',
-        ...json(z.object({ object: z.literal('list'), data: z.array(PaymentMethod) })),
+  route(
+    'get',
+    '/methods',
+    'Invoices',
+    'List payment methods',
+    'The active methods of the app, in their order, each with why the checkout does not offer it, if it does not (`notOffered`).',
+    {
+      responses: {
+        200: {
+          description: 'The methods.',
+          ...json(z.object({ object: z.literal('list'), data: z.array(PaymentMethod) })),
+        },
+        ...common,
       },
-      ...common,
     },
-  });
+  );
 
   // -------------------------------------------------------------------------
   // Checkout (the buyer's browser, with the checkout token)
@@ -2181,7 +2208,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         200: { description: 'The quote and its payment instructions.', ...json(CheckoutQuote) },
         400: invalid('`payer_required`, `payer_chain_mismatch`'),
         409: refused(
-          '`payer_mismatch` (the rest of an underpaid invoice is paid from the wallet that paid first, `error.originWallet`), `rest_method_mismatch` (and with the method that paid first, `error.methodId`), `buyer_required`, `consent_required` (a required consent without `consentGiven: true`), `payer_proof_required` (the EVM wallet, `error.payer`, has not confirmed the invoice: `payer-proof` first), `invoice_expired`, `invoice_processing`, `invoice_not_payable`, `amount_out_of_range`, `method_not_priced`, `price_no_rpc` (the price is read on a network the app has no RPC endpoint for), `no_rpc` (the app has no RPC endpoint for the network of the method, so Quasar would not see the payment; the checkout offers no such method), `testnet_required` (an invoice of a test app is paid on a test network only), `mainnet_required` (one of a live app on a main network only), `receiving_keys_changed` (the seller turned invoice addresses off meanwhile: ask for the quote again), `payment_on_its_way` (a payment of the invoice is being followed: wait for it, the quote it pays stays), `native_from_contract` (a smart wallet cannot pay in this coin: choose a token), `payer_is_recipient` (the payer is the wallet the method is paid to: its transfer would pay nothing), `too_many_payments` (the invoice was handed 50 transactions already: the buyer contacts the seller, before any money moves), `payee_unsigned` (the wallet of the receiving address has not signed its payout record yet: the merchant signs it in the dashboard, or in the admin panel of a self-hosted node), `too_many_quotes` (the link was priced 50 times, before the wallet is screened or the invoice priced: the seller gives a new link, `POST /invoices/{id}/checkout`, which quotes again).',
+          '`payer_mismatch` (the rest of an underpaid invoice is paid from the wallet that paid first, `error.originWallet`), `rest_method_mismatch` (and with the method that paid first, `error.methodId`), `buyer_required`, `consent_required` (a required consent without `consentGiven: true`), `payer_proof_required` (the EVM wallet, `error.payer`, has not confirmed the invoice: `payer-proof` first), `invoice_expired`, `invoice_processing`, `invoice_not_payable`, `amount_out_of_range`, `method_not_priced` (nothing prices the method), `price_no_rpc` (its price is read on a network the app has no RPC endpoint for) or `no_rpc` (the app has no RPC endpoint for the network of the method, so Quasar would not see the payment): the checkout offers no such method; `testnet_required` (an invoice of a test app is paid on a test network only), `mainnet_required` (one of a live app on a main network only), `receiving_keys_changed` (the seller turned invoice addresses off meanwhile: ask for the quote again), `payment_on_its_way` (a payment of the invoice is being followed: wait for it, the quote it pays stays), `native_from_contract` (a smart wallet cannot pay in this coin: choose a token), `payer_is_recipient` (the payer is the wallet the method is paid to: its transfer would pay nothing), `too_many_payments` (the invoice was handed 50 transactions already: the buyer contacts the seller, before any money moves), `payee_unsigned` (the wallet of the receiving address has not signed its payout record yet: the merchant signs it in the dashboard, or in the admin panel of a self-hosted node), `too_many_quotes` (the link was priced 50 times, before the wallet is screened or the invoice priced: the seller gives a new link, `POST /invoices/{id}/checkout`, which quotes again).',
         ),
         503: refused(
           `\`screening_unavailable\` (AML in \`block\` mode while a source is down), \`price_unavailable\`. ${checkoutPaused}`,

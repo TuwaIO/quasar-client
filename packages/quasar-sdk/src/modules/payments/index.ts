@@ -657,7 +657,8 @@ export class PaymentsModule {
   }
 
   /**
-   * Lists the app's active payment methods, in their order (`GET /v1/payments/methods`).
+   * Lists the app's active payment methods, in their order (`GET /v1/payments/methods`), each with why the checkout
+   * does not offer it, if it does not ({@link PaymentMethod.notOffered}).
    *
    * @returns The methods.
    * @throws {QuasarSDKError} A timeout or a network error.

@@ -1328,6 +1328,27 @@ export interface PaymentQuote {
   quotedAt: string;
 }
 
+/** Why the checkout does not offer a payment method ({@link PaymentMethod.notOffered}): the refusal of a price in it. */
+export interface PaymentMethodRefusal {
+  /**
+   * Stable code of the refusal: `no_rpc` (the app has no RPC endpoint of the network of the method), `price_no_rpc`
+   * (none of the network its price is read on, often another one), `method_not_priced` (nothing prices it),
+   * `payee_unsigned` (its receiving wallet has not signed its payout record), `testnet_required` or `mainnet_required`
+   * (a test app takes test networks only, a live one main networks only), `mainnet_disabled_on_node` (the node takes
+   * test networks only).
+   */
+  code: string;
+  /**
+   * The refusal in words, in English and for you, not for the buyer. Where an RPC endpoint is missing it names the
+   * network and where to add one.
+   */
+  message: string;
+  /**
+   * `EUR` when only invoices in EUR are refused, whose price also reads the EUR/USD rate; `null` when every invoice is.
+   */
+  currency: 'EUR' | null;
+}
+
 /** An active payment method of the app. */
 export interface PaymentMethod {
   /** Method ID. */
@@ -1358,6 +1379,12 @@ export interface PaymentMethod {
   gasless: string | null;
   /** Marked "Popular" in the checkout. */
   featured: boolean;
+  /**
+   * Why the checkout does not offer the method to a new invoice, whatever its total: a price in it is refused now, for
+   * every invoice or for those in EUR alone (`currency`). `null` while it offers it. A checkout of your own leaves the
+   * method out of the same invoices. Absent from an engine that does not send it yet.
+   */
+  notOffered?: PaymentMethodRefusal | null;
 }
 
 /** Paging of {@link PaymentsModule.listInvoiceRefunds} and {@link PaymentsModule.listInvoiceDocuments}. */
