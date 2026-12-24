@@ -1243,6 +1243,10 @@ export type NovaPaymentsLabels = {
     failedUnmatchedNote: string;
     /** Heading of a refund the wallet did not send (default: `Not sent`) */
     notSent: string;
+    /** The heading over `askedBefore`. */
+    askedBeforeTitle: string;
+    /** A wallet was asked by a tab that is gone, and nobody knows what came of it: under it stand `sendRefund` and `record`. */
+    askedBefore: string;
     /** The wallet holds too little; `{symbol}`, `{address}`, `{balance}` (default: `Not enough {symbol} on {address}: it holds {balance}.`) */
     notEnough: string;
     /** The merchant declined in the wallet; `{wallet}` (default: `You declined the request in {wallet}.`) */

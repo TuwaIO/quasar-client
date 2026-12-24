@@ -844,6 +844,129 @@ describe('createRefundStore', () => {
     });
   });
 
+  // Closed while its wallet asked, a tab takes the hash along that the wallet gives later: nobody knew that the refund may
+  // have left, and the next tab sent it again
+  describe('a request to a wallet that nobody saw answered', () => {
+    const KEY = 'quasar-sdk:refundRequests';
+    const browser = () => {
+      const items = new Map<string, string>();
+      return {
+        items,
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+      };
+    };
+    const tab = async (
+      handOverStorage: ReturnType<typeof browser> | null,
+      calls: Partial<Parameters<typeof createRefundStore>[0]> = {},
+    ) => {
+      const store = createRefundStore({
+        request: vi.fn().mockResolvedValue(START),
+        submit: vi.fn().mockResolvedValue(refund('submitted')),
+        get: vi.fn().mockResolvedValue(refund('requested')),
+        withdraw: vi.fn().mockResolvedValue(refund('withdrawn')),
+        pollMs: 60_000,
+        handOverStorage,
+        ...calls,
+      });
+      await store.getState().start('inv_1');
+      return store;
+    };
+
+    it('is told to the other tabs of the browser, for the refunds of its invoice, with nothing of the wallet', async () => {
+      const storage = browser();
+      const here = await tab(storage);
+      const { id } = here.getState().walletAsked();
+      // The cookie policy of an app names what is kept here: these four, and never an address, an amount or a wallet
+      expect(JSON.parse(storage.items.get(KEY) ?? '')).toStrictEqual([
+        { id, refundId: 'ref_1', invoiceId: 'inv_1', at: expect.any(Number) },
+      ]);
+      const open = [{ id, refundId: 'ref_1' }];
+      expect(here.getState().unansweredRequests()).toEqual(open);
+      expect((await tab(storage)).getState().unansweredRequests()).toEqual(open);
+      const another = { ...START, refund: refund('requested', { id: 'ref_2' }) };
+      const next = await tab(storage, { request: vi.fn().mockResolvedValue(another) });
+      expect(next.getState().unansweredRequests()).toEqual(open);
+      const elsewhere = { ...START, refund: refund('requested', { id: 'ref_3', invoiceId: 'inv_2' }) };
+      const other = await tab(storage, { request: vi.fn().mockResolvedValue(elsewhere) });
+      expect(other.getState().unansweredRequests()).toEqual([]);
+    });
+
+    it('is over once the wallet answered it, and says nothing of another one', async () => {
+      const storage = browser();
+      const store = await tab(storage);
+      const first = store.getState().walletAsked();
+      const second = store.getState().walletAsked();
+      second.answered();
+      expect(store.getState().unansweredRequests()).toEqual([{ id: first.id, refundId: 'ref_1' }]);
+      first.answered();
+      expect(store.getState().unansweredRequests()).toEqual([]);
+      expect(storage.items.has(KEY)).toBe(false);
+    });
+
+    it('is over once Quasar has the transaction of the refund, or the refund waits no more', async () => {
+      const storage = browser();
+      const sent = await tab(storage);
+      sent.getState().walletAsked();
+      await sent.getState().submit({ txHash: '0xsent', from: '0xmerchant' });
+      expect(storage.items.has(KEY)).toBe(false);
+      sent.getState().reset();
+
+      const ended = await tab(storage, { get: vi.fn().mockResolvedValue(refund('withdrawn')) });
+      ended.getState().walletAsked();
+      await ended.getState().recheck();
+      expect(storage.items.has(KEY)).toBe(false);
+    });
+
+    it('stays while Quasar does not take the transaction: another request may have sent it too', async () => {
+      const store = await tab(browser(), {
+        submit: vi.fn().mockRejectedValue(Object.assign(new Error('No'), { status: 409, code: 'refund_from_buyer' })),
+      });
+      const { id } = store.getState().walletAsked();
+      await store.getState().submit({ txHash: '0xsent', from: '0xmerchant' });
+      expect(store.getState().unansweredRequests()).toEqual([{ id, refundId: 'ref_1' }]);
+    });
+
+    it('keeps its refund from being taken back', async () => {
+      const withdraw = vi.fn().mockResolvedValue(refund('withdrawn'));
+      const store = await tab(browser(), { withdraw });
+      const { answered } = store.getState().walletAsked();
+      expect(await store.getState().withdraw?.()).toBe(false);
+      expect(withdraw).not.toHaveBeenCalled();
+      expect(store.getState().phase).toBe('awaitingTransfer');
+      answered();
+      expect(await store.getState().withdraw?.()).toBe(true);
+    });
+
+    it('is forgotten after thirty days, and what is no such request at once', async () => {
+      const storage = browser();
+      const at = Date.now();
+      const kept = { id: 'b', refundId: 'ref_1', invoiceId: 'inv_1', at: at - 29 * 864e5 };
+      storage.items.set(KEY, JSON.stringify([{ ...kept, id: 'a', at: at - 31 * 864e5 }, kept, { id: 'c' }, null, 7]));
+      const store = await tab(storage);
+      expect(store.getState().unansweredRequests()).toEqual([{ id: 'b', refundId: 'ref_1' }]);
+      storage.items.set(KEY, 'no JSON');
+      expect(store.getState().unansweredRequests()).toEqual([]);
+    });
+
+    it('is kept in memory alone where the store keeps nothing in the browser, or the browser takes nothing', async () => {
+      const full = {
+        ...browser(),
+        setItem: () => {
+          throw new Error('full');
+        },
+      };
+      for (const storage of [null, full]) {
+        const store = await tab(storage);
+        const { id, answered } = store.getState().walletAsked();
+        expect(store.getState().unansweredRequests()).toEqual([{ id, refundId: 'ref_1' }]);
+        answered();
+        expect(store.getState().unansweredRequests()).toEqual([]);
+      }
+    });
+  });
+
   // A refund asked for holds its amount until it goes out: a window without this left the merchant with the amount they typed
   describe('withdraw, for another refund in its place', () => {
     const refusedWith = (code: string) => Object.assign(new Error(code), { status: 409, code });

@@ -571,6 +571,9 @@ export const defaultLabels: NovaPaymentsLabels = {
     failedResendConfirmed: 'You confirmed that it did not leave your wallet: it can be sent again.',
     failedUnmatchedNote: 'The transfer still waits for its refund. Close this window: its row says what to do next.',
     notSent: 'Not sent',
+    askedBeforeTitle: 'Check your wallet first',
+    askedBefore:
+      'A wallet was already asked to send a refund for this invoice, and this page does not know what came of it. If the wallet sent the refund, record its transaction. If not, reject any request still open there and send the refund.',
     notEnough: 'Not enough {symbol} on {address}: it holds {balance}.',
     declined: 'You declined the request in {wallet}.',
     unsupported: "{wallet} can't send this refund.",

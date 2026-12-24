@@ -338,6 +338,8 @@ describe('useRefund', () => {
       await flow().start({ amount: '15.89' });
       await flow().send();
       expect(flow().refusedTxKey).toBe('0xrefund');
+      // The wallet answered: nobody has to look for that transfer
+      expect(store.getState().unansweredRequests()).toEqual([]);
       vi.mocked(adapter.sendTransfer).mockResolvedValueOnce('0xsecond');
       await flow().send();
       expect(flow().refusedTxKey).toBe('0xsecond');
@@ -690,6 +692,117 @@ describe('useRefund', () => {
     second.store.getState().reset();
   });
 
+  // The merchant confirmed it after the tab was gone: its hash is nowhere, and the refund still waits for Quasar
+  it('has the merchant look into the wallet first when a tab was closed while its wallet asked', async () => {
+    wallet = merchantWallet();
+    const kept = new Map<string, string>();
+    const handOverStorage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    };
+    const closed = setup({ handOverStorage });
+    await closed.flow().start({ mode: 'exact_received' });
+    vi.mocked(closed.adapter.sendTransfer).mockImplementation(() => new Promise(() => undefined));
+    void closed.flow().send();
+    await tick();
+    unmount();
+    // Its lock went with it
+    vi.stubGlobal('navigator', { locks: browserLocks() });
+
+    const next = setup({ handOverStorage, withdraw: vi.fn() });
+    await next.flow().start({ mode: 'exact_received' });
+    expect(next.flow()).toMatchObject({ step: 'confirm', back: null, problem: null });
+    await next.flow().send();
+    expect(next.adapter.sendTransfer).not.toHaveBeenCalled();
+    expect(next.flow()).toMatchObject({ step: 'confirm', problem: 'askedBefore', sending: false });
+    // They looked: the second press sends it
+    await next.flow().send();
+    expect(next.adapter.sendTransfer).toHaveBeenCalledOnce();
+    expect(kept.size).toBe(0);
+    next.store.getState().reset();
+  });
+
+  describe('with the tabs of one browser, whose locks go when a tab is put away', () => {
+    const browser = () => {
+      const kept = new Map<string, string>();
+      const handOverStorage = {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => void kept.set(key, value),
+        removeItem: (key: string) => void kept.delete(key),
+      };
+      const requests = () => JSON.parse(kept.get('quasar-sdk:refundRequests') ?? '[]') as { id: string }[];
+      // A tab whose wallet was asked: `answer` is what the wallet says later
+      const asked = async (press = 1) => {
+        const context = setup({ handOverStorage });
+        await context.flow().start({ mode: 'exact_received' });
+        let answer: (hash: string) => void = () => undefined;
+        vi.mocked(context.adapter.sendTransfer).mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+        for (let count = 1; count < press; count++) await context.flow().send();
+        const sending = context.flow().send();
+        await tick();
+        expect(context.adapter.sendTransfer).toHaveBeenCalledOnce();
+        unmount();
+        vi.stubGlobal('navigator', { locks: browserLocks() });
+        return { ...context, answer: (hash: string) => answer(hash), sending };
+      };
+      return { handOverStorage, requests, asked };
+    };
+
+    // A phone brings the tab back from the background with the answer of the wallet
+    it('hands over a hash the wallet gives after all, and no other tab asks its wallet then', async () => {
+      wallet = merchantWallet();
+      const { handOverStorage, requests, asked } = browser();
+      const away = await asked();
+      const next = setup({ handOverStorage });
+      await next.flow().start({ mode: 'exact_received' });
+      await next.flow().send();
+      expect(next.flow().problem).toBe('askedBefore');
+
+      away.answer('0xlate');
+      await away.sending;
+      expect(away.submit).toHaveBeenCalledWith('rf_1', { txHash: '0xlate', from: MERCHANT });
+      expect(requests()).toEqual([]);
+      next.get.mockResolvedValue({ ...(refund as object), status: 'submitted', txHash: '0xlate' } as never);
+      await next.flow().send();
+      expect(next.adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(next.flow()).toMatchObject({ step: 'confirming', txKey: '0xlate' });
+      away.store.getState().reset();
+      next.store.getState().reset();
+    });
+
+    it('has a third tab look into the wallet again after the second one asked it knowingly', async () => {
+      wallet = merchantWallet();
+      const { handOverStorage, requests, asked } = browser();
+      await asked();
+      await asked(2);
+      expect(requests()).toHaveLength(2);
+      const third = setup({ handOverStorage });
+      await third.flow().start({ mode: 'exact_received' });
+      await third.flow().send();
+      expect(third.adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(third.flow().problem).toBe('askedBefore');
+      third.store.getState().reset();
+    });
+  });
+
+  it('asks for two refunds in two tabs: one does not wait for the other', async () => {
+    wallet = merchantWallet();
+    const first = setup();
+    await first.flow().start({ mode: 'exact_received' });
+    vi.mocked(first.adapter.sendTransfer).mockImplementation(() => new Promise(() => undefined));
+    void first.flow().send();
+    await tick();
+    unmount();
+    const second = setup();
+    second.request.mockResolvedValueOnce({ refund: { ...(refund as object), id: 'rf_2' } as never, instructions });
+    second.get.mockResolvedValue({ ...(refund as object), id: 'rf_2' } as never);
+    await second.flow().start({ mode: 'exact_received' });
+    await second.flow().send();
+    expect(second.adapter.sendTransfer).toHaveBeenCalledOnce();
+    second.store.getState().reset();
+  });
+
   // A wallet that lost its request never answers: ten minutes later the merchant sends the refund all the same
   it('holds the refund for other tabs no longer than a lost request holds it here', async () => {
     wallet = merchantWallet();
@@ -887,6 +1000,41 @@ describe('useRefund', () => {
       await second.flow().back?.();
       expect(withdraw).not.toHaveBeenCalled();
       expect(second.flow()).toMatchObject({ step: 'confirm', problem: 'stillInWallet', goingBack: false });
+    });
+
+    // The merchant looked into the wallet, saw the first one on its way and declined the second: the first is out all the same
+    it('nowhere after a request that said nothing, though the next one was declined', async () => {
+      wallet = merchantWallet();
+      const { adapter, flow } = setup({ withdraw: takesBack() });
+      vi.mocked(adapter.sendTransfer).mockRejectedValueOnce(new Error('Something else'));
+      await flow().start({ amount: '15.89' });
+      await flow().send();
+      expect(flow().back).toBeNull();
+      vi.mocked(adapter.sendTransfer).mockRejectedValueOnce(
+        Object.assign(new Error('User rejected the request.'), { code: 4001 }),
+      );
+      await flow().send();
+      expect(flow()).toMatchObject({ step: 'confirm', problem: 'declined', back: null });
+    });
+
+    it('takes back nothing a tab asked its wallet about and closed, since the window was drawn', async () => {
+      wallet = merchantWallet();
+      const kept = new Map<string, string>();
+      const handOverStorage = {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => void kept.set(key, value),
+        removeItem: (key: string) => void kept.delete(key),
+      };
+      const withdraw = takesBack();
+      const { flow } = setup({ withdraw, handOverStorage });
+      await flow().start({ amount: '15.89' });
+      const { back } = flow();
+      const closed = setup({ handOverStorage });
+      await closed.store.getState().start('inv_1', {});
+      closed.store.getState().walletAsked();
+      await back?.();
+      expect(withdraw).not.toHaveBeenCalled();
+      expect(flow()).toMatchObject({ step: 'confirm', problem: 'askedBefore', back: null });
     });
 
     it('asks the wallet nothing meanwhile, and takes nothing back while the wallet is asked', async () => {

@@ -530,6 +530,9 @@ export const zhCNLabels: NovaPaymentsLabels = {
     failedResendConfirmed: '您已确认该退款未从您的钱包转出：可以重新发送。',
     failedUnmatchedNote: '该转账仍在等待退款。请关闭此窗口，其所在行会说明下一步操作。',
     notSent: '未发送',
+    askedBeforeTitle: '请先查看钱包',
+    askedBefore:
+      '已有钱包收到发送此发票退款的请求，但本页面不知道结果如何。如果钱包已发送退款，请登记其交易。如果没有，请在钱包中拒绝仍在等待的请求，然后发送退款。',
     notEnough: '{address} 上的 {symbol} 不足：余额为 {balance}。',
     declined: '您在 {wallet} 中拒绝了请求。',
     unsupported: '{wallet} 无法发送此退款。',

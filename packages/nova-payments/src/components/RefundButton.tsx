@@ -1200,9 +1200,12 @@ export function ConfirmStep({
     noRecipient: text.noRecipient,
     fromBuyer: text.failedFromBuyer,
     stillInWallet: formatLabel(labels.walletPrompt.stillWaiting, values),
+    askedBefore: text.askedBefore,
     unreachable: text.unreachable,
   };
   const notSent = Boolean(flow.problem);
+  // "Not sent" over a refund that may have left would have the merchant send it again
+  const problemTitle = flow.problem === 'askedBefore' ? text.askedBeforeTitle : text.notSent;
   // The wallet sent it and Quasar has not recorded it yet: hand the same transaction over again
   const handOver = Boolean(flow.txKey);
   const sent = flow.txKey ?? flow.refusedTxKey;
@@ -1210,7 +1213,7 @@ export function ConfirmStep({
     <>
       {/* A window that holds the transaction its wallet sent says so, wherever it was opened: in another tab the refund
           read "Confirm the refund", with no hash, until handing it over failed */}
-      <ScreenContent title={handOver ? text.sentTitle : notSent ? text.notSent : text.confirmTitle}>
+      <ScreenContent title={handOver ? text.sentTitle : notSent ? problemTitle : text.confirmTitle}>
         <DetailsCard>
           <DetailRow name={text.send}>{values.amount}</DetailRow>
           <DetailRow name={text.network}>{values.network}</DetailRow>
@@ -1244,7 +1247,7 @@ export function ConfirmStep({
           {details}
         </DetailsCard>
         {flow.problem && <ScreenError>{problems[flow.problem]}</ScreenError>}
-        {flow.problem && !['noRecipient', 'unreachable', 'stillInWallet'].includes(flow.problem) && (
+        {flow.problem && !['noRecipient', 'unreachable', 'stillInWallet', 'askedBefore'].includes(flow.problem) && (
           <FooterNote>{text.nothingSent}</FooterNote>
         )}
         {/* Why the button hands it over again; an error once handing it over failed */}

@@ -648,6 +648,18 @@ describe('RefundButton', () => {
     });
   });
 
+  // "Not sent" is what nobody knows here: the transfer may be on its way. Nor whether the wallet connected now is the one
+  // that was asked, so the text names none
+  it('sends the merchant to the wallet that was asked before, to record the refund or send it', () => {
+    const tree = confirm(flowOf({ problem: 'askedBefore' }), { onRecord: vi.fn() });
+    expect(button(tree, ScreenContent).props.title).toBe(defaultLabels.refund.askedBeforeTitle);
+    expect(textOf(tree)).toContain(defaultLabels.refund.askedBefore);
+    expect(defaultLabels.refund.askedBefore).not.toContain('{');
+    expect(textOf(tree)).not.toMatch(/not sent|nothing was sent/i);
+    expect(textOf(tree)).toContain(defaultLabels.refund.sendRefund);
+    expect(textOf(tree)).toContain('Record refund');
+  });
+
   it('says that a refund it holds the transaction of was sent, with its hash, before anything fails', () => {
     const tree = confirm(flowOf({ txKey: '0x41be00000000009a07' }));
     expect(button(tree, ScreenContent).props.title).toBe('Refund sent');

@@ -50,8 +50,9 @@ export type RefundStep =
  * Why a refund was not sent: the wallet holds too little (`notEnough`), the merchant declined, the wallet cannot send
  * it or sent it on another network, it failed, Quasar does not know the payer (`noRecipient`), or Quasar did not answer when
  * the window looked again before asking the wallet (`unreachable`), the wallet is the one that paid and would only pay the
- * fee (`fromBuyer`), or the request stays open in the wallet: the merchant closed the wait for it, or another tab of the
- * browser asked it (`stillInWallet`).
+ * fee (`fromBuyer`), the request stays open in the wallet, as the merchant closed the wait for it or another tab of the
+ * browser asked it (`stillInWallet`), or a wallet was asked by a tab that is gone, and nobody knows what came of it
+ * (`askedBefore`: the merchant looks there, and the next {@link RefundFlow.send} asks it again).
  */
 export type RefundProblem =
   | 'notEnough'
@@ -62,7 +63,8 @@ export type RefundProblem =
   | 'noRecipient'
   | 'unreachable'
   | 'fromBuyer'
-  | 'stillInWallet';
+  | 'stillInWallet'
+  | 'askedBefore';
 
 /** What the refund window says about a wallet that did not send: it has one text for a network, one for the rest. */
 function refundProblemOf(error: unknown): RefundProblem {
@@ -82,9 +84,14 @@ const askedWithParams = new WeakMap<RefundStore, string>();
 // A send, or the way back to what to refund: one of the two at a time
 const underWay = new WeakMap<RefundStore, { settled: Promise<void>; back: boolean }>();
 
-// The refund a wallet may have sent without saying so: its request was left open there, or failed for no reason it gave.
-// Kept with the store too: a window opened anew knows no more of it than the one before
-const unclear = new WeakMap<RefundStore, string | undefined>();
+// The unanswered requests to a wallet that the merchant knows of: made through this store, or told about once. Kept with
+// the store too, whatever the window does
+const knownRequests = new WeakMap<RefundStore, Set<string>>();
+const knownRequestsOf = (store: RefundStore) => {
+  const known = knownRequests.get(store) ?? new Set<string>();
+  knownRequests.set(store, known);
+  return known;
+};
 
 /** What {@link useRefund} needs. */
 export interface UseRefundParams {
@@ -360,11 +367,7 @@ export function useRefund({
     const id = ++request.current;
     const isCurrent = () => request.current === id;
     // Nothing waits in the wallet any more: neither its step stays on the window, nor the word that it still has a request
-    const settle = () => {
-      unclear.delete(store);
-      if (isCurrent()) setStatus('idle');
-      else setWhy(null);
-    };
+    const settle = () => (isCurrent() ? setStatus('idle') : setWhy(null));
     const targetRefund = store.getState().refund;
     const targetAskedWith = store.getState().askedWith;
     const targetRefundId = targetRefund?.id;
@@ -378,6 +381,18 @@ export function useRefund({
       return;
     }
     if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
+    // A wallet was asked by a tab that is gone, and its hash with it if the merchant confirmed it later. Only they can see
+    // in the wallet what became of it: they are told once, and the next press sends the refund
+    const known = knownRequestsOf(store);
+    const strange = store
+      .getState()
+      .unansweredRequests()
+      .filter((request) => !known.has(request.id));
+    if (strange.length > 0) {
+      for (const request of strange) known.add(request.id);
+      return setProblem('askedBefore');
+    }
+    let asked: ReturnType<RefundState['walletAsked']> | undefined;
     try {
       if (wrongNetwork && adapter.switchChain) {
         setStatus('switching');
@@ -385,6 +400,8 @@ export function useRefund({
       }
       if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
       setStatus('wallet');
+      asked = store.getState().walletAsked();
+      known.add(asked.id);
       const hash = await adapter.sendTransfer({
         instructions: transfer,
         account: wallet.address,
@@ -392,11 +409,15 @@ export function useRefund({
       });
       settle();
       void handOver(hash, wallet, transfer, targetRefund, targetAskedWith);
-      await submit({ txHash: hash, from: wallet.address }, targetRefundId);
+      const handedOver = submit({ txHash: hash, from: wallet.address }, targetRefundId);
+      // The store keeps the hash from here on
+      asked.answered();
+      await handedOver;
     } catch (error) {
       settle();
       const failure = refundProblemOf(error);
-      if (failure === 'failed') unclear.set(store, targetRefundId);
+      // Of a failure the wallet gave no reason for, nobody knows whether anything was sent
+      if (failure !== 'failed') asked?.answered();
       if (isCurrent()) setProblem(failure);
     }
   };
@@ -432,10 +453,21 @@ export function useRefund({
   const asksAmount = !params && !state.refund?.unmatchedTransfer && state.refund?.mode !== 'excess';
   const refundId = state.refund?.id;
   const refusedTxKey = refused && refused.refundId === refundId ? refused.txHash : null;
-  const nothingSent = !txKey && !refusedTxKey && !sending && !(unclear.has(store) && unclear.get(store) === refundId);
+  const mayBeSent = () =>
+    store
+      .getState()
+      .unansweredRequests()
+      .some((request) => request.refundId === refundId);
   const back =
-    withdraw && state.phase === 'awaitingTransfer' && asksAmount && nothingSent
-      ? () => alone(withdraw, { back: true })
+    withdraw && state.phase === 'awaitingTransfer' && asksAmount && !txKey && !refusedTxKey && !sending && !mayBeSent()
+      ? () =>
+          alone(
+            async () => {
+              // Another tab may have asked its wallet since this window was drawn
+              if (!(await withdraw()) && mayBeSent()) setProblem('askedBefore');
+            },
+            { back: true },
+          )
       : null;
 
   const awaiting: RefundStep = status !== 'idle' ? status : wallet || state.sentTransaction ? 'confirm' : 'connect';
@@ -491,7 +523,6 @@ export function useRefund({
     send: () => alone(sendOnce, { back: false }),
     dismiss: () => {
       request.current++;
-      unclear.set(store, state.refund?.id);
       setStatus('idle');
       setProblem('stillInWallet');
     },

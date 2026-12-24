@@ -605,6 +605,9 @@ export const deLabels: NovaPaymentsLabels = {
     failedUnmatchedNote:
       'Der Transfer wartet weiter auf seine Erstattung. Schließen Sie dieses Fenster: In seiner Zeile steht, wie es weitergeht.',
     notSent: 'Nicht gesendet',
+    askedBeforeTitle: 'Prüfen Sie zuerst Ihr Wallet',
+    askedBefore:
+      'Ein Wallet wurde bereits gebeten, eine Erstattung für diese Rechnung zu senden, aber diese Seite weiß nicht, was daraus geworden ist. Wenn das Wallet die Erstattung gesendet hat, erfassen Sie die Transaktion. Wenn nicht, lehnen Sie dort noch offene Anfragen ab und senden Sie die Erstattung.',
     notEnough: 'Nicht genug {symbol} auf {address}: Das Guthaben beträgt {balance}.',
     declined: 'Sie haben die Anfrage in {wallet} abgelehnt.',
     unsupported: '{wallet} kann diese Erstattung nicht senden.',

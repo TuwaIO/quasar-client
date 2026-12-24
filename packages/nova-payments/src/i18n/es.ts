@@ -586,6 +586,9 @@ export const esLabels: NovaPaymentsLabels = {
     failedUnmatchedNote:
       'La transferencia sigue pendiente de devolución. Cierra esta ventana: su fila indica qué hacer a continuación.',
     notSent: 'No enviado',
+    askedBeforeTitle: 'Comprueba primero tu billetera',
+    askedBefore:
+      'Ya se pidió a una billetera que enviara un reembolso de esta factura, pero esta página no sabe qué pasó. Si la billetera envió el reembolso, registra la transacción. Si no, rechaza allí las solicitudes que sigan abiertas y envía el reembolso.',
     notEnough: 'No hay suficiente {symbol} en {address}: tiene {balance}.',
     declined: 'Rechazaste la solicitud en {wallet}.',
     unsupported: '{wallet} no puede enviar este reembolso.',
