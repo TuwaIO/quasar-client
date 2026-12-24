@@ -618,6 +618,8 @@ export const esLabels: NovaPaymentsLabels = {
     notHandedOver:
       'El reembolso se envió, pero Quasar aún no ha registrado su transacción. Envía la transacción a Quasar de nuevo: el reembolso no se envía dos veces.',
     sentTitle: 'Reembolso enviado',
+    sentRefused:
+      'Tu billetera envió esta transacción, pero Quasar no la contó para este reembolso. El dinero puede haber llegado al comprador: comprueba la transacción antes de enviar nada más.',
     handOver: 'Enviar a Quasar de nuevo',
     record: 'Registrar reembolso',
     recordHint:

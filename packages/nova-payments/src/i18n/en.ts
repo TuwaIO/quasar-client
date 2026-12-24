@@ -601,6 +601,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     notHandedOver:
       'The refund was sent, but Quasar has not recorded its transaction yet. Send the transaction to Quasar again: the refund is not sent twice.',
     sentTitle: 'Refund sent',
+    sentRefused:
+      'Your wallet sent this transaction, but Quasar did not count it for this refund. The money may have reached the buyer: check the transaction before you send anything else.',
     handOver: 'Send to Quasar again',
     record: 'Record refund',
     recordHint: 'Sent it another way? Record the refund with its transaction: Quasar checks it on-chain.',

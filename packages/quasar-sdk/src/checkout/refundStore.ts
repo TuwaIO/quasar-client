@@ -168,7 +168,9 @@ export interface RefundState {
    * Hands over the refund transaction through `submit`, then follows the refund through `get` until it is final. The
    * transaction stays in `sentTransaction`, and in {@link RefundStoreOptions.handOverStorage}, until Quasar has recorded
    * it or refused it for good: a refusal of 4xx, other than one that says nothing about it (401, 403, 408, 425, 429, and
-   * one that names no code, which is of a proxy before Quasar).
+   * one that names no code, which is of a proxy before Quasar). After such a refusal the refund is read: `phase` says what
+   * became of it, and `error` why the transaction was refused while it still waits. The money left the wallet all the
+   * same, and Quasar does not show that transaction: a page tells its hash before it offers to send another.
    *
    * @param params - The transaction and the merchant wallet it was sent from.
    * @param refundId - Optional target refund ID when submitting a transaction whose prompt outlived a store switch or reset.
@@ -359,6 +361,10 @@ const saysGone = (error: CheckoutError) => isRefusal(error) && error.status === 
  */
 const phaseOfEnded = (status: 'confirmed' | 'failed' | 'withdrawn'): RefundPhase =>
   status === 'confirmed' ? 'confirmed' : 'failed';
+
+/** Whether two hashes are of one transaction: those of EVM networks read the same in either case, a Solana signature not. */
+const isSameHash = (one: string | null, other: string) =>
+  one === other || (other.startsWith('0x') && one?.toLowerCase() === other.toLowerCase());
 
 /** Whether a refund was taken back: an engine without that status says that it failed because of it. */
 const isTakenBack = (refund: Refund | null) =>
@@ -899,6 +905,13 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
             knownRefunds.delete(refundId);
             if (get().refund?.id === refundId) {
               set({ phase: 'awaitingTransfer', error: refused, sentTransaction: null });
+              // Paid from elsewhere or taken back meanwhile, it takes no transaction: the page shows what became of it.
+              // Of one taken back, Quasar may have the transaction after all
+              await get().recheck();
+              const now = get();
+              if (now.refund?.id !== refundId) return false;
+              if (isSameHash(now.refund.txHash, params.txHash)) return true;
+              if (now.phase === 'awaitingTransfer') set({ error: refused });
             }
           } else if (get().refund?.id === refundId) {
             set({ phase: 'awaitingTransfer', error: refused });

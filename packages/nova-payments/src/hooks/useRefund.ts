@@ -7,6 +7,7 @@ import type {
   RefundQuestion,
   RefundState,
   RefundStore,
+  SentRefundTransaction,
 } from '@tuwaio/quasar-sdk/checkout';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -15,6 +16,7 @@ import type { NativeFee } from '../adapters/types';
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { formatTokenAmount } from '../utils/format';
 import { type CheckoutWallet, networkName, type PaymentFamily } from '../utils/methods';
+import { inOneTab } from '../utils/oneTab';
 import { instructionsChainId } from '../utils/pay';
 import { refundRecipient, refundTransfer } from '../utils/refund';
 import { OPEN_REQUEST_MS } from '../utils/settlesWithin';
@@ -48,7 +50,8 @@ export type RefundStep =
  * Why a refund was not sent: the wallet holds too little (`notEnough`), the merchant declined, the wallet cannot send
  * it or sent it on another network, it failed, Quasar does not know the payer (`noRecipient`), or Quasar did not answer when
  * the window looked again before asking the wallet (`unreachable`), the wallet is the one that paid and would only pay the
- * fee (`fromBuyer`), or the merchant closed the wait while the request stays open in the wallet (`stillInWallet`).
+ * fee (`fromBuyer`), or the request stays open in the wallet: the merchant closed the wait for it, or another tab of the
+ * browser asked it (`stillInWallet`).
  */
 export type RefundProblem =
   | 'notEnough'
@@ -78,6 +81,10 @@ const askedWithParams = new WeakMap<RefundStore, string>();
 // What is under way, per store and not per window: the window can be opened again while the wallet still has the request.
 // A send, or the way back to what to refund: one of the two at a time
 const underWay = new WeakMap<RefundStore, { settled: Promise<void>; back: boolean }>();
+
+// The refund a wallet may have sent without saying so: its request was left open there, or failed for no reason it gave.
+// Kept with the store too: a window opened anew knows no more of it than the one before
+const unclear = new WeakMap<RefundStore, string | undefined>();
 
 /** What {@link useRefund} needs. */
 export interface UseRefundParams {
@@ -149,6 +156,12 @@ export interface RefundFlow {
   problem: RefundProblem | null;
   /** The transaction the wallet sent; while Quasar has not recorded it, {@link RefundFlow.send} hands it over again. */
   txKey: string | null;
+  /**
+   * The transaction the wallet sent for this refund and Quasar refused for good, until the window opens anew or another
+   * one is sent. The money left the wallet, and Quasar shows the transaction nowhere: tell its hash, and never that nothing
+   * was sent.
+   */
+  refusedTxKey: string | null;
   /** The explorer link of a transaction of the refund, when the chain has one. */
   transactionUrl: (hash: string) => string | undefined;
   /** The explorer link of an address on the chain of the refund, when the chain has one. */
@@ -199,7 +212,8 @@ export interface RefundFlow {
  * (`pulsar` of `NovaPaymentsProvider`) and an adapter that describes its transactions, the refund is also tracked by
  * Pulsar, and Nova Transactions shows its toast.
  *
- * Side effects: the store's calls; wallet prompts; balance and fee reads from the network; the Pulsar store.
+ * Side effects: the store's calls; wallet prompts; balance and fee reads from the network; the Pulsar store; a Web Lock of
+ * the refund while it is sent or taken back, so that no other tab of the browser asks a wallet for it meanwhile.
  *
  * @param params - See {@link UseRefundParams}.
  * @returns See {@link RefundFlow}.
@@ -220,6 +234,7 @@ export function useRefund({
   const connection = useWalletConnection(onConnectWallet);
   const [status, setStatus] = useState<'idle' | 'switching' | 'wallet'>('idle');
   const [why, setWhy] = useState<{ problem: RefundProblem; account: string | undefined } | null>(null);
+  const [refused, setRefused] = useState<{ refundId: string; txHash: string } | null>(null);
   const [, rerender] = useState(0);
   const busy = underWay.get(store);
   const sending = busy?.back === false;
@@ -261,6 +276,7 @@ export function useRefund({
   // Refunding a part leaves the rest to refund: opened again, the window starts over instead of showing the old result
   useEffect(() => {
     if (open && !wasOpen.current && !params && store.getState().phase === 'confirmed') store.getState().reset();
+    if (open && !wasOpen.current) setRefused(null);
     wasOpen.current = open;
   }, [open, params, store]);
 
@@ -321,14 +337,19 @@ export function useRefund({
     }
   };
 
+  const submit = async (sent: SentRefundTransaction, refundId: string | undefined) => {
+    const taken = await store.getState().submit(sent, refundId);
+    const { refund, sentTransaction } = store.getState();
+    // Forgotten by the store, as handing it over again cannot help
+    if (!taken && !sentTransaction && refund && refund.id === refundId) setRefused({ refundId, txHash: sent.txHash });
+  };
+
   const sendOnce = async () => {
     setProblem(null);
+    setRefused(null);
     // Quasar did not record the transaction the wallet sent: hand it over again under the wallet that sent it, never send a
     // second one, even when no wallet is connected in this tab
-    if (state.sentTransaction) {
-      await store.getState().submit(state.sentTransaction);
-      return;
-    }
+    if (state.sentTransaction) return submit(state.sentTransaction, state.refund?.id);
     if (!transfer) return setProblem('noRecipient');
     if (!wallet || !adapter) return setProblem('unsupported');
     const needed = BigInt(transfer.amount) + (transfer.token === 'native' && fee ? fee.amount : 0n);
@@ -339,7 +360,11 @@ export function useRefund({
     const id = ++request.current;
     const isCurrent = () => request.current === id;
     // Nothing waits in the wallet any more: neither its step stays on the window, nor the word that it still has a request
-    const settle = () => (isCurrent() ? setStatus('idle') : setWhy(null));
+    const settle = () => {
+      unclear.delete(store);
+      if (isCurrent()) setStatus('idle');
+      else setWhy(null);
+    };
     const targetRefund = store.getState().refund;
     const targetAskedWith = store.getState().askedWith;
     const targetRefundId = targetRefund?.id;
@@ -367,17 +392,19 @@ export function useRefund({
       });
       settle();
       void handOver(hash, wallet, transfer, targetRefund, targetAskedWith);
-      await store.getState().submit({ txHash: hash, from: wallet.address }, targetRefundId);
+      await submit({ txHash: hash, from: wallet.address }, targetRefundId);
     } catch (error) {
       settle();
-      if (isCurrent()) setProblem(refundProblemOf(error));
+      const failure = refundProblemOf(error);
+      if (failure === 'failed') unclear.set(store, targetRefundId);
+      if (isCurrent()) setProblem(failure);
     }
   };
 
   const alone = async (run: () => Promise<unknown>, { back }: { back: boolean }) => {
-    // A double click, or a press after the window was opened again, must not ask the wallet for a second transfer: the
-    // merchant could confirm both, and the buyer is refunded twice. Nor may the wallet be asked to send a refund on its way
-    // back. A wallet that never answers stops holding it in the end
+    // A double click, or a press after the window was opened again or in another tab, must not ask the wallet for a second
+    // transfer: the merchant could confirm both, and the buyer is refunded twice. Nor may the wallet be asked to send a
+    // refund on its way back. A wallet that never answers stops holding it in the end
     if (underWay.has(store)) return;
     let finish!: () => void;
     const entry = { back, settled: new Promise<void>((resolve) => (finish = resolve)) };
@@ -390,7 +417,9 @@ export function useRefund({
     underWay.set(store, entry);
     rerender((count) => count + 1);
     try {
-      await run();
+      const refundId = store.getState().refund?.id;
+      const ran = await inOneTab(`quasar-sdk:refund:${refundId}`, () => Promise.race([run(), entry.settled]));
+      if (!ran) setProblem('stillInWallet');
     } finally {
       clearTimeout(limit);
       end();
@@ -401,7 +430,9 @@ export function useRefund({
   // is asked for there. And a refund whose wallet may still send it is not taken back, whichever wallet is connected now
   const { withdraw } = state;
   const asksAmount = !params && !state.refund?.unmatchedTransfer && state.refund?.mode !== 'excess';
-  const nothingSent = !txKey && !sending && why?.problem !== 'failed' && why?.problem !== 'stillInWallet';
+  const refundId = state.refund?.id;
+  const refusedTxKey = refused && refused.refundId === refundId ? refused.txHash : null;
+  const nothingSent = !txKey && !refusedTxKey && !sending && !(unclear.has(store) && unclear.get(store) === refundId);
   const back =
     withdraw && state.phase === 'awaitingTransfer' && asksAmount && nothingSent
       ? () => alone(withdraw, { back: true })
@@ -436,6 +467,7 @@ export function useRefund({
     fee,
     problem: problem ?? (state.instructions && !transfer ? 'noRecipient' : null),
     txKey,
+    refusedTxKey,
     transactionUrl: (hash) => (chainId ? adapter?.explorerUrl?.({ chainId, txKey: hash }) : undefined),
     addressUrl: (address) => (chainId ? adapter?.explorerAddressUrl?.({ chainId, address }) : undefined),
     canConnect: connection.canConnect,
@@ -459,6 +491,7 @@ export function useRefund({
     send: () => alone(sendOnce, { back: false }),
     dismiss: () => {
       request.current++;
+      unclear.set(store, state.refund?.id);
       setStatus('idle');
       setProblem('stillInWallet');
     },

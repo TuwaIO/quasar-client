@@ -558,6 +558,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     nothingSent: '未发送任何内容：退款正在等待其交易。',
     notHandedOver: '退款已发送，但 Quasar 尚未记录其交易。请再次将交易发送至 Quasar：退款不会重复发送。',
     sentTitle: '退款已发送',
+    sentRefused:
+      '您的钱包已发送此交易，但 Quasar 未将其计入此退款。款项可能已到达买方：在发送任何其他款项之前，请先核实此交易。',
     handOver: '再次发送至 Quasar',
     record: '登记退款',
     recordHint: '通过其他方式发送？请登记退款及其交易：Quasar 会在链上核实。',

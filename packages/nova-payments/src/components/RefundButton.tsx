@@ -278,6 +278,31 @@ export function RefundSteps({
     </>
   );
 
+  // The money left the wallet, whatever Quasar says of the refund and whatever became of it: this window alone knows the
+  // hash. A transfer to the wallet it came from cost its fee: the step says so and sends the refund from another wallet
+  if (flow.refusedTxKey && flow.error?.code !== 'refund_from_buyer') {
+    return (
+      <>
+        <ScreenContent title={text.sentTitle}>
+          <DetailsCard>
+            <DetailRow name={text.transaction}>
+              <ChainLink
+                hash={flow.refusedTxKey}
+                explorerUrl={flow.transactionUrl(flow.refusedTxKey)}
+                labels={labels}
+              />
+            </DetailRow>
+          </DetailsCard>
+          <ScreenError>{text.sentRefused}</ScreenError>
+        </ScreenContent>
+        <ScreenFooter>
+          <PrimaryButton onClick={close}>{text.close}</PrimaryButton>
+          {recordAction}
+        </ScreenFooter>
+      </>
+    );
+  }
+
   // What Quasar asks first stands in place of the step that asked for the refund, until it is answered or left
   const { question } = flow;
   if (question && (flow.step === 'amount' || flow.step === 'failed')) {
@@ -1180,6 +1205,7 @@ export function ConfirmStep({
   const notSent = Boolean(flow.problem);
   // The wallet sent it and Quasar has not recorded it yet: hand the same transaction over again
   const handOver = Boolean(flow.txKey);
+  const sent = flow.txKey ?? flow.refusedTxKey;
   return (
     <>
       {/* A window that holds the transaction its wallet sent says so, wherever it was opened: in another tab the refund
@@ -1188,9 +1214,9 @@ export function ConfirmStep({
         <DetailsCard>
           <DetailRow name={text.send}>{values.amount}</DetailRow>
           <DetailRow name={text.network}>{values.network}</DetailRow>
-          {flow.txKey && (
+          {sent && (
             <DetailRow name={text.transaction}>
-              <ChainLink hash={flow.txKey} explorerUrl={flow.transactionUrl(flow.txKey)} labels={labels} />
+              <ChainLink hash={sent} explorerUrl={flow.transactionUrl(sent)} labels={labels} />
             </DetailRow>
           )}
           {transfer && (

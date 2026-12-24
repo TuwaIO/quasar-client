@@ -65,6 +65,29 @@ describe('createRefundStore', () => {
       expect(reloaded.getState().phase).toBe('awaitingTransfer');
     });
 
+    // Paid from elsewhere or taken back meanwhile, the refund takes no transaction: the page went on offering to send it
+    it('shows what became of a refund that Quasar did not accept it for', async () => {
+      const paid = page(memory(), {
+        submit: refusal(409, 'refund_not_submittable'),
+        get: vi.fn().mockResolvedValue(refund('submitted', { txHash: '0xother' })),
+      });
+      await paid.getState().start('inv_1');
+      expect(await paid.getState().submit(SENT)).toBe(false);
+      expect(paid.getState()).toMatchObject({ phase: 'confirming', refund: { txHash: '0xother' }, error: null });
+      paid.getState().reset();
+    });
+
+    it('was taken after all when the refund has it: the wallet sent it while the refund was taken back', async () => {
+      const late = page(memory(), {
+        submit: refusal(409, 'refund_not_submittable'),
+        get: vi.fn().mockResolvedValue(refund('submitted', { txHash: '0xSENT' })),
+      });
+      await late.getState().start('inv_1');
+      expect(await late.getState().submit(SENT)).toBe(true);
+      expect(late.getState()).toMatchObject({ phase: 'confirming', error: null });
+      late.getState().reset();
+    });
+
     it('is forgotten once Quasar took it', async () => {
       const storage = memory();
       const first = page(storage, { submit: vi.fn().mockResolvedValue(refund('submitted')) });
@@ -1453,7 +1476,7 @@ describe('createRefundStore', () => {
     const store = createRefundStore({
       request: vi.fn().mockResolvedValue(START),
       submit: vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(refund('submitted')),
-      get: vi.fn().mockResolvedValue(refund('confirmed')),
+      get: vi.fn().mockResolvedValue(refund('requested')),
     });
     await store.getState().start('inv_1');
     expect(await store.getState().submit({ txHash: '0xfeed', from: '0x9' })).toBe(false);

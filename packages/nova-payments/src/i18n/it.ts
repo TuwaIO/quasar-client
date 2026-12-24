@@ -622,6 +622,8 @@ export const itLabels: NovaPaymentsLabels = {
     notHandedOver:
       'Il rimborso è stato inviato, ma Quasar non ha ancora registrato la sua transazione. Invia di nuovo la transazione a Quasar: il rimborso non viene inviato due volte.',
     sentTitle: 'Rimborso inviato',
+    sentRefused:
+      "Il tuo wallet ha inviato questa transazione, ma Quasar non l'ha conteggiata per questo rimborso. Il denaro potrebbe aver raggiunto l'acquirente: controlla la transazione prima di inviare altro.",
     handOver: 'Invia di nuovo a Quasar',
     record: 'Registra rimborso',
     recordHint:

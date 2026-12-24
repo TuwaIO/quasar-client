@@ -1,8 +1,9 @@
 import { createRefundStore, type RefundStoreOptions } from '@tuwaio/quasar-sdk/checkout';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PaymentsAdapter } from '../adapters/types';
 import type { CheckoutWallet } from '../utils/methods';
+import { OPEN_REQUEST_MS } from '../utils/settlesWithin';
 
 vi.mock('react', async () => ({
   ...(await vi.importActual<object>('react')),
@@ -64,6 +65,23 @@ const merchantWallet = (chainId = 'eip155:8453'): CheckoutWallet => ({
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** The locks of a browser, which all its tabs share: given to one of them at a time, and to nobody who will not wait. */
+const browserLocks = () => {
+  const held = new Set<string>();
+  return {
+    held,
+    request: async (name: string, _: { ifAvailable: true }, run: (lock: object | null) => Promise<unknown>) => {
+      if (held.has(name)) return run(null);
+      held.add(name);
+      try {
+        return await run({ name });
+      } finally {
+        held.delete(name);
+      }
+    },
+  };
+};
+
 function setup(
   options: {
     balance?: bigint;
@@ -72,6 +90,7 @@ function setup(
     withdraw?: RefundStoreOptions['withdraw'];
     unmatchedTransfer?: string;
     mode?: string;
+    handOverStorage?: RefundStoreOptions['handOverStorage'];
   } = {},
 ) {
   const adapter: PaymentsAdapter = {
@@ -96,13 +115,23 @@ function setup(
     options.submit ?? (async () => ({ ...(refund as object), status: 'submitted', txHash: '0xrefund' }) as never),
   );
   const get = vi.fn(async () => refund);
-  const store = createRefundStore({ request, submit, get, withdraw: options.withdraw, pollMs: 60_000 });
+  const store = createRefundStore({
+    request,
+    submit,
+    get,
+    withdraw: options.withdraw,
+    pollMs: 60_000,
+    ...(options.handOverStorage && { handOverStorage: options.handOverStorage }),
+  });
   const params = { store, invoiceId: 'inv_1', invoice: 'INV-2026-7', labels: defaultLabels, locale: 'en' };
   const flow = (extra: object = {}) => render(useRefund, { ...params, ...extra }) as ReturnType<typeof useRefund>;
   return { adapter, request, submit, store, flow, get };
 }
 
+// Each test in a browser of its own: one whose wallet never answers holds its lock for good
+beforeEach(() => vi.stubGlobal('navigator', { locks: browserLocks() }));
 afterEach(() => {
+  vi.unstubAllGlobals();
   unmount();
   wallet = null;
   realConnection.on = false;
@@ -277,6 +306,65 @@ describe('useRefund', () => {
     await flow().send();
     expect(flow()).toMatchObject({ step: 'confirm', problem: 'declined', txKey: null });
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  // The window said "Nothing was sent" of a transfer that had left, which asks for another one
+  describe('keeps the transaction Quasar did not accept for the refund', () => {
+    const refuses = (code: string) => async () => {
+      throw Object.assign(new Error('No'), { code, status: 409 });
+    };
+
+    it('with nothing to take back, until the window is opened anew', async () => {
+      wallet = merchantWallet();
+      const { flow, store } = setup({
+        submit: refuses('refund_not_submittable'),
+        withdraw: vi.fn(),
+      });
+      await flow({ open: true }).start({ amount: '15.89' });
+      await flow({ open: true }).send();
+      expect(store.getState().sentTransaction).toBeNull();
+      expect(flow({ open: true })).toMatchObject({ refusedTxKey: '0xrefund', back: null });
+      flow({ open: false });
+      await tick();
+      expect(flow({ open: false }).refusedTxKey).toBe('0xrefund');
+      flow({ open: true });
+      await tick();
+      expect(flow({ open: true }).refusedTxKey).toBeNull();
+    });
+
+    it('until the next one is sent, or another refund is on the page', async () => {
+      wallet = merchantWallet();
+      const { adapter, flow, request, store } = setup({ submit: refuses('refund_from_buyer') });
+      await flow().start({ amount: '15.89' });
+      await flow().send();
+      expect(flow().refusedTxKey).toBe('0xrefund');
+      vi.mocked(adapter.sendTransfer).mockResolvedValueOnce('0xsecond');
+      await flow().send();
+      expect(flow().refusedTxKey).toBe('0xsecond');
+      // Declined in the next wallet: the window says that, and not that the refund left
+      vi.mocked(adapter.sendTransfer).mockRejectedValueOnce(Object.assign(new Error('No'), { code: 4001 }));
+      await flow().send();
+      expect(flow()).toMatchObject({ problem: 'declined', refusedTxKey: null });
+      await flow().send();
+      request.mockResolvedValueOnce({ refund: { ...(refund as object), id: 'rf_2' } as never, instructions });
+      await store.getState().start('inv_1', {});
+      expect(flow().refusedTxKey).toBeNull();
+    });
+
+    it('and not one it accepted, or was not reached about', async () => {
+      wallet = merchantWallet();
+      const taken = setup();
+      await taken.flow().start({ amount: '15.89' });
+      await taken.flow().send();
+      expect(taken.flow().refusedTxKey).toBeNull();
+      taken.store.getState().reset();
+      unmount();
+      const unheard = setup({ submit: () => Promise.reject(new Error('network')) });
+      await unheard.flow().start({ amount: '15.89' });
+      await unheard.flow().send();
+      expect(unheard.flow()).toMatchObject({ txKey: '0xrefund', refusedTxKey: null });
+      unheard.store.getState().reset();
+    });
   });
 
   it('hands a refund the wallet sent over again, never sending it twice', async () => {
@@ -551,6 +639,91 @@ describe('useRefund', () => {
     expect(flow({ open: true }).step).toBe('amount');
   });
 
+  // The wallet's window hid behind another one, and the merchant went on in a second tab: its wallet was asked as well, and
+  // both requests stood in it, one after the other
+  it('asks the wallet once for a refund that two tabs hold', async () => {
+    wallet = merchantWallet();
+    const kept = new Map<string, string>();
+    const handOverStorage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    };
+    const tab = () => setup({ handOverStorage });
+    const first = tab();
+    await first.flow().start({ mode: 'exact_received' });
+    vi.mocked(first.adapter.sendTransfer).mockImplementation(() => new Promise(() => undefined));
+    void first.flow().send();
+    await tick();
+    expect(first.adapter.sendTransfer).toHaveBeenCalledOnce();
+    unmount();
+
+    const second = tab();
+    await second.flow().start({ mode: 'exact_received' });
+    await second.flow().send();
+    expect(second.adapter.sendTransfer).not.toHaveBeenCalled();
+    // It says where the request is, and asks the wallet once that one is answered
+    expect(second.flow()).toMatchObject({ step: 'confirm', problem: 'stillInWallet', sending: false });
+    first.store.getState().reset();
+    second.store.getState().reset();
+  });
+
+  it('asks the wallet of another tab once the first one was declined there', async () => {
+    wallet = merchantWallet();
+    const first = setup();
+    await first.flow().start({ mode: 'exact_received' });
+    let decline: () => void = () => undefined;
+    vi.mocked(first.adapter.sendTransfer).mockImplementation(
+      () => new Promise((_, reject) => (decline = () => reject(Object.assign(new Error('No'), { code: 4001 })))),
+    );
+    const asked = first.flow().send();
+    await tick();
+    unmount();
+    const second = setup();
+    await second.flow().start({ mode: 'exact_received' });
+    await second.flow().send();
+    expect(second.adapter.sendTransfer).not.toHaveBeenCalled();
+    decline();
+    await asked;
+    await second.flow().send();
+    expect(second.adapter.sendTransfer).toHaveBeenCalledOnce();
+    second.store.getState().reset();
+  });
+
+  // A wallet that lost its request never answers: ten minutes later the merchant sends the refund all the same
+  it('holds the refund for other tabs no longer than a lost request holds it here', async () => {
+    wallet = merchantWallet();
+    vi.useFakeTimers();
+    try {
+      const { adapter, flow, store } = setup();
+      await flow().start({ mode: 'exact_received' });
+      vi.mocked(adapter.sendTransfer).mockImplementationOnce(() => new Promise(() => undefined));
+      void flow().send();
+      await vi.advanceTimersByTimeAsync(OPEN_REQUEST_MS - 1);
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledTimes(2);
+      store.getState().reset();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['a page without https, or an old browser', undefined],
+    ['a page in a sandbox', { request: () => Promise.reject(new DOMException('No locks here', 'SecurityError')) }],
+  ])('sends the refund where a browser gives no locks: %s', async (_page, locks) => {
+    vi.stubGlobal('navigator', { locks });
+    wallet = merchantWallet();
+    const { adapter, flow, store } = setup();
+    await flow().start({ mode: 'exact_received' });
+    await flow().send();
+    expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+    store.getState().reset();
+  });
+
   // Asked for, a refund keeps its amount: a merchant who saw a wrong one could only send it or leave the window
   describe('goes back to what to refund', () => {
     const takesBack = () => vi.fn(async () => ({ ...(refund as object), status: 'withdrawn' }) as never);
@@ -648,6 +821,72 @@ describe('useRefund', () => {
       expect(failed.flow()).toMatchObject({ step: 'confirm', problem: 'failed', back: null });
       wallet = { ...merchantWallet(), address: PAYER };
       expect(failed.flow()).toMatchObject({ step: 'confirm', problem: null, back: null });
+    });
+
+    // The merchant may still confirm it there: taken back and asked for anew, the refund would go out twice
+    it('nowhere while its request stays in the wallet, however long', async () => {
+      wallet = merchantWallet();
+      const { adapter, store, flow } = setup({ withdraw: takesBack() });
+      await flow().start({ amount: '15.89' });
+      vi.useFakeTimers();
+      try {
+        vi.mocked(adapter.sendTransfer).mockImplementation(() => new Promise(() => undefined));
+        void flow().send();
+        await vi.advanceTimersByTimeAsync(1_000);
+        flow().dismiss();
+        await vi.advanceTimersByTimeAsync(OPEN_REQUEST_MS);
+        expect(flow()).toMatchObject({ step: 'confirm', sending: false, problem: 'stillInWallet', back: null });
+      } finally {
+        vi.useRealTimers();
+        store.getState().reset();
+      }
+    });
+
+    it('again once the wallet declined a request the merchant had stopped waiting for', async () => {
+      wallet = merchantWallet();
+      const { adapter, flow } = setup({ withdraw: takesBack() });
+      let decline: () => void = () => undefined;
+      vi.mocked(adapter.sendTransfer).mockImplementation(
+        () => new Promise((_, reject) => (decline = () => reject(Object.assign(new Error('No'), { code: 4001 })))),
+      );
+      await flow().start({ amount: '15.89' });
+      const asked = flow().send();
+      await tick();
+      flow().dismiss();
+      expect(flow().back).toBeNull();
+      decline();
+      await asked;
+      expect(flow()).toMatchObject({ step: 'confirm', problem: null, sending: false });
+      expect(flow().back).not.toBeNull();
+    });
+
+    // An app may take the window off the page as it closes: the wallet may have sent the refund all the same
+    it('nowhere once the window is opened anew after a request that said nothing of what became of it', async () => {
+      wallet = merchantWallet();
+      const { adapter, flow } = setup({ withdraw: takesBack() });
+      vi.mocked(adapter.sendTransfer).mockRejectedValue(new Error('Something else'));
+      await flow().start({ amount: '15.89' });
+      await flow().send();
+      expect(flow().back).toBeNull();
+      unmount();
+      expect(flow()).toMatchObject({ step: 'confirm', back: null });
+    });
+
+    // Taken back here while the merchant confirms it there, the refund would be asked for anew and go out twice
+    it('takes back nothing the wallet of another tab is asked about', async () => {
+      wallet = merchantWallet();
+      const first = setup();
+      await first.flow().start({ amount: '15.89' });
+      vi.mocked(first.adapter.sendTransfer).mockImplementation(() => new Promise(() => undefined));
+      void first.flow().send();
+      await tick();
+      unmount();
+      const withdraw = takesBack();
+      const second = setup({ withdraw });
+      await second.flow().start({ amount: '15.89' });
+      await second.flow().back?.();
+      expect(withdraw).not.toHaveBeenCalled();
+      expect(second.flow()).toMatchObject({ step: 'confirm', problem: 'stillInWallet', goingBack: false });
     });
 
     it('asks the wallet nothing meanwhile, and takes nothing back while the wallet is asked', async () => {

@@ -640,6 +640,8 @@ export const deLabels: NovaPaymentsLabels = {
     notHandedOver:
       'Die Erstattung wurde gesendet, aber Quasar hat ihre Transaktion noch nicht erfasst. Senden Sie die Transaktion erneut an Quasar: Die Erstattung wird nicht doppelt gesendet.',
     sentTitle: 'Erstattung gesendet',
+    sentRefused:
+      'Ihr Wallet hat diese Transaktion gesendet, aber Quasar hat sie dieser Erstattung nicht zugeordnet. Das Geld kann den Käufer erreicht haben: Prüfen Sie die Transaktion, bevor Sie noch etwas senden.',
     handOver: 'Erneut an Quasar senden',
     record: 'Erstattung erfassen',
     recordHint:

@@ -1301,6 +1301,8 @@ export type NovaPaymentsLabels = {
     notHandedOver: string;
     /** Title of a refund its wallet sent and Quasar has not recorded yet, in any window that holds its transaction (default: `Refund sent`) */
     sentTitle: string;
+    /** Under `sentTitle` and the hash of a refund transaction Quasar refused: the money left the wallet all the same. */
+    sentRefused: string;
     /** Button that sends the transaction to Quasar again (default: `Send to Quasar again`) */
     handOver: string;
     /** Button of the other way: record a refund sent elsewhere (default: `Record refund`) */
