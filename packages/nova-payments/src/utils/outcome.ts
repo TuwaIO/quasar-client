@@ -207,6 +207,36 @@ export function needsLeaveConfirm(phase: CheckoutPhase, error?: CheckoutError | 
 }
 
 /**
+ * Refusals that say the invoice cannot be paid with this method, whoever pays and however often a price is asked for:
+ * the seller turned it off, the total is outside its limits, its receiving wallet has not signed, the seller has no RPC
+ * for its network or for the one its price is read on, nothing prices it, or the invoice is not paid on its network.
+ */
+const METHOD_NOT_OFFERED: ReadonlySet<string> = new Set([
+  'method_not_found',
+  'amount_out_of_range',
+  'payee_unsigned',
+  'no_rpc',
+  'price_no_rpc',
+  'method_not_priced',
+  'testnet_required',
+  'mainnet_required',
+  'mainnet_disabled_on_node',
+]);
+
+/**
+ * Whether a refusal says that this method cannot pay the invoice now. Only the seller can change that, so the page
+ * never asks the buyer to try again: it sends them to another method, or says that the rest of an underpaid invoice,
+ * which has one method only, can no longer be paid.
+ *
+ * @param error - The store's error, if any.
+ * @returns `true` for such a refusal.
+ * @internal
+ */
+export function isMethodNotOffered(error: Pick<CheckoutError, 'code'> | null | undefined): boolean {
+  return Boolean(error && METHOD_NOT_OFFERED.has(error.code));
+}
+
+/**
  * The text of a refusal on the method step, with what to do.
  *
  * @param error - The store's error.
@@ -218,16 +248,12 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
   // It may have moved money: never "something went wrong", say what happens to it and whom to contact
   const leftTheWallet = leftTheWalletText(error, labels, merchant);
   if (leftTheWallet !== null) return leftTheWallet;
+  if (isMethodNotOffered(error)) return labels.method.methodUnavailable;
   switch (error.code) {
     case 'screening_unavailable':
       return labels.pay.screeningUnavailable;
     case 'request_failed':
       return labels.pay.noAnswer;
-    // `testnet_required`: a test invoice is paid on a test network only
-    case 'amount_out_of_range':
-    case 'method_not_found':
-    case 'testnet_required':
-      return labels.method.methodUnavailable;
     case 'payer_not_expected':
       return labels.method.payerNotExpected;
     // A transfer from the merchant's own wallet to itself would pay nothing
@@ -245,9 +271,7 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
       return labels.method.nativeFromSmartWallet;
     case 'rate_limited':
       return labels.method.rateLimited;
-    // `price_no_rpc`: the seller set up no RPC for a network the price is read on, so another method may work
     case 'price_unavailable':
-    case 'price_no_rpc':
       return labels.method.priceUnavailable;
     case 'consent_required':
       return labels.method.consentRequired;

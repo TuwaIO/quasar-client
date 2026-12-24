@@ -100,7 +100,10 @@ export type NovaPaymentsLabels = {
     consentRequired: string;
     /** No method takes the invoice */
     noMethods: string;
-    /** The page can pay the chosen method neither from a wallet nor with a QR code */
+    /**
+     * The page can pay the chosen method neither from a wallet nor with a QR code, or the method is not offered until
+     * the seller changes its settings (`no_rpc`, `price_no_rpc`, `payee_unsigned`…)
+     */
     methodUnavailable: string;
     tooManyPayments: string;
     tooManyPayers: string;
@@ -114,7 +117,7 @@ export type NovaPaymentsLabels = {
     rateLimited: string;
     paymentFailed: string;
     restSameMethod: string;
-    /** Quasar cannot read the price of the method now: its feed or network is down (`price_unavailable`) */
+    /** Quasar cannot read the price of the method for a moment: its feed or network is down (`price_unavailable`) */
     priceUnavailable: string;
     /** Inline notice in a mobile browser with no injected wallet when a payment link can be copied (default: `No wallet is available in this browser. Copy the payment link and open it in the browser inside your wallet app.`) */
     noBrowserWallet: string;
@@ -1266,8 +1269,13 @@ export type NovaPaymentsLabels = {
     refusedNotWaiting: string;
     /** Refused: `refund_may_have_landed` (default: `An earlier transaction of this refund may have gone through. Check it before asking again.`) */
     refusedMayHaveLanded: string;
-    /** Refused: the price cannot be read (default: `The price cannot be read right now. Try again in a moment.`) */
+    /** Refused: the price cannot be read now (default: `The price cannot be read right now. Try again in a moment.`) */
     refusedPrice: string;
+    /**
+     * Refused: nothing prices the payment method, or the app has no RPC of the network its price is read on, so another
+     * try changes nothing (`method_not_priced`, `price_no_rpc`). `{exact}` is the choice that needs no price
+     */
+    refusedNoPrice: string;
     /** Refused: `mainnet_disabled_on_node` (default: `This node accepts test networks only.`) */
     refusedTestOnly: string;
     /** Refused: `refund_destination_invalid` (default: `This is not an address of the network of the payment.`) */

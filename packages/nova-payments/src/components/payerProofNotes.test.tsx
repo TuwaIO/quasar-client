@@ -419,13 +419,16 @@ describe('the rest of an underpaid invoice', () => {
     // As the checkout reads it
     show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable: false });
     expectClosed();
-    // Refused meanwhile, on a page read while the method was on
-    show(
-      'underpaid',
-      { phase: 'underpaid', quote: quoteOf(null), error: { code: 'method_not_found', message: '', status: 404 } },
-      { ...received, restPayable: true },
-    );
-    expectClosed();
+    // Refused meanwhile, on a page read while the method was on, or while its network could be read. The rest has no
+    // other method to choose, and a minute changes nothing
+    for (const code of ['method_not_found', 'no_rpc', 'payee_unsigned']) {
+      show(
+        'underpaid',
+        { phase: 'underpaid', quote: quoteOf(null), error: { code, message: '', status: 409 } },
+        { ...received, restPayable: true },
+      );
+      expectClosed();
+    }
   });
 
   it('keeps the rest open while the checkout on the page is the read from before the part arrived', () => {

@@ -2,7 +2,7 @@ import type { CheckoutError } from '@tuwaio/quasar-sdk/checkout';
 
 import type { OutOfGas } from '../adapters/types';
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
-import { leftTheWalletText, paymentFailedText } from './outcome';
+import { isMethodNotOffered, leftTheWalletText, paymentFailedText } from './outcome';
 import { isPayerProofError } from './payerProof';
 import type { PaymentWalletErrorKind } from './walletErrors';
 
@@ -44,15 +44,12 @@ export function problemText(
   if (error && errorCode === 'payment_failed') return paymentFailedText(error, labels, values.network, outOfGas);
   if (errorCode === 'screening_unavailable') return labels.pay.screeningUnavailable;
   if (errorCode === 'request_failed') return labels.pay.noAnswer;
-  // A new price was refused: the feed or the network of the method cannot be read now, or the seller set up no RPC
-  // for that network
-  if (errorCode === 'price_unavailable' || errorCode === 'price_no_rpc') return labels.method.priceUnavailable;
+  // A new price was refused: the feed of the method, or its network, cannot be read for a moment
+  if (errorCode === 'price_unavailable') return labels.method.priceUnavailable;
   if (errorCode === 'rate_limited') return labels.method.rateLimited;
   // The node has paused new payments (the relay of a gasless one asks it first): only the seller can say more
   if (errorCode === 'checkout_paused') return formatLabel(labels.error.checkoutPaused, values);
-  if (errorCode === 'method_not_found' || errorCode === 'amount_out_of_range' || errorCode === 'testnet_required') {
-    return labels.method.methodUnavailable;
-  }
+  if (isMethodNotOffered(error)) return labels.method.methodUnavailable;
   // Refusals of the confirmation have their text under it. Anything else must not end as a press that does nothing
   return error && !isPayerProofError(error) ? labels.error.generic : null;
 }

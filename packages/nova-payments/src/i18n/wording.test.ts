@@ -70,6 +70,29 @@ describe('what the checkout says of Quasar and the money', () => {
   });
 });
 
+/** Another try, in each language of the checkout. */
+const TRY_AGAIN: Record<string, RegExp> = {
+  en: /try again/i,
+  uk: /спробуйте/i,
+  de: /versuchen Sie/i,
+  es: /inténtalo|vuelve a intentar/i,
+  it: /riprova/i,
+  'zh-CN': /重试/,
+};
+
+// A method that lacks a price source, an RPC of its network or a signed wallet is refused alike each time, until the
+// seller changes its settings
+describe('what is said where only the settings of the seller can help', () => {
+  it.each(Object.keys(TRY_AGAIN))('in %s asks nobody to try again', async (locale) => {
+    const { method, refund } = await loadLabels(locale);
+    expect(method.methodUnavailable).not.toMatch(TRY_AGAIN[locale]);
+    expect(refund.refusedNoPrice).not.toMatch(TRY_AGAIN[locale]);
+    // The same words where a price cannot be read for a moment do ask for it
+    expect(method.priceUnavailable).toMatch(TRY_AGAIN[locale]);
+    expect(refund.refusedPrice).toMatch(TRY_AGAIN[locale]);
+  });
+});
+
 /**
  * The stem of the word the page gives a payment Quasar could not confirm, in each language of the checkout: «Unconfirmed»,
  * «Не підтверджено», «Unbestätigt», «Sin confirmar», «Non confermato», 未确认.

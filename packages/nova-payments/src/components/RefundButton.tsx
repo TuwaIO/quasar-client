@@ -476,8 +476,8 @@ const REFUSAL_LABELS: Readonly<Record<string, keyof NovaPaymentsLabels['refund']
   refund_from_buyer: 'failedFromBuyer',
   refund_destination_invalid: 'refusedAddress',
   chain_unavailable: 'refusedNetwork',
-  method_not_priced: 'refusedPrice',
-  price_no_rpc: 'refusedPrice',
+  method_not_priced: 'refusedNoPrice',
+  price_no_rpc: 'refusedNoPrice',
   price_unavailable: 'refusedPrice',
   mainnet_disabled_on_node: 'refusedTestOnly',
 };
@@ -495,7 +495,7 @@ export const isSlow = (refund: Pick<Refund, 'createdAt' | 'updatedAt'> | null | 
 
 /** A refusal of Quasar in the words of the window, or of the app when it said it in the reader's language. @internal */
 export const refusalText = (error: { code: string; text?: string }, text: NovaPaymentsLabels['refund']): string =>
-  error.text ?? text[REFUSAL_LABELS[error.code] ?? 'refusedOther'];
+  error.text ?? formatLabel(text[REFUSAL_LABELS[error.code] ?? 'refusedOther'], { exact: text.modeExact });
 
 // Its own transaction cannot settle it: Quasar refuses another refund until a person checks it
 const byHand = (refund: Refund | null | undefined) =>

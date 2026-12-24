@@ -523,6 +523,46 @@ describe('createCheckoutStore', () => {
     });
   });
 
+  // The seller's settings changed since the page read the methods: sent to another one, the buyer chose from the old
+  // list, where others lacked the same network, and was refused again
+  describe('a method the checkout no longer offers', () => {
+    const offering = (...ids: string[]) => view({ methods: ids.map((id) => ({ ...view().methods[0], id })) });
+    const refused = async (code: string, status: number) => {
+      fetchMock
+        .mockResolvedValueOnce(json(offering('ap_1', 'ap_2', 'ap_3')))
+        .mockResolvedValueOnce(json({ error: { code, message: 'Not in this method' } }, status))
+        .mockResolvedValueOnce(json(offering('ap_3')));
+      const checkout = store();
+      await checkout.getState().load();
+      checkout.getState().selectMethod('ap_1');
+      checkout.getState().setPayer(QUOTE.payer);
+      expect(await checkout.getState().requestQuote()).toBeNull();
+      expect(checkout.getState()).toMatchObject({ phase: 'selectMethod', error: { code } });
+      const offered = checkout.getState().checkout?.methods.map(({ id }) => id);
+      checkout.getState().destroy();
+      return offered;
+    };
+
+    it.each([
+      ['no_rpc', 409],
+      ['price_no_rpc', 409],
+      ['method_not_priced', 409],
+      ['payee_unsigned', 409],
+      ['method_not_found', 404],
+      ['amount_out_of_range', 400],
+      ['testnet_required', 409],
+      ['mainnet_required', 409],
+      ['mainnet_disabled_on_node', 400],
+    ] as const)('reads which ones it offers now after %s', async (code, status) => {
+      expect(await refused(code, status)).toEqual(['ap_3']);
+    });
+
+    it('keeps the methods while a price cannot be read for a moment: asking again may bring it', async () => {
+      expect(await refused('price_unavailable', 503)).toEqual(['ap_1', 'ap_2', 'ap_3']);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
   // The buyer switches language to read the very text that says "do not pay again"
   it('keeps what the page says about a payment when the language changes', async () => {
     fetchMock.mockResolvedValueOnce(json(view())).mockResolvedValueOnce(json({ locale: 'uk' }));

@@ -546,6 +546,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     refusedNotWaiting: '此退款已不再等待交易。未发送任何内容。',
     refusedMayHaveLanded: '此退款之前的交易可能已成功。请先核实，再重新申请。',
     refusedPrice: '目前无法读取价格。请稍后重试。',
+    refusedNoPrice:
+      'Quasar 没有此付款方式的价格，因此无法计算金额。如果仍可选择“{exact}”，则无需价格。如果应用没有价格源所在网络的 RPC 端点，请在应用的“设置”中添加。',
     refusedTestOnly: '此节点仅接受测试网络。',
     refusedAddress: '这不是付款所在网络的地址。',
     refusedNetwork: '无法读取网络。请稍后重试。',

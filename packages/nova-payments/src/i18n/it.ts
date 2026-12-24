@@ -608,6 +608,8 @@ export const itLabels: NovaPaymentsLabels = {
     refusedMayHaveLanded:
       'Una transazione precedente di questo rimborso potrebbe essere andata a buon fine. Controllala prima di richiederlo di nuovo.',
     refusedPrice: 'Al momento non è possibile leggere il prezzo. Riprova tra poco.',
+    refusedNoPrice:
+      "Quasar non ha un prezzo per questo metodo di pagamento, quindi non può calcolare l'importo. Se puoi ancora scegliere «{exact}», il prezzo non serve. Se l'app non ha un endpoint RPC per la rete del feed dei prezzi, aggiungine uno nelle impostazioni dell'app.",
     refusedTestOnly: 'Questo nodo accetta solo reti di test.',
     refusedAddress: 'Questo non è un indirizzo della rete del pagamento.',
     refusedNetwork: 'Non è stato possibile leggere la rete. Riprova più tardi.',

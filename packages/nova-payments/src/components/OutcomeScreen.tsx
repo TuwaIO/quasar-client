@@ -20,6 +20,7 @@ import { networkName, payerFor } from '../utils/methods';
 import {
   addressOfWallet,
   contactHref,
+  isMethodNotOffered,
   isSameWallet,
   leftTheWalletText,
   methodErrorText,
@@ -328,11 +329,11 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
           })}
         </Text>
       );
-      // Its method is off or nothing is left, as read or as Quasar refused it since. A first part that just arrived leaves
-      // the earlier read of the open invoice here until the next read, which says nothing of a rest
+      // Its one method is not offered or nothing is left, as read or as Quasar refused it since. A first part that just
+      // arrived leaves the earlier read of the open invoice here until the next read, which says nothing of a rest
       const restClosed =
         (checkout.invoice.status === 'underpaid' && checkout.invoice.restPayable === false) ||
-        state.error?.code === 'method_not_found';
+        isMethodNotOffered(state.error);
       if (restClosed) {
         body = (
           <>

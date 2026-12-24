@@ -626,6 +626,8 @@ export const deLabels: NovaPaymentsLabels = {
     refusedMayHaveLanded:
       'Eine frühere Transaktion dieser Erstattung könnte durchgegangen sein. Prüfen Sie sie, bevor Sie erneut anfragen.',
     refusedPrice: 'Der Preis kann gerade nicht gelesen werden. Versuchen Sie es gleich noch einmal.',
+    refusedNoPrice:
+      'Quasar hat keinen Preis für diese Zahlungsmethode und kann den Betrag daher nicht berechnen. Wenn Sie noch „{exact}“ wählen können, ist dafür kein Preis nötig. Wenn die App keinen RPC-Endpunkt für das Netzwerk des Preis-Feeds hat, fügen Sie einen in den Einstellungen der App hinzu.',
     refusedTestOnly: 'Dieser Knoten akzeptiert nur Testnetze.',
     refusedAddress: 'Dies ist keine Adresse im Netzwerk der Zahlung.',
     refusedNetwork: 'Das Netzwerk konnte nicht gelesen werden. Versuchen Sie es später erneut.',

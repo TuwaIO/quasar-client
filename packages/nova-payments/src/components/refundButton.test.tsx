@@ -153,6 +153,22 @@ describe('RefundButton', () => {
     expect(new Set([labels.refusedExact, labels.refusedScreening, labels.refusedOther, undefined]).size).toBe(4);
   });
 
+  // "Try again in a moment" sent the merchant to a button refused alike each time: the app lacks what reads the price
+  it.each(['price_no_rpc', 'method_not_priced'])('says on %s what needs no price, and what to add', (code) => {
+    const labels = defaultLabels.refund;
+    expect(refusalText({ code }, labels)).toBe(
+      'Quasar has no price for this payment method, so it cannot calculate the amount. If you can still choose "Everything received", it needs no price. If the app has no RPC endpoint for the network of the price feed, add one in its Settings.',
+    );
+    // An app that renamed the choice reads its own name of it
+    expect(refusalText({ code }, { ...labels, modeExact: 'All of it' })).toContain('choose "All of it"');
+  });
+
+  it('asks for another try only where the price cannot be read for a moment', () => {
+    expect(refusalText({ code: 'price_unavailable' }, defaultLabels.refund)).toBe(
+      'The price cannot be read right now. Try again in a moment.',
+    );
+  });
+
   // A sanctions list on the wallet that sent the money keeps its refund from every address: read as a block of the address
   // the refund goes to, the merchant would only try another one
   it('says that a sanctions list on the wallet that sent the money keeps any refund of it', () => {

@@ -675,14 +675,25 @@ const samePriceLock = (left: string | null, right: string | null) =>
 const UNDER_WAY: ReadonlySet<CheckoutPhase> = new Set(['quoting', 'submitting']);
 
 /**
- * Refusals of the buyer's details, or of a price for want of them, that say the page asks by an old copy of the
- * checkout: the invoice has them or asks for them no longer, or it asks for more. What to ask for is read again.
+ * Refusals that say the page asks the buyer by an old copy of the checkout, which is then read again. Of the buyer's
+ * details, or of a price for want of them: the invoice has them or asks for them no longer, or it asks for more. Of a
+ * payment method: the checkout no longer offers it, nor perhaps others that need the same network, so the buyer who is
+ * sent to another one chooses among those it offers now.
  */
 const ASKED_BY_AN_OLD_COPY: ReadonlySet<string> = new Set([
   'document_issued',
   'buyer_not_requested',
   'buyer_incomplete',
   'buyer_required',
+  'method_not_found',
+  'amount_out_of_range',
+  'payee_unsigned',
+  'no_rpc',
+  'price_no_rpc',
+  'method_not_priced',
+  'testnet_required',
+  'mainnet_required',
+  'mainnet_disabled_on_node',
 ]);
 
 /** Refusals that say nothing of the transaction: the link was replaced, the origin or Payments are off. It may have paid. */

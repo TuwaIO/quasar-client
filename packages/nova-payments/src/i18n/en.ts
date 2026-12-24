@@ -587,6 +587,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     refusedNotWaiting: 'This refund no longer waits for a transaction. Nothing was sent.',
     refusedMayHaveLanded: 'An earlier transaction of this refund may have gone through. Check it before asking again.',
     refusedPrice: 'The price cannot be read right now. Try again in a moment.',
+    refusedNoPrice:
+      'Quasar has no price for this payment method, so it cannot calculate the amount. If you can still choose "{exact}", it needs no price. If the app has no RPC endpoint for the network of the price feed, add one in its Settings.',
     refusedTestOnly: 'This node accepts test networks only.',
     refusedAddress: 'This is not an address of the network of the payment.',
     refusedNetwork: 'The network could not be read. Try again later.',

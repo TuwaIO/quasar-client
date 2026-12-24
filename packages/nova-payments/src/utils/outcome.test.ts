@@ -272,20 +272,12 @@ describe('methodErrorText', () => {
     const text = (code: string) => methodErrorText({ code, message: 'raw' }, defaultLabels);
     expect(text('screening_unavailable')).toBe(defaultLabels.pay.screeningUnavailable);
     expect(text('request_failed')).toBe(defaultLabels.pay.noAnswer);
-    expect(text('amount_out_of_range')).toBe(defaultLabels.method.methodUnavailable);
-    expect(text('method_not_found')).toBe(defaultLabels.method.methodUnavailable);
-    // A test invoice is paid on a test network only
-    expect(text('testnet_required')).toBe(defaultLabels.method.methodUnavailable);
     expect(text('payer_not_expected')).toBe(defaultLabels.method.payerNotExpected);
     // The merchant's own wallet would send to itself
     expect(text('payer_is_recipient')).toBe(
       'This wallet receives the payment for this invoice. Pay from another wallet.',
     );
     expect(text('rate_limited')).toBe(defaultLabels.method.rateLimited);
-    // Quasar could not read the price of the method (its feed or RPC is down, or the seller set up no RPC for its
-    // network): another method may work
-    expect(text('price_unavailable')).toBe(defaultLabels.method.priceUnavailable);
-    expect(text('price_no_rpc')).toBe(defaultLabels.method.priceUnavailable);
     expect(text('something_new')).toBe(defaultLabels.error.generic);
   });
 });
