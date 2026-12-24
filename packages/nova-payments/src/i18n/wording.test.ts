@@ -356,6 +356,15 @@ describe('plain English wording in the checkout', () => {
     expect(wrong).toEqual([]);
   });
 
+  // The warning asked to «записати» the transaction, the button under it said «Позначити», and the form an app opens
+  // with it is «Зафіксувати повернення»: three names of one step
+  it('in Ukrainian has one verb for recording a refund', async () => {
+    const wrong = textsOf((await loadLabels('uk')).refund).filter(([, text]) =>
+      /познач(ити|те)|запиш(іть|ите)/i.test(text),
+    );
+    expect(wrong).toEqual([]);
+  });
+
   it('states that a payment under review is recorded and waiting for the merchant in every language', async () => {
     const expected: Record<string, string> = {
       en: 'Payment recorded, waiting for {merchant}',
