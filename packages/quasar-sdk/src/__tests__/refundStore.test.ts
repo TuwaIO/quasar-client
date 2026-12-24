@@ -915,7 +915,7 @@ describe('createRefundStore', () => {
       expect(storage.items.has(KEY)).toBe(false);
     });
 
-    it('is over once Quasar has the transaction of the refund, or the refund waits no more', async () => {
+    it('is over once Quasar has the transaction of the refund', async () => {
       const storage = browser();
       const sent = await tab(storage);
       sent.getState().walletAsked();
@@ -923,11 +923,32 @@ describe('createRefundStore', () => {
       expect(storage.items.has(KEY)).toBe(false);
       sent.getState().reset();
 
-      const ended = await tab(storage, { get: vi.fn().mockResolvedValue(refund('withdrawn')) });
-      ended.getState().walletAsked();
-      await ended.getState().recheck();
-      expect(storage.items.has(KEY)).toBe(false);
+      for (const status of ['submitted', 'confirmed'] as const) {
+        const elsewhere = await tab(storage, { get: vi.fn().mockResolvedValue(refund(status)) });
+        elsewhere.getState().walletAsked();
+        await elsewhere.getState().recheck();
+        expect(storage.items.has(KEY), status).toBe(false);
+        elsewhere.getState().reset();
+      }
     });
+
+    // Taken back on another page, a refund says nothing of what the wallet answered: confirmed there after all, its
+    // transfer would leave beside the one of the refund asked for in its place
+    it.each(['withdrawn', 'failed'] as const)(
+      'stays when its refund ended as %s: the wallet may send it yet',
+      async (status) => {
+        const storage = browser();
+        const store = await tab(storage, { get: vi.fn().mockResolvedValue(refund(status)) });
+        const { id } = store.getState().walletAsked();
+        expect(await store.getState().recheck()).toBe(false);
+        expect(store.getState().refund?.status).toBe(status);
+        const instead = { ...START, refund: refund('requested', { id: 'ref_2' }) };
+        const next = await tab(storage, { request: vi.fn().mockResolvedValue(instead) });
+        expect(next.getState().unansweredRequests()).toEqual([{ id, refundId: 'ref_1' }]);
+        // It is the request of another refund: this one can be taken back
+        expect(await next.getState().withdraw?.()).toBe(true);
+      },
+    );
 
     it('stays while Quasar does not take the transaction: another request may have sent it too', async () => {
       const store = await tab(browser(), {

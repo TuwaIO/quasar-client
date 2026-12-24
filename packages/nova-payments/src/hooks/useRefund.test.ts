@@ -784,6 +784,33 @@ describe('useRefund', () => {
       expect(third.flow().problem).toBe('askedBefore');
       third.store.getState().reset();
     });
+
+    // Taken back on the page of its invoice, the refund ended, and its request stood in the wallet still: confirmed there
+    // after the next refund went out, it paid the buyer twice
+    it('has the merchant look into the wallet before the refund asked for in place of one taken back', async () => {
+      wallet = merchantWallet();
+      const { handOverStorage, requests, asked } = browser();
+      await asked();
+      const open = setup({ handOverStorage });
+      await open.flow().start({ mode: 'exact_received' });
+      open.get.mockResolvedValue({ ...(refund as object), status: 'withdrawn' } as never);
+      await open.flow().send();
+      expect(open.adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(open.flow().step).toBe('failed');
+      expect(requests()).toHaveLength(1);
+      unmount();
+
+      const next = setup({ handOverStorage });
+      next.request.mockResolvedValueOnce({ refund: { ...(refund as object), id: 'rf_2' } as never, instructions });
+      next.get.mockResolvedValue({ ...(refund as object), id: 'rf_2' } as never);
+      await next.flow().start({ mode: 'exact_received' });
+      await next.flow().send();
+      expect(next.adapter.sendTransfer).not.toHaveBeenCalled();
+      expect(next.flow().problem).toBe('askedBefore');
+      await next.flow().send();
+      expect(next.adapter.sendTransfer).toHaveBeenCalledOnce();
+      next.store.getState().reset();
+    });
   });
 
   it('asks for two refunds in two tabs: one does not wait for the other', async () => {

@@ -650,7 +650,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   };
   // One that nobody answers goes with the first store made after its thirty days, whether or not anything is refunded
   readKeptRequests(storage);
-  /** Forgets the requests to send a refund that ended, or whose transaction Quasar has. */
+  /** Forgets the requests to send a refund whose transaction Quasar has. */
   const forgetRequests = (refundId: string) => {
     const all = requests();
     const others = all.filter((entry) => entry.refundId !== refundId);
@@ -946,7 +946,9 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
             follow(asked.id);
           } else if (refund.status === 'confirmed' || refund.status === 'failed' || refund.status === 'withdrawn') {
             forgetTransaction(asked.id);
-            forgetRequests(asked.id);
+            // One that ended without its transaction, as taken back on another page, says nothing of what a wallet
+            // answered: its request may be open there still, and the refund asked for in its place has to know
+            if (refund.status === 'confirmed') forgetRequests(asked.id);
             knownRefunds.delete(asked.id);
             set({ phase: phaseOfEnded(refund.status), refund, error: null, sentTransaction: null });
           } else {
