@@ -717,8 +717,8 @@ export type NovaPaymentsLabels = {
     /** Until when: `{merchant}`, `{date}` */
     underpaidNote: string;
     /**
-     * Instead of what is left and until when, once the rest cannot be paid: its method is off (default: `The rest of this
-     * invoice can no longer be paid here.`)
+     * Instead of what is left and until when, once the rest can no longer be paid: its time is over, or the invoice
+     * takes no more transactions (default: `The rest of this invoice can no longer be paid here.`)
      */
     underpaidClosed: string;
     /**
@@ -726,6 +726,12 @@ export type NovaPaymentsLabels = {
      * arrived, contact {merchant} after {date}, with the transaction hash from your wallet.`)
      */
     underpaidClosedRefund: string;
+    /**
+     * Instead of them, while the method of the rest is not offered, which the seller can change at any time:
+     * `{merchant}` (default: `The rest of this invoice can't be paid here right now. To pay it later or to get back
+     * what arrived, contact {merchant} with the transaction hash from your wallet.`)
+     */
+    underpaidNotNow: string;
     /**
      * In an asset that moves against the invoice currency, once the rate ended: `{merchant}` (default: `The rate of this
      * invoice has ended, so a rest paid now is recorded and waits for {merchant} to decide what happens to it.`)

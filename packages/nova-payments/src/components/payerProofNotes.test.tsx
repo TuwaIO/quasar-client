@@ -403,32 +403,56 @@ describe('the rest of an underpaid invoice', () => {
     expect(ctx.lockPrice).toHaveBeenCalledOnce();
   });
 
-  it('offers no rest once it cannot be paid, and says from when to ask the merchant for what arrived', () => {
+  describe('that cannot be paid', () => {
     const received = { status: 'underpaid', amountPaid: '80000000' } as const;
-    const expectClosed = () => {
+    /** The outcome with what arrived and nothing to press, whatever it says of the rest. */
+    const withoutRest = () => {
       const tree = OutcomeScreen({ kind: 'underpaid' });
-      expect(textOf(tree)).toContain('The rest of this invoice can no longer be paid here.');
-      expect(textOf(tree)).toMatch(
-        /To get back what arrived, contact Cosmos after .*2026.*, with the transaction hash from your wallet\./,
-      );
       expect(textOf(tree)).toContain('80.00 USDC of 89.54 USDC received.');
       expect(textOf(tree)).not.toContain('Send the rest');
       expect(textOf(tree)).not.toContain('It stays payable');
       expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(0);
+      return textOf(tree);
     };
-    // As the checkout reads it
-    show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable: false });
-    expectClosed();
-    // Refused meanwhile, on a page read while the method was on, or while its network could be read. The rest has no
-    // other method to choose, and a minute changes nothing
-    for (const code of ['method_not_found', 'no_rpc', 'payee_unsigned']) {
-      show(
-        'underpaid',
-        { phase: 'underpaid', quote: quoteOf(null), error: { code, message: '', status: 409 } },
-        { ...received, restPayable: true },
+
+    it('says so once its time is over, and from when to ask the merchant for what arrived', () => {
+      show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable: false });
+      const text = withoutRest();
+      expect(text).toContain('The rest of this invoice can no longer be paid here.');
+      expect(text).toMatch(
+        /To get back what arrived, contact Cosmos after .*2026.*, with the transaction hash from your wallet\./,
       );
-      expectClosed();
-    }
+    });
+
+    // The merchant can change what its one method lacks at any time, or close the invoice and return what arrived: told
+    // "no longer" and "after the due date", the buyer gave the invoice up and waited for nothing
+    const expectNotNow = () => {
+      const text = withoutRest();
+      expect(text).toContain(
+        "The rest of this invoice can't be paid here right now. To pay it later or to get back what arrived, contact Cosmos with the transaction hash from your wallet.",
+      );
+      expect(text).not.toContain('no longer');
+      expect(text).not.toContain('2026');
+    };
+
+    it.each(['method_not_found', 'no_rpc', 'payee_unsigned'])(
+      'leads to the merchant at once while its method is not offered: refused with %s',
+      (code) => {
+        show(
+          'underpaid',
+          { phase: 'underpaid', quote: quoteOf(null), error: { code, message: '', status: 409 } },
+          { ...received, restPayable: true },
+        );
+        expectNotNow();
+      },
+    );
+
+    // An older engine calls the rest payable while it lists no method for it: "Pay the rest" then did nothing at all
+    it.each([false, true])('does so on a page opened again, which lists no method (restPayable %s)', (restPayable) => {
+      show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable });
+      ctx = { ...ctx, checkout: { ...ctx.checkout, methods: [] } as never };
+      expectNotNow();
+    });
   });
 
   it('keeps the rest open while the checkout on the page is the read from before the part arrived', () => {

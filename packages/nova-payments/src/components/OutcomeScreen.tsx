@@ -329,17 +329,24 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
           })}
         </Text>
       );
-      // Its one method is not offered or nothing is left, as read or as Quasar refused it since. A first part that just
-      // arrived leaves the earlier read of the open invoice here until the next read, which says nothing of a rest
-      const restClosed =
-        (checkout.invoice.status === 'underpaid' && checkout.invoice.restPayable === false) ||
-        isMethodNotOffered(state.error);
-      if (restClosed) {
+      // A first part that just arrived leaves the earlier read of the open invoice here until the next read, which says
+      // nothing of a rest
+      const readUnderpaid = checkout.invoice.status === 'underpaid';
+      // Its one method is not offered now, as read (the checkout lists none) or as Quasar refused it since. The seller
+      // can change that, or close the invoice and return what arrived, at any time: the buyer need not wait
+      const notNow = (readUnderpaid && checkout.methods.length === 0) || isMethodNotOffered(state.error);
+      if (notNow || (readUnderpaid && checkout.invoice.restPayable === false)) {
         body = (
           <>
             {received}
-            <Text>{labels.outcome.underpaidClosed}</Text>
-            {due && <Text>{formatLabel(labels.outcome.underpaidClosedRefund, { merchant, date: due })}</Text>}
+            {notNow ? (
+              <Text>{formatLabel(labels.outcome.underpaidNotNow, { merchant })}</Text>
+            ) : (
+              <>
+                <Text>{labels.outcome.underpaidClosed}</Text>
+                {due && <Text>{formatLabel(labels.outcome.underpaidClosedRefund, { merchant, date: due })}</Text>}
+              </>
+            )}
           </>
         );
         break;

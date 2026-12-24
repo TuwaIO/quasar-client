@@ -374,6 +374,8 @@ export const deLabels: NovaPaymentsLabels = {
     underpaidClosed: 'Der Rest dieser Rechnung kann hier nicht mehr bezahlt werden.',
     underpaidClosedRefund:
       'Um den eingegangenen Betrag zurückzubekommen, wenden Sie sich nach {date} mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
+    underpaidNotNow:
+      'Der Rest dieser Rechnung kann hier im Moment nicht bezahlt werden. Um ihn später zu bezahlen oder den eingegangenen Betrag zurückzubekommen, wenden Sie sich mit dem Transaktions-Hash aus Ihrem Wallet an {merchant}.',
     underpaidRateEnded:
       'Der Kurs dieser Rechnung ist abgelaufen, daher wird ein jetzt gezahlter Rest erfasst; er wartet darauf, dass {merchant} entscheidet, was damit geschieht.',
     underpaidBlocked:

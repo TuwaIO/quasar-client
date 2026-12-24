@@ -59,8 +59,9 @@ export interface CheckoutInvoice {
   /** Base units of the quoted asset received so far: an underpaid invoice asks for the rest. */
   amountPaid: string | null;
   /**
-   * Whether the rest of an underpaid invoice can be quoted now ({@link CheckoutQuote.amountDue}): its method is still on,
-   * something is left and it is not past the due date. `false` for an invoice in any other state.
+   * Whether the rest of an underpaid invoice can be quoted now ({@link CheckoutQuote.amountDue}): something is left, it
+   * is not past the due date, and its method is offered. While it is not, `methods` is empty, and the seller can change
+   * that. `false` for an invoice in any other state.
    */
   restPayable: boolean;
   /** The seller closed the invoice before its due date, with part of its payment received. */

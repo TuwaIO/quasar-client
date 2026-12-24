@@ -225,8 +225,8 @@ const METHOD_NOT_OFFERED: ReadonlySet<string> = new Set([
 
 /**
  * Whether a refusal says that this method cannot pay the invoice now. Only the seller can change that, so the page
- * never asks the buyer to try again: it sends them to another method, or says that the rest of an underpaid invoice,
- * which has one method only, can no longer be paid.
+ * never asks the buyer to try again: it sends them to another method, or to the seller about the rest of an underpaid
+ * invoice, which has one method only.
  *
  * @param error - The store's error, if any.
  * @returns `true` for such a refusal.

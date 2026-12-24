@@ -361,6 +361,8 @@ export const esLabels: NovaPaymentsLabels = {
     underpaidClosed: 'El resto de esta factura ya no se puede pagar aquí.',
     underpaidClosedRefund:
       'Para recuperar lo que llegó, contacta con {merchant} después del {date} e indica el hash de la transacción que aparece en tu billetera.',
+    underpaidNotNow:
+      'El resto de esta factura no se puede pagar aquí en este momento. Para pagarlo más tarde o recuperar lo que llegó, contacta con {merchant} e indica el hash de la transacción que aparece en tu billetera.',
     underpaidRateEnded:
       'El tipo de cambio de esta factura ha terminado, así que el resto pagado ahora se registra y espera a que {merchant} decida qué hacer con él.',
     underpaidBlocked:

@@ -2001,7 +2001,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         }),
         restPayable: z.boolean().openapi({
           description:
-            'Whether the rest of an underpaid invoice can be quoted now: its method is on, something is left and it is not past the due date.',
+            'Whether the rest of an underpaid invoice can be quoted now: something is left, it is not past the due date, and its method is offered. While it is not, `methods` is empty, and the seller can change that.',
         }),
         originWallet: z.string().nullable().openapi({
           description: 'The wallet that paid an underpaid invoice first, the only one that pays the rest.',

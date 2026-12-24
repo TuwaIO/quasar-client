@@ -331,6 +331,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     underpaidNote: '在剩余款项到账之前，{merchant} 会将此发票视为未付清。发票在 {date} 之前仍可支付。',
     underpaidClosed: '此发票的剩余款项已无法在此支付。',
     underpaidClosedRefund: '如需取回已到账的款项，请在 {date} 之后提供钱包中的交易哈希联系 {merchant}。',
+    underpaidNotNow:
+      '目前无法在此支付此发票的剩余款项。如需稍后支付剩余款项，或取回已到账的款项，请提供钱包中的交易哈希联系 {merchant}。',
     underpaidRateEnded: '此发票的汇率已失效，因此现在支付的剩余款项将被记录，等待 {merchant} 决定如何处理。',
     underpaidBlocked: '此钱包未通过钱包检查，因此无法支付剩余款项。请联系 {merchant}。',
     payRestFirstWallet: '只有最先付款的钱包 {wallet} 才能支付剩余款项。请连接该钱包后支付。',

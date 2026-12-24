@@ -355,6 +355,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     underpaidClosed: 'The rest of this invoice can no longer be paid here.',
     underpaidClosedRefund:
       'To get back what arrived, contact {merchant} after {date}, with the transaction hash from your wallet.',
+    underpaidNotNow:
+      "The rest of this invoice can't be paid here right now. To pay it later or to get back what arrived, contact {merchant} with the transaction hash from your wallet.",
     underpaidRateEnded:
       'The rate of this invoice has ended, so a rest paid now is recorded and waits for {merchant} to decide what happens to it.',
     underpaidBlocked: 'This wallet did not pass the wallet check, so it cannot pay the rest. Contact {merchant}.',
