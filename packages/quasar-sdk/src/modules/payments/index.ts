@@ -181,8 +181,10 @@ export class PaymentsModule {
    * @returns The invoice, its checkout token and its payment page (also in the invoice view while it can be paid), with
    *   your pinned payout addresses in its fragment when the client has them (`payoutAddresses`).
    * @throws {QuasarSDKError} `invalid_request` with `issues` (400), `invalid_idempotency_key` (400: not 1–255
-   *   characters), `seller_details_missing` and other issuer refusals (400), an app that is not a Payments app or a node
-   *   without Payments (403), `idempotency_mismatch` (409: the key issued an invoice with other contents),
+   *   characters), `seller_details_missing` and `privacy_notice_missing` (400: the settings of the app lack what a live
+   *   invoice needs, the details of the seller with its support email or the link to its privacy notice) and other
+   *   issuer refusals (400), an app that is not a Payments app or a node without Payments (403),
+   *   `idempotency_mismatch` (409: the key issued an invoice with other contents),
    *   `documents_busy` (503: another document of the series is being numbered; retry with the same `idempotencyKey`),
    *   `invoices_paused` (503: the node issues no invoices for now), `node_daily_limit` (429, Quasar Cloud: no more
    *   payment links or quota units today, with `details.reason`, `details.hours` and `details.retryAfterSeconds`), a

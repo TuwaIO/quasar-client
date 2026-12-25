@@ -1149,7 +1149,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       responses: {
         201: { description: 'The invoice, its checkout token and payment page.', ...json(InvoiceWithCheckout) },
         400: refused(
-          '`invalid_request` with `issues` (one for `lineItems` when the text the invoice prints is over 20,000 characters), `invalid_lines`, `seller_details_missing`, `buyer_reference_required`, `buyer_tax_id_required` (a reverse charge without it), `exemption_reason_required` (a line of category `E` without one), `invalid_idempotency_key`.',
+          '`invalid_request` with `issues` (one for `lineItems` when the text the invoice prints is over 20,000 characters), `invalid_lines`, `seller_details_missing` (a live invoice of an app whose settings lack the legal name, the address, the country or the support email of the seller), `privacy_notice_missing` (a live invoice of an app whose checkout settings link no privacy notice of the seller), `buyer_reference_required`, `buyer_tax_id_required` (a reverse charge without it), `exemption_reason_required` (a line of category `E` without one), `invalid_idempotency_key`.',
         ),
         409: refused(
           "`idempotency_mismatch`: the `Idempotency-Key` issued an invoice with another amount or currency (`error.invoiceId`, `error.number`), so send a new key for a new invoice; `seller_country_mismatch`: the seller's country in the settings of the app is not the country of the organization (`error.country`, `error.sellerCountry`).",
@@ -1252,7 +1252,9 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           description: 'The new invoice (with its checkout while open) and the replaced one.',
           ...json(InvoiceCorrection),
         },
-        400: invalid('`seller_details_missing` and the other codes of `POST /invoices` about what an invoice needs'),
+        400: invalid(
+          '`seller_details_missing`, `privacy_notice_missing` and the other codes of `POST /invoices` about what an invoice needs',
+        ),
         404: refused('`invoice_not_found`.'),
         409: refused(
           '`invoice_not_correctable`, `invoice_replaced` (correct its replacement), `document_not_issued`, `invoice_processing`, `refund_unsettled` (a refund of the invoice is under way, or failed and may have reached the buyer: settle it first, `error.refundId`), `seller_country_mismatch` (as for `POST /invoices`).',
