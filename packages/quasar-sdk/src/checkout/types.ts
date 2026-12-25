@@ -280,7 +280,10 @@ export interface CheckoutMerchant {
   } | null;
   /** The merchant's terms, refund policy and privacy notice (http(s) links only). */
   links: { terms: string | null; refundPolicy: string | null; privacy: string | null };
-  /** A page where buyers get the token to pay, shown when the wallet has too little. */
+  /**
+   * A page where buyers get the token to pay, shown when the wallet has too little: the one the seller set, or `null`.
+   * Quasar Cloud links none, so it is always `null` there.
+   */
   fundingUrl: string | null;
 }
 

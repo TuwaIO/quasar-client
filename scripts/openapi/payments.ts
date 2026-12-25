@@ -1958,10 +1958,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
               privacy: z.string().nullable(),
             })
             .openapi({ description: "The merchant's policies; http(s) links only." }),
-          fundingUrl: z
-            .string()
-            .nullable()
-            .openapi({ description: 'A page where buyers get the token, for a wallet with too little.' }),
+          fundingUrl: z.string().nullable().openapi({
+            description:
+              'A page where buyers get the token, for a wallet with too little. Always `null` in Quasar Cloud.',
+          }),
         })
         .openapi({ description: 'Who is paid and on what terms.' }),
       theme: z

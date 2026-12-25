@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # CheckoutQuote
 
-Defined in: [quasar-sdk/src/checkout/types.ts:482](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L482)
+Defined in: [quasar-sdk/src/checkout/types.ts:485](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L485)
 
 A locked quote: the price for this payer, valid until `expiresAt`.
 
@@ -14,7 +14,7 @@ A locked quote: the price for this payer, valid until `expiresAt`.
 
 > **amountDue**: `string`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:495](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L495)
+Defined in: [quasar-sdk/src/checkout/types.ts:498](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L498)
 
 Token amount that must still arrive, in base units: [CheckoutQuote.cryptoAmountExpected](#cryptoamountexpected), or on an underpaid
 invoice what is left of it after what arrived, at the same rate.
@@ -25,7 +25,7 @@ invoice what is left of it after what arrived, at the same rate.
 
 > **amountToSend**: `string`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:497](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L497)
+Defined in: [quasar-sdk/src/checkout/types.ts:500](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L500)
 
 Token amount the buyer sends: [CheckoutQuote.amountDue](#amountdue) grossed up for a transfer fee, in base units.
 
@@ -35,7 +35,7 @@ Token amount the buyer sends: [CheckoutQuote.amountDue](#amountdue) grossed up f
 
 > `optional` **answeredAt?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:516](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L516)
+Defined in: [quasar-sdk/src/checkout/types.ts:519](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L519)
 
 Quasar's clock when it gave this answer, by which a page can tell how far the clock of its machine is off
 (`clockSkewMs` of the store); older engines leave it out.
@@ -46,7 +46,7 @@ Quasar's clock when it gave this answer, by which a page can tell how far the cl
 
 > **cryptoAmountExpected**: `string`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:490](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L490)
+Defined in: [quasar-sdk/src/checkout/types.ts:493](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L493)
 
 Token amount the whole invoice costs at the quoted rate, in base units.
 
@@ -56,7 +56,7 @@ Token amount the whole invoice costs at the quoted rate, in base units.
 
 > **decimals**: `number`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:507](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L507)
+Defined in: [quasar-sdk/src/checkout/types.ts:510](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L510)
 
 Decimals of the token.
 
@@ -66,7 +66,7 @@ Decimals of the token.
 
 > **discountBps**: `number`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:526](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L526)
+Defined in: [quasar-sdk/src/checkout/types.ts:529](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L529)
 
 Discount of the method in basis points.
 
@@ -76,7 +76,7 @@ Discount of the method in basis points.
 
 > **expiresAt**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:518](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L518)
+Defined in: [quasar-sdk/src/checkout/types.ts:521](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L521)
 
 When it expires; ask for a new quote after that.
 
@@ -86,7 +86,7 @@ When it expires; ask for a new quote after that.
 
 > **gasless**: [`GaslessOffer`](?path=/docs/packages-quasar-sdk-checkout-interfaces-gaslessoffer--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:530](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L530)
+Defined in: [quasar-sdk/src/checkout/types.ts:533](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L533)
 
 What the merchant sponsors, or `null`: the buyer pays the gas.
 
@@ -96,7 +96,7 @@ What the merchant sponsors, or `null`: the buyer pays the gas.
 
 > **instructions**: [`PaymentInstructions`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-paymentinstructions--docs)
 
-Defined in: [quasar-sdk/src/checkout/types.ts:528](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L528)
+Defined in: [quasar-sdk/src/checkout/types.ts:531](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L531)
 
 What the wallet sends.
 
@@ -106,7 +106,7 @@ What the wallet sends.
 
 > `optional` **invoiceAddress?**: [`CheckoutInvoiceAddress`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutinvoiceaddress--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:543](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L543)
+Defined in: [quasar-sdk/src/checkout/types.ts:546](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L546)
 
 An invoice's own address (ERC-5564): the payout wallet's signed meta-address record and the one-time key the address
 of the instructions comes from, which the checkout store checks before the address is shown (`payeeCheck`); `payee`
@@ -119,7 +119,7 @@ cancelled), as a page shows no address to pay then; engines older than invoice a
 
 > **lockedAt**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:511](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L511)
+Defined in: [quasar-sdk/src/checkout/types.ts:514](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L514)
 
 When it was locked. The rest of an underpaid invoice keeps the time of its first price, whose rate it takes.
 
@@ -129,7 +129,7 @@ When it was locked. The rest of an underpaid invoice keeps the time of its first
 
 > **markupBps**: `number`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:524](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L524)
+Defined in: [quasar-sdk/src/checkout/types.ts:527](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L527)
 
 Markup of the method in basis points.
 
@@ -139,7 +139,7 @@ Markup of the method in basis points.
 
 > **methodId**: `string`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:486](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L486)
+Defined in: [quasar-sdk/src/checkout/types.ts:489](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L489)
 
 The payment method.
 
@@ -149,7 +149,7 @@ The payment method.
 
 > **object**: `"checkout_quote"`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:484](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L484)
+Defined in: [quasar-sdk/src/checkout/types.ts:487](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L487)
 
 Always `checkout_quote`.
 
@@ -159,7 +159,7 @@ Always `checkout_quote`.
 
 > `optional` **payee?**: [`CheckoutPayee`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutpayee--docs) \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:536](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L536)
+Defined in: [quasar-sdk/src/checkout/types.ts:539](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L539)
 
 The payout record of the receiving address with its wallet's signature, which the checkout store checks before
 the address is shown (`payeeCheck` of the store); `null` when Quasar has none (it quotes no such method). Engines
@@ -171,7 +171,7 @@ older than payout records leave it out.
 
 > **payer**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:488](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L488)
+Defined in: [quasar-sdk/src/checkout/types.ts:491](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L491)
 
 CAIP-10 account the quote was locked to; `null` for a Solana Pay QR quote.
 
@@ -181,7 +181,7 @@ CAIP-10 account the quote was locked to; `null` for a Solana Pay QR quote.
 
 > `optional` **payerProof?**: `object`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:550](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L550)
+Defined in: [quasar-sdk/src/checkout/types.ts:553](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L553)
 
 Whether the quoted wallet confirmed the invoice ([CheckoutState.confirmPayer](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstate--docs#confirmpayer)): `required` on an EVM method,
 `proven` once it did (`kind` says how). An EVM quote without the confirmation exists only for a method the gasless
@@ -206,7 +206,7 @@ to no invoice and the merchant returns it. Quasar versions before October 29, 20
 
 > **rateHeldUntil**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:503](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L503)
+Defined in: [quasar-sdk/src/checkout/types.ts:506](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L506)
 
 On the quote of a rest in an asset that moves against the invoice currency: until when its rate holds. The quote may
 run longer; a payment after this time waits for the merchant to accept or refund it (`review.reason`
@@ -218,7 +218,7 @@ run longer; a payment after this time waits for the merchant to accept or refund
 
 > **rates**: `unknown`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:522](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L522)
+Defined in: [quasar-sdk/src/checkout/types.ts:525](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L525)
 
 Price rounds used, as evidence.
 
@@ -228,7 +228,7 @@ Price rounds used, as evidence.
 
 > **reference**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:520](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L520)
+Defined in: [quasar-sdk/src/checkout/types.ts:523](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L523)
 
 The Solana Pay reference key.
 
@@ -238,7 +238,7 @@ The Solana Pay reference key.
 
 > **symbol**: `string`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:509](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L509)
+Defined in: [quasar-sdk/src/checkout/types.ts:512](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L512)
 
 Token symbol.
 
@@ -248,6 +248,6 @@ Token symbol.
 
 > **transferFee**: \{ `bps`: `number`; `maxFee`: `string` \| `null`; `source`: `"contract"` \| `"method"`; \} \| `null`
 
-Defined in: [quasar-sdk/src/checkout/types.ts:505](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L505)
+Defined in: [quasar-sdk/src/checkout/types.ts:508](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L508)
 
 The token's transfer fee, when it takes one.
