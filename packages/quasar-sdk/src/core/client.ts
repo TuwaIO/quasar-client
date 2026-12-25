@@ -2,11 +2,11 @@
  * @file HTTP client of the Quasar SDK: authentication headers and timeout; failures become `QuasarSDKError`.
  */
 
-import { type FetchOptions, ofetch } from 'ofetch';
+import { type FetchContext, type FetchOptions, ofetch } from 'ofetch';
 
 import { BASE_API_URL } from '../constants';
 import type { QuasarConfig } from '../types';
-import { toQuasarSDKError } from './errors';
+import { isOfProxy, toQuasarSDKError } from './errors';
 
 /**
  * Strips path separators and control characters from a `Content-Disposition` filename so callers writing it to disk
@@ -24,6 +24,20 @@ function sanitizeFilename(raw: string | undefined): string | null {
   if (!base || base === '.' || base === '..') return null;
   return base;
 }
+
+/**
+ * How long a read waits before it is asked for again. A proxy that wakes answers 404 or 502 for a part of a second, and a
+ * repeat sent at once met the same answer a millisecond later.
+ */
+const REPEAT_AFTER_MS = 500;
+
+/**
+ * Has `ofetch` repeat a 404 of a proxy before Quasar ({@link isOfProxy}) by the rules it has for a 502: once, and only a
+ * read. A call that writes goes out once, or a repeat would issue a second invoice. A 404 of Quasar is its answer.
+ */
+const repeatedAsBadGateway = ({ response, options }: Pick<FetchContext, 'response' | 'options'>): void => {
+  options.retryStatusCodes = response && isOfProxy(response.status, response._data) ? [response.status] : undefined;
+};
 
 /**
  * HTTP client shared by the modules of the {@link Quasar} client. Sends every request with the `x-tuwa-secret-key`
@@ -61,6 +75,17 @@ export class QuasarClient {
     this.timeout = config.timeout || 10000;
   }
 
+  /** The time of a call, its repeat and the pause before it included, and what is repeated. */
+  private callRules(): Pick<FetchOptions, 'signal' | 'retryDelay' | 'onResponseError'> {
+    const endsAt = Date.now() + this.timeout;
+    return {
+      // Not `timeout` of `ofetch`: it ends with the headers of the first answer, and the request it repeats has no limit
+      signal: AbortSignal.timeout(this.timeout),
+      retryDelay: () => Math.min(REPEAT_AFTER_MS, Math.max(0, endsAt - Date.now())),
+      onResponseError: repeatedAsBadGateway,
+    };
+  }
+
   /**
    * Sends a request with the `Content-Type: application/json` and `x-tuwa-secret-key` headers (and
    * `x-internal-secret` when configured).
@@ -75,8 +100,7 @@ export class QuasarClient {
     try {
       return await ofetch<T>(path, {
         baseURL: this.baseUrl,
-        // Not `timeout` of `ofetch`: it ends with the headers of the first answer, and the request it repeats has no limit
-        signal: AbortSignal.timeout(this.timeout),
+        ...this.callRules(),
         ...options,
         headers: {
           'Content-Type': 'application/json',
@@ -104,7 +128,7 @@ export class QuasarClient {
     try {
       const response = await ofetch.raw(path, {
         baseURL: this.baseUrl,
-        signal: AbortSignal.timeout(this.timeout),
+        ...this.callRules(),
         method: 'GET',
         responseType: 'arrayBuffer',
         headers: {

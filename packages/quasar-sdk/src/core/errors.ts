@@ -37,7 +37,11 @@ export class QuasarSDKError extends Error {
   /** The error thrown by `ofetch`. */
   public readonly originalError: Error;
 
-  /** Stable code of the refusal, for example `invoice_not_found`; `undefined` when the API gave none. */
+  /**
+   * Stable code of the refusal, for example `invoice_not_found`; `undefined` when the API gave none. A 404 without one
+   * does not say that there is no such invoice: a proxy in front of Quasar answers so while it restarts, and an older
+   * Quasar to a route it does not have.
+   */
   public readonly code: string | undefined;
 
   /** The fields of an invalid request and why each was refused (code `invalid_request`). */
@@ -87,27 +91,9 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
   const fetchError = error as FetchError;
 
   const status = fetchError.statusCode ?? fetchError.response?.status;
-  const data = bodyOf(fetchError.data ?? fetchError.response?._data);
-  const refusal = data?.error;
-  let message = fetchError.message ?? 'Unknown Error';
-  let details: { code?: string; issues?: QuasarRequestIssue[]; details?: Record<string, unknown> } = {};
-  if (typeof refusal === 'string') {
-    // A NestJS refusal `{ statusCode, error: 'Forbidden', message }` says why in its message
-    message = typeof data?.statusCode === 'number' && typeof data.message === 'string' ? data.message : refusal;
-    details = flatDetailsOf(data);
-  } else if (typeof refusal === 'object' && refusal !== null) {
-    const { code, message: text, issues, ...rest } = refusal as Record<string, unknown>;
-    if (typeof text === 'string') message = text;
-    details = {
-      code: typeof code === 'string' ? code : undefined,
-      issues: Array.isArray(issues) ? (issues as QuasarRequestIssue[]) : undefined,
-      details: Object.keys(rest).length > 0 ? rest : undefined,
-    };
-  } else if (typeof data?.message === 'string') {
-    // The engine's own refusals (rate limit, daily node budget, authentication): `{ statusCode?, code?, message, ... }`
-    message = data.message;
-    details = flatDetailsOf(data);
-  }
+  const { message = fetchError.message ?? 'Unknown Error', ...details } = refusalOf(
+    fetchError.data ?? fetchError.response?._data,
+  );
 
   // A Payments refusal names itself (`payer_blocked`, `origin_not_allowed`…); only the key check has no code
   if ((status === 401 || status === 403) && !details.code) {
@@ -115,6 +101,46 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
   }
 
   return new QuasarSDKError(`[Quasar SDK] Request Failed (${status}): ${message}`, status, fetchError, details);
+}
+
+/**
+ * Whether an answer may be of a proxy before Quasar: a 404 that names no code. A proxy that wakes has no routes yet and
+ * answers so to every address, which says nothing of what was asked for; Quasar names what it does not have
+ * (`invoice_not_found`). An engine that lacks the route answers alike.
+ *
+ * @param status - The status of the answer.
+ * @param body - Its body as `ofetch` parsed it: an object, a text, or the bytes of a download.
+ * @returns `false` for any other status, and for a 404 with a code.
+ * @internal
+ */
+export const isOfProxy = (status: number, body: unknown): boolean =>
+  status === 404 && refusalOf(body).code === undefined;
+
+/** What a refusal says of itself in its body: nothing, where the body is not of the API. */
+function refusalOf(body: unknown): {
+  message?: string;
+  code?: string;
+  issues?: QuasarRequestIssue[];
+  details?: Record<string, unknown>;
+} {
+  const data = bodyOf(body);
+  const refusal = data?.error;
+  if (typeof refusal === 'string') {
+    // A NestJS refusal `{ statusCode, error: 'Forbidden', message }` says why in its message
+    const isNest = typeof data?.statusCode === 'number' && typeof data.message === 'string';
+    return { ...flatDetailsOf(data), message: isNest ? (data.message as string) : refusal };
+  }
+  if (typeof refusal === 'object' && refusal !== null) {
+    const { code, message, issues, ...rest } = refusal as Record<string, unknown>;
+    return {
+      message: typeof message === 'string' ? message : undefined,
+      code: typeof code === 'string' ? code : undefined,
+      issues: Array.isArray(issues) ? (issues as QuasarRequestIssue[]) : undefined,
+      details: Object.keys(rest).length > 0 ? rest : undefined,
+    };
+  }
+  // The engine's own refusals (rate limit, daily node budget, authentication): `{ statusCode?, code?, message, ... }`
+  return typeof data?.message === 'string' ? { ...flatDetailsOf(data), message: data.message } : {};
 }
 
 const FLAT_ENVELOPE_KEYS = new Set(['statusCode', 'error', 'message', 'code', 'issues']);

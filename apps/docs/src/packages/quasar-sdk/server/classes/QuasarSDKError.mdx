@@ -34,7 +34,7 @@ try {
 
 > **new QuasarSDKError**(`message`, `status`, `originalError`, `refusal?`): `QuasarSDKError`
 
-Defined in: [quasar-sdk/src/core/errors.ts:58](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L58)
+Defined in: [quasar-sdk/src/core/errors.ts:62](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L62)
 
 Creates the error.
 
@@ -89,9 +89,11 @@ The code, issues and further fields of the refusal, when the API named them.
 
 > `readonly` **code**: `string` \| `undefined`
 
-Defined in: [quasar-sdk/src/core/errors.ts:41](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L41)
+Defined in: [quasar-sdk/src/core/errors.ts:45](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L45)
 
-Stable code of the refusal, for example `invoice_not_found`; `undefined` when the API gave none.
+Stable code of the refusal, for example `invoice_not_found`; `undefined` when the API gave none. A 404 without one
+does not say that there is no such invoice: a proxy in front of Quasar answers so while it restarts, and an older
+Quasar to a route it does not have.
 
 ***
 
@@ -99,7 +101,7 @@ Stable code of the refusal, for example `invoice_not_found`; `undefined` when th
 
 > `readonly` **details**: `Record`\<`string`, `unknown`\> \| `undefined`
 
-Defined in: [quasar-sdk/src/core/errors.ts:47](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L47)
+Defined in: [quasar-sdk/src/core/errors.ts:51](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L51)
 
 Further fields of the refusal (for example `reason` of `payer_proof_invalid`).
 
@@ -109,7 +111,7 @@ Further fields of the refusal (for example `reason` of `payer_proof_invalid`).
 
 > `readonly` **issues**: [`QuasarRequestIssue`](?path=/docs/packages-quasar-sdk-server-interfaces-quasarrequestissue--docs)[] \| `undefined`
 
-Defined in: [quasar-sdk/src/core/errors.ts:44](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L44)
+Defined in: [quasar-sdk/src/core/errors.ts:48](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/core/errors.ts#L48)
 
 The fields of an invalid request and why each was refused (code `invalid_request`).
 

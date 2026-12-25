@@ -21,7 +21,7 @@ export interface QuasarConfig {
    * empty.
    */
   baseUrl?: string;
-  /** Request timeout in milliseconds. Defaults to `10000`. */
+  /** The time a call has, in milliseconds, with the repeat of a read that found the server not ready. Defaults to `10000`. */
   timeout?: number;
   /**
    * Your own receiving addresses, pinned in every payment link the SDK returns (`payUrl`, in the `#payout=` fragment):
