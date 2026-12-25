@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundPayer
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:97](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L97)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:102](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L102)
 
 An address a payment came from, one of several ([RefundQuestion.senders](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundquestion--docs#senders)).
 
@@ -14,7 +14,7 @@ An address a payment came from, one of several ([RefundQuestion.senders](?path=/
 
 > **address**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:99](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L99)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:104](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L104)
 
 The address, on the network of the payment.
 
@@ -24,7 +24,7 @@ The address, on the network of the payment.
 
 > `optional` **amount?**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:104](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L104)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:109](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L109)
 
 What it sent, in base units of the asset of the payment (`symbol` and `decimals` of the question). Left out where
 Quasar does not know what this address alone sent.
@@ -35,7 +35,7 @@ Quasar does not know what this address alone sent.
 
 > `optional` **contract?**: `true`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:109](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L109)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:114](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L114)
 
 A contract, such as a pool, a router or an exchange, that did not confirm the invoice as its payer: a refund sent
 back to it may be lost. Show it, and do not offer it: a buyer who pays with a smart wallet gives its address.

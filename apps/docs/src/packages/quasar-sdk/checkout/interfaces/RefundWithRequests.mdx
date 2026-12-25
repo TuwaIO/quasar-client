@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundWithRequests
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:59](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L59)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:64](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L64)
 
 A refund with the requests to a wallet to send it, for the calls that tell of them: those of the Quasar dashboard. The
 merchant API answers a `Refund` without them.
@@ -48,7 +48,7 @@ token that takes a fee on transfers more by that fee. Absent from an engine that
 
 > `optional` **askedInWallet?**: [`RefundAskedInWallet`](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundaskedinwallet--docs)[]
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:64](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L64)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:69](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L69)
 
 The requests nobody saw answered, the oldest first: the wallet may have sent the refund, or may still send it. A
 refund that is sent already has one too, while another request for it is open.

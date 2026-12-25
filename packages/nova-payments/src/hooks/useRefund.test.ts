@@ -944,15 +944,179 @@ describe('useRefund', () => {
       store.getState().reset();
     });
 
-    it('shows the transaction Quasar found for a request nobody saw answered', async () => {
-      const of = quasar();
-      wallet = merchantWallet();
-      const { flow } = await opened(of);
-      const requests = [{ id: 'askother', refundId: 'rf_1', txHash: '0xfound' }];
-      of.askWallet.mockRejectedValueOnce(of.refused('refund_asked_before', 409, { requests }));
-      expect(flow().foundTxKey).toBeNull();
-      await flow().send();
-      expect(flow()).toMatchObject({ problem: 'askedBefore', foundTxKey: '0xfound' });
+    // The money had left, Quasar had found the transfer, and one more press sent it again
+    describe('that found on the network what a wallet sent before', () => {
+      const FOUND = { txHash: '0xfound', from: '0x5a1e000000000000000000000000000000000b0b' };
+      /** A refund whose first press found the transfer of an earlier request, of the refund `refundId`. */
+      const found = async (refundId = 'rf_1', more: Parameters<typeof opened>[1] = {}, request: object = FOUND) => {
+        const of = quasar();
+        wallet = merchantWallet();
+        const asked = { id: 'askother', refundId, refundStatus: 'requested', ...request };
+        const refuse = of.refused('refund_asked_before', 409, { requests: [asked] });
+        const { askWallet } = of;
+        const answer = askWallet.getMockImplementation()!;
+        // As the engine does: refused while the window does not say that it knows of the request
+        askWallet.mockImplementation(async (id, params) => {
+          if (!params.seen.includes('askother')) throw refuse;
+          return answer(id, params);
+        });
+        const context = { of, ...(await opened(of, more)) };
+        expect(context.flow()).toMatchObject({ foundTxKey: null, foundFrom: null, recordFound: null });
+        await context.flow().send();
+        return context;
+      };
+
+      it('shows it, and asks no wallet however often the refund is sent', async () => {
+        const { adapter, flow } = await found();
+        for (let press = 0; press < 3; press++) {
+          expect(flow()).toMatchObject({
+            step: 'confirm',
+            problem: 'askedBefore',
+            foundTxKey: '0xfound',
+            foundFrom: FOUND.from,
+          });
+          await flow().send();
+        }
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      });
+
+      it('goes on saying so in a window that was closed and opened again, and without a wallet', async () => {
+        const { adapter, flow } = await found();
+        unmount();
+        wallet = null;
+        expect(flow()).toMatchObject({ step: 'connect', problem: null, foundTxKey: '0xfound' });
+        wallet = merchantWallet();
+        await flow().send();
+        expect(flow()).toMatchObject({ step: 'confirm', foundTxKey: '0xfound' });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      });
+
+      it('records it in one press, as the answer to that request and from the wallet it left', async () => {
+        const { of, adapter, store, flow } = await found();
+        await flow().recordFound!();
+        expect(of.submit.mock.calls).toEqual([['rf_1', { ...FOUND, requestId: 'askother' }]]);
+        expect(flow()).toMatchObject({
+          step: 'confirming',
+          txKey: '0xfound',
+          foundTxKey: null,
+          recordFound: null,
+          problem: null,
+        });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        store.getState().reset();
+      });
+
+      it('sends the refund once the merchant says that it was another payment', async () => {
+        const { of, adapter, store, flow } = await found();
+        flow().dismissFound();
+        expect(flow()).toMatchObject({ foundTxKey: null, recordFound: null });
+        await flow().send();
+        expect(of.askWallet.mock.lastCall?.[1].seen).toEqual(['askother']);
+        expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+        expect(of.submit).toHaveBeenCalledOnce();
+        store.getState().reset();
+      });
+
+      // An invoice refunded in parts, or a refund that was taken back: its money is not this refund's
+      it('records that of another refund for the one it was sent for, and reads this one again', async () => {
+        const { of, adapter, store, flow, get } = await found('rf_2');
+        get.mockResolvedValue({ ...(refund as object), askedInWallet: [] } as never);
+        of.submit.mockResolvedValueOnce({
+          ...(refund as object),
+          id: 'rf_2',
+          status: 'submitted',
+          txHash: '0xfound',
+          askedInWallet: [],
+        } as never);
+        await flow().recordFound!();
+        expect(of.submit.mock.calls).toEqual([['rf_2', { ...FOUND, requestId: 'askother' }]]);
+        expect(get).toHaveBeenCalledWith('rf_1');
+        // This one still waits: it is another part of the invoice
+        expect(flow()).toMatchObject({ step: 'confirm', txKey: null, foundTxKey: null, problem: null });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        store.getState().reset();
+      });
+
+      // Quasar refuses it for the one taken back, and gives it to the one that was asked for in its place
+      it('goes on with the refund it paid in the place of one that was taken back', async () => {
+        const { of, adapter, store, flow, get } = await found('rf_2');
+        of.submit.mockRejectedValueOnce(of.refused('refund_not_submittable', 409));
+        get.mockResolvedValue({
+          ...(refund as object),
+          status: 'submitted',
+          txHash: '0xfound',
+          askedInWallet: [],
+        } as never);
+        await flow().recordFound!();
+        expect(flow()).toMatchObject({ step: 'confirming', txKey: '0xfound', refusedTxKey: null, problem: null });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        store.getState().reset();
+      });
+
+      it.each(['rf_1', 'rf_2'])('says that the money left where Quasar does not take it for %s', async (refundId) => {
+        const { of, adapter, flow, get } = await found(refundId);
+        const askedInWallet =
+          refundId === 'rf_1' ? [{ id: 'askother', at: '2026-12-25T10:00:00.000Z', actor: 'u' }] : [];
+        get.mockResolvedValue({ ...(refund as object), askedInWallet } as never);
+        of.submit.mockRejectedValueOnce(of.refused('transaction_already_used', 409));
+        await flow().recordFound!();
+        expect(flow()).toMatchObject({ step: 'confirm', refusedTxKey: '0xfound' });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      });
+
+      it('keeps it while Quasar does not answer', async () => {
+        const { of, adapter, flow, get } = await found('rf_2');
+        of.submit.mockRejectedValueOnce(new Error('Failed to fetch'));
+        get.mockRejectedValueOnce(new Error('Failed to fetch'));
+        await flow().recordFound!();
+        expect(flow()).toMatchObject({ problem: 'unreachable', refusedTxKey: null, foundTxKey: '0xfound' });
+        await flow().send();
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      });
+
+      it('hands it over again after the connection broke, still without a wallet', async () => {
+        const { of, adapter, store, flow } = await found();
+        of.submit.mockRejectedValueOnce(new Error('Failed to fetch'));
+        await flow().recordFound!();
+        // As with a transaction this wallet sent: there is one thing to do, and it sends no money
+        expect(flow()).toMatchObject({ step: 'confirm', txKey: '0xfound', foundTxKey: null, refusedTxKey: null });
+        await flow().send();
+        expect(of.submit.mock.calls.map(([id, sent]) => [id, sent.txHash, sent.from])).toEqual([
+          ['rf_1', '0xfound', FOUND.from],
+          ['rf_1', '0xfound', FOUND.from],
+        ]);
+        expect(flow().step).toBe('confirming');
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        store.getState().reset();
+      });
+
+      // Its card would show the wallet connected now, which may have sent nothing
+      it('does not record it while Quasar does not say which wallet it left', async () => {
+        const { adapter, flow } = await found('rf_1', {}, { txHash: '0xfound' });
+        expect(flow()).toMatchObject({ foundTxKey: '0xfound', foundFrom: null, recordFound: null });
+        await flow().send();
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      });
+
+      it('keeps no address of a wallet in the browser', async () => {
+        const saved = new Map<string, string>();
+        const handOverStorage = {
+          getItem: (key: string) => saved.get(key) ?? null,
+          setItem: (key: string, value: string) => void saved.set(key, value),
+          removeItem: (key: string) => void saved.delete(key),
+        };
+        const { of, flow, store } = await found('rf_1', { handOverStorage } as never);
+        expect(flow().foundFrom).toBe(FOUND.from);
+        const nothingKept = () => expect([...saved.values()].join('\n')).not.toMatch(/0x5a1e|0xfound/i);
+        nothingKept();
+        of.submit.mockRejectedValueOnce(new Error('Failed to fetch'));
+        await flow().recordFound!();
+        nothingKept();
+        await flow().send();
+        expect(flow().step).toBe('confirming');
+        nothingKept();
+        store.getState().reset();
+      });
     });
 
     describe('of a request the refund came with, as from the card of its invoice', () => {
@@ -971,15 +1135,13 @@ describe('useRefund', () => {
         const of = quasar();
         wallet = merchantWallet();
         const { adapter, store, flow } = await continued(of);
-        const requests = [{ ...request, txHash: '0xfound' }];
+        const requests = [{ ...request, txHash: '0xfound', from: MERCHANT }];
         of.askWallet.mockRejectedValueOnce(of.refused('refund_asked_before', 409, { requests }));
         await flow().send();
         expect(of.askWallet.mock.lastCall?.[1].seen).toEqual([]);
         expect(flow()).toMatchObject({ problem: 'askedBefore', foundTxKey: '0xfound' });
-        expect(adapter.sendTransfer).not.toHaveBeenCalled();
         await flow().send();
-        expect(of.askWallet.mock.lastCall?.[1].seen).toEqual([request.id]);
-        expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
         store.getState().reset();
       });
 

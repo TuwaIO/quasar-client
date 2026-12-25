@@ -608,6 +608,10 @@ export const deLabels: NovaPaymentsLabels = {
     askedBeforeTitle: 'Prüfen Sie zuerst Ihr Wallet',
     askedBefore:
       'Ein Wallet wurde bereits gebeten, eine Erstattung für diese Rechnung zu senden, aber diese Seite weiß nicht, was daraus geworden ist. Wenn das Wallet die Erstattung gesendet hat, erfassen Sie die Transaktion. Wenn nicht, lehnen Sie dort noch offene Anfragen ab und senden Sie die Erstattung.',
+    foundTitle: 'Im Netzwerk wurde ein Transfer gefunden',
+    found:
+      'Ein Wallet wurde bereits gebeten, eine Erstattung für diese Rechnung zu senden, und das Netzwerk zeigt diesen Transfer: Das Geld wurde höchstwahrscheinlich schon gesendet. Erfassen Sie ihn, dann prüft Quasar ihn on-chain. Wenn Sie die Erstattung erneut senden, erhält der Käufer das Geld möglicherweise doppelt.',
+    foundOther: 'Ich habe es geprüft: Dieser Transfer ist eine andere Zahlung, keine Erstattung für diese Rechnung.',
     otherRequest:
       'In Ihrem oder einem anderen Wallet ist möglicherweise noch eine weitere Anfrage offen, eine Erstattung für diese Rechnung zu senden. Lehnen Sie sie dort ab: Wird auch sie bestätigt, erhält der Käufer das Geld möglicherweise doppelt.',
     notEnough: 'Nicht genug {symbol} auf {address}: Das Guthaben beträgt {balance}.',

@@ -574,6 +574,10 @@ export const defaultLabels: NovaPaymentsLabels = {
     askedBeforeTitle: 'Check your wallet first',
     askedBefore:
       'A wallet was already asked to send a refund for this invoice, and this page does not know what came of it. If the wallet sent the refund, record its transaction. If not, reject any request still open there and send the refund.',
+    foundTitle: 'A transfer was found on the network',
+    found:
+      'A wallet was asked before to send a refund for this invoice, and the network shows this transfer: the money has most likely left already. Record it, and Quasar checks it on-chain. If you send the refund again, the buyer may get the money twice.',
+    foundOther: 'I checked: this transfer is another payment, not a refund for this invoice.',
     otherRequest:
       'Another request to send a refund for this invoice may still be open in your wallet or another one. Reject it there: if it is confirmed too, the buyer may get the money twice.',
     notEnough: 'Not enough {symbol} on {address}: it holds {balance}.',

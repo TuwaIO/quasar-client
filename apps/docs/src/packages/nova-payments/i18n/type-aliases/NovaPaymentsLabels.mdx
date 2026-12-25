@@ -2486,6 +2486,25 @@ Heading when the merchant took the refund back before it was sent (default: `You
 
 Its value; `{amount}` (default: `≈ {amount} · from your wallet`)
 
+#### found
+
+> **found**: `string`
+
+That wallet did send it: Quasar found the transfer on the network, which may be of this refund or of another one of the
+invoice. Under it stand `record`, which records it at once, and `foundOther`.
+
+#### foundOther
+
+> **foundOther**: `string`
+
+The merchant's word that opens `sendRefund` again beside `found`.
+
+#### foundTitle
+
+> **foundTitle**: `string`
+
+The heading over `found`.
+
 #### from
 
 > **from**: `string`

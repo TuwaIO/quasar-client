@@ -1196,12 +1196,68 @@ describe('createRefundStore', () => {
       const before = { ...START, refund: refund('requested', { amountToSend: '10000000', askedInWallet: [] }) };
       const elsewhere = page(calls, browser(), before);
       const id = idOf(await ask(page(calls)));
-      const told = { id, refundId: 'ref_1', txHash: '0xfound', refundStatus: 'requested' };
+      // With the wallet that sent it: whoever records the transaction names that one, not the one connected now
+      const told = { id, refundId: 'ref_1', txHash: '0xfound', from: '0xanother', refundStatus: 'requested' };
       const found = { ...told, at: '2026-12-25T10:00:00.000Z', actor: 'u' };
       calls.askWallet.mockRejectedValueOnce(refused(409, 'refund_asked_before', { requests: [found, null, { id }] }));
       expect(await ask(elsewhere)).toEqual({ askedBefore: [told] });
       expect(elsewhere.getState().unansweredRequests()).toEqual([told]);
       expect(await elsewhere.getState().withdraw?.()).toBe(false);
+    });
+
+    it('names no wallet without the transaction it sent', async () => {
+      const { calls } = quasar();
+      const id = `ask${'1'.repeat(20)}`;
+      const named = { id, refundId: 'ref_1', from: '0xanother' };
+      calls.askWallet.mockRejectedValueOnce(refused(409, 'refund_asked_before', { requests: [named] }));
+      expect(await ask(page(calls))).toEqual({ askedBefore: [{ id, refundId: 'ref_1' }] });
+    });
+
+    // It left another device maybe, from the wallet of a colleague, and Quasar finds it again: only what the wallet of this
+    // page sent has no other record than the browser's
+    it.each([
+      ['the refund on the page', 'ref_1'],
+      ['another refund of the invoice', 'ref_2'],
+    ])('keeps no copy in the browser of a transaction Quasar found for %s', async (_, refundId) => {
+      const { calls } = quasar();
+      const storage = browser();
+      const store = page(calls, storage);
+      // The page knows of both: a transaction its wallet sent for either would be kept
+      store.getState().resume(refund('requested', { id: 'ref_2' }) as never, START.instructions);
+      store.getState().resume(refund('requested') as never, START.instructions);
+      const id = `ask${'1'.repeat(20)}`;
+      const named = { id, refundId, txHash: '0xF0und', from: '0xanother' };
+      calls.askWallet.mockRejectedValueOnce(refused(409, 'refund_asked_before', { requests: [named] }));
+      await ask(store);
+      const kept = () => storage.getItem('quasar-sdk:refundHandOvers') ?? '';
+      const sent = { txHash: '0xf0und', from: '0xanother', requestId: id };
+      calls.submit.mockImplementationOnce(async () => {
+        expect(kept()).not.toMatch(/0xf0und|0xanother/i);
+        throw new Error('Failed to fetch');
+      });
+      expect(await store.getState().submit(sent, refundId)).toBe(false);
+      expect(kept()).not.toMatch(/0xf0und|0xanother/i);
+
+      // The wallet of this page sent this one, and nobody else has its hash
+      calls.submit.mockRejectedValueOnce(new Error('Failed to fetch'));
+      await store.getState().submit({ txHash: '0x5e17', from: '0xmerchant' }, refundId);
+      expect(kept()).toMatch(/0x5e17/);
+      store.getState().reset();
+    });
+
+    // The merchant recorded what Quasar found: no page goes on warning of the request it answers
+    it('is over once its transaction is taken, also where Quasar tells of no requests with the answer', async () => {
+      const { calls } = quasar();
+      const store = page(calls);
+      const id = `ask${'1'.repeat(20)}`;
+      const named = { id, refundId: 'ref_1', txHash: '0xfound', from: '0xanother' };
+      calls.askWallet.mockRejectedValueOnce(refused(409, 'refund_asked_before', { requests: [named] }));
+      await ask(store);
+      calls.submit.mockResolvedValueOnce(refund('submitted', { txHash: '0xfound' }) as never);
+      expect(await store.getState().submit({ txHash: '0xfound', from: '0xanother', requestId: id })).toBe(true);
+      expect(calls.submit).toHaveBeenLastCalledWith('ref_1', { txHash: '0xfound', from: '0xanother', requestId: id });
+      expect(store.getState().unansweredRequests()).toEqual([]);
+      store.getState().reset();
     });
 
     // Its refund was taken back, and the wallet can still send it beside the one asked for in its place

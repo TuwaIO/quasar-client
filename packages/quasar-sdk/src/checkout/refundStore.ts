@@ -36,6 +36,11 @@ export interface UnansweredRefundRequest {
   /** A transaction Quasar found on the network that may be its answer: the refund left then, and asking again pays twice. */
   txHash?: string;
   /**
+   * The wallet that sent it, where Quasar says so: hand the transaction over with it ({@link RefundState.submit}). It is
+   * never kept in the browser.
+   */
+  from?: string;
+  /**
    * How that refund stands, where Quasar says it. One of another refund that still waits (`requested`) is in its place: the
    * merchant refunds the invoice in parts.
    */
@@ -351,7 +356,7 @@ export interface RefundStoreOptions {
   /**
    * Where a transaction the wallet sent is kept until Quasar has recorded or refused it, so that a page closed or reloaded meanwhile
    * hands it over instead of having the wallet send the refund again, and a request to the wallet until it is answered
-   * ({@link RefundState.walletAsked}). Defaults to the browser's `localStorage` (every tab of the browser: the refund
+   * ({@link RefundState.walletAsked}). One Quasar found on the network itself is not kept. Defaults to the browser's `localStorage` (every tab of the browser: the refund
    * window opened again in a new tab hands over a transaction the closed one sent); `null` keeps them in memory only.
    * Entries that are not such transactions or requests are skipped.
    */
@@ -614,9 +619,16 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 const namedRequestsOf = (error: unknown): UnansweredRefundRequest[] => {
   const { requests } = detailsOf(error);
   return (Array.isArray(requests) ? requests : []).flatMap((entry: Partial<UnansweredRefundRequest> | null) => {
-    const { id, refundId, txHash, refundStatus } = entry ?? {};
+    const { id, refundId, txHash, from, refundStatus } = entry ?? {};
     if (!isText(id) || !isText(refundId)) return [];
-    return [{ id, refundId, ...(isText(txHash) && { txHash }), ...(isText(refundStatus) && { refundStatus }) }];
+    return [
+      {
+        id,
+        refundId,
+        ...(isText(txHash) && { txHash, ...(isText(from) && { from }) }),
+        ...(isText(refundStatus) && { refundStatus }),
+      },
+    ];
   });
 };
 
@@ -801,6 +813,9 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
   // The requests Quasar named as it refused one: of a refund it tells only its own, and these may be of another one of the
   // invoice, or made since the page read this one
   const namedByQuasar = new Map<string, UnansweredRefundRequest & { invoiceId: string }>();
+  /** A transaction Quasar found on the network itself: it finds it again, so the browser keeps no copy. */
+  const isFoundByQuasar = (txHash: string) =>
+    [...namedByQuasar.values()].some((named) => named.txHash !== undefined && isSameHash(named.txHash, txHash));
   // A request Quasar did not answer: it may have written it down, so it is asked the same once more, and never as of
   // another one, of which it would warn the merchant who made it
   let unheard: { id: string; refundId: string; from: string; amount: string } | null = null;
@@ -850,6 +865,8 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       // answered was over as this browser kept it, and a transaction typed in may have answered any of them
       const any = requestId === undefined && !kept;
       forgetRequests((entry) => entry.refundId === refundId && (any || isTold(entry.id)));
+      // Its answer is on record now, also where Quasar tells of no requests with it
+      if (requestId !== undefined) namedByQuasar.delete(requestId);
       heardOf(taken);
       return taken;
     } catch (error) {
@@ -1264,7 +1281,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
           // before submitting so transient network/5xx/409 errors never lose the on-chain refund record.
           const target = knownRefunds.get(targetRefundId);
           const again = keptFor(targetRefundId);
-          if (target) {
+          if (target && !isFoundByQuasar(params.txHash)) {
             persistKept(targetRefundId, target.invoiceId, target.instructions, sentTransaction);
           }
           const { recorded, unheard } = await handOver(targetRefundId, params, again);
@@ -1286,7 +1303,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         const instructions = get().instructions;
         if (instructions) {
           rememberRefund(refund, instructions);
-          persistKept(refundId, refund.invoiceId, instructions, sentTransaction);
+          if (!isFoundByQuasar(params.txHash)) persistKept(refundId, refund.invoiceId, instructions, sentTransaction);
         }
         set({ phase: 'submitting', error: null, sentTransaction });
         try {
@@ -1339,10 +1356,11 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
         ];
         return all
           .filter(({ id }, place) => all.findIndex((other) => other.id === id) === place)
-          .map(({ id, refundId, txHash, refundStatus }) => ({
+          .map(({ id, refundId, txHash, from, refundStatus }) => ({
             id,
             refundId,
             ...(txHash !== undefined && { txHash }),
+            ...(from !== undefined && { from }),
             ...(refundStatus !== undefined && { refundStatus }),
           }));
       },

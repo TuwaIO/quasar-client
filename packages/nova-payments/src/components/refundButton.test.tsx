@@ -29,11 +29,12 @@ vi.mock('../hooks/useRefund', () => ({
 }));
 
 const { render, unmount } = await import('../testing/hookHarness');
-const { defaultLabels } = await import('../i18n');
+const { defaultLabels, formatLabel } = await import('../i18n');
 const fixture = await import('../testing/checkoutFixture');
-const { ChainLink, PrimaryButton, SecondaryButton, ScreenContent, ScreenError } = await import('./ScreenParts');
+const { ChainLink, CheckBox, PrimaryButton, SecondaryButton, ScreenContent, ScreenError } =
+  await import('./ScreenParts');
 const { RadioCards } = await import('./RadioCards');
-const { isSlow, refusalText, AmountStep, ConfirmStep, FailedStep, RefundButton, RefundDialog, RefundSteps } =
+const { isSlow, refusalText, AmountStep, ConfirmStep, FailedStep, FoundStep, RefundButton, RefundDialog, RefundSteps } =
   await import('./RefundButton');
 const { refundRateMoved } = await import('../utils/outcome');
 
@@ -61,6 +62,9 @@ const flowOf = (extra: Partial<RefundFlow> = {}): RefundFlow => ({
   goingBack: false,
   refusedTxKey: null,
   foundTxKey: null,
+  foundFrom: null,
+  recordFound: null,
+  dismissFound: vi.fn(),
   otherRequest: false,
   transfer: {
     family: 'eip155',
@@ -662,11 +666,92 @@ describe('RefundButton', () => {
     expect(textOf(tree)).toContain('Record refund');
   });
 
-  it('shows them the transaction Quasar found for that request', () => {
-    const tree = confirm(flowOf({ problem: 'askedBefore', foundTxKey: '0x41be00000000009a07' }));
-    expect(fixture.ofType(tree, ChainLink).map((link) => (link.props as Props).hash)).toContain('0x41be00000000009a07');
-    // Quasar saw it on the network, and nobody has said that it is this refund
-    expect(button(tree, ScreenContent).props.title).toBe(defaultLabels.refund.askedBeforeTitle);
+  // The money had left, the window showed the transaction, and its main button sent the refund once more
+  describe('with the transfer Quasar found for that request', () => {
+    const HASH = '0x41be00000000009a07';
+    const FROM = '0x5a1e000000000000000000000000000000000b0b';
+    const { refund: text } = defaultLabels;
+    const found = (extra: Partial<RefundFlow> = {}) =>
+      flowOf({ foundTxKey: HASH, foundFrom: FROM, recordFound: vi.fn(async () => undefined), ...extra });
+    const window = (flow: RefundFlow, more: object = {}) =>
+      render(RefundSteps, { flow, labels: defaultLabels, locale: 'en', close: vi.fn(), ...more });
+    const screen = (flow: RefundFlow, more: object = {}) =>
+      render(FoundStep, { flow, labels: defaultLabels, values: { network: 'Base', wallet: 'MetaMask' }, ...more });
+    const press = (tree: unknown, type: unknown) => (button(tree, type).props.onClick as () => void)();
+
+    it.each(['confirm', 'connect'] as const)('stands in place of the step "%s"', (step) => {
+      const onRecord = vi.fn();
+      const [shown] = fixture.ofType(window(found({ step }), { onRecord }), FoundStep);
+      expect((shown.props as Props).onRecord).toBe(onRecord);
+      unmount();
+      expect(fixture.ofType(window(flowOf({ step })), FoundStep)).toHaveLength(0);
+      unmount();
+      // Handed over, and not recorded yet: that step hands the same transaction over again
+      expect(fixture.ofType(window(flowOf({ step, txKey: HASH })), FoundStep)).toHaveLength(0);
+    });
+
+    it('records it with the main button, and asks no wallet', () => {
+      const flow = found({ problem: 'askedBefore' });
+      const tree = screen(flow);
+      expect(button(tree, PrimaryButton).props.children).toBe(text.record);
+      expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(1);
+      press(tree, PrimaryButton);
+      expect(flow.recordFound).toHaveBeenCalledOnce();
+      expect(flow.send).not.toHaveBeenCalled();
+      expect(textOf(tree)).toContain(text.found);
+      expect(fixture.ofType(tree, ChainLink).map((link) => (link.props as Props).hash)).toEqual([HASH, FROM]);
+    });
+
+    it('sends the refund quietly, and only on the word that it was another payment', () => {
+      const flow = found();
+      const quiet = () => button(screen(flow), SecondaryButton).props;
+      expect(quiet()).toMatchObject({ children: text.sendRefund, disabled: true });
+      expect(textOf(screen(flow))).toContain(text.foundOther);
+      const tick = (checked: boolean) =>
+        (button(screen(flow), CheckBox).props.onChange as (event: object) => void)({ target: { checked } });
+      tick(true);
+      expect(quiet().disabled).toBe(false);
+      tick(false);
+      expect(quiet().disabled).toBe(true);
+      tick(true);
+      (quiet().onClick as () => void)();
+      expect(flow.dismissFound).toHaveBeenCalledBefore(flow.send as never);
+      expect(flow.send).toHaveBeenCalledOnce();
+      expect(flow.recordFound).not.toHaveBeenCalled();
+    });
+
+    it('goes on to connect a wallet where none is', () => {
+      const flow = found({ step: 'connect', wallet: null });
+      (button(screen(flow), CheckBox).props.onChange as (event: object) => void)({ target: { checked: true } });
+      press(screen(flow), SecondaryButton);
+      expect(flow.dismissFound).toHaveBeenCalledOnce();
+      expect(flow.send).not.toHaveBeenCalled();
+    });
+
+    it('has the merchant record it by hand while nobody says which wallet it left', () => {
+      const onRecord = vi.fn();
+      const flow = found({ foundFrom: null, recordFound: null });
+      press(screen(flow, { onRecord }), PrimaryButton);
+      expect(onRecord).toHaveBeenCalledWith();
+      unmount();
+      expect(fixture.ofType(screen(flow), PrimaryButton)).toHaveLength(0);
+    });
+
+    it('is busy while it records, with nothing else to press, and says when Quasar does not answer', () => {
+      const busy = screen(found({ sending: true }));
+      expect(button(busy, PrimaryButton).props.busy).toBe(true);
+      expect(button(busy, SecondaryButton).props.disabled).toBe(true);
+      expect(button(busy, CheckBox).props.disabled).toBe(true);
+      unmount();
+      // Ticked before the press, too
+      (button(screen(found()), CheckBox).props.onChange as (event: object) => void)({ target: { checked: true } });
+      expect(button(screen(found({ sending: true })), SecondaryButton).props.disabled).toBe(true);
+      unmount();
+      expect(textOf(screen(found({ problem: 'unreachable' })))).toContain(text.unreachable);
+      unmount();
+      const asked = formatLabel(defaultLabels.walletPrompt.stillWaiting, { wallet: 'MetaMask' });
+      expect(textOf(screen(found({ problem: 'stillInWallet' })))).toContain(asked);
+    });
   });
 
   // The other one stands in a phone still: confirmed there after this refund went out, it pays the buyer twice

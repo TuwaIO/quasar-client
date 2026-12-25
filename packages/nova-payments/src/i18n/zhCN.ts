@@ -533,6 +533,10 @@ export const zhCNLabels: NovaPaymentsLabels = {
     askedBeforeTitle: '请先查看钱包',
     askedBefore:
       '已有钱包收到发送此发票退款的请求，但本页面不知道结果如何。如果钱包已发送退款，请登记其交易。如果没有，请在钱包中拒绝仍在等待的请求，然后发送退款。',
+    foundTitle: '在网络上找到一笔转账',
+    found:
+      '之前已有钱包收到发送此发票退款的请求，而网络上显示了这笔转账：款项很可能已经转出。请登记它，Quasar 会在链上核实。如果再次发送退款，买方可能会收到两次款项。',
+    foundOther: '我已核实：这笔转账是另一笔付款，不是此发票的退款。',
     otherRequest:
       '您的钱包或其他钱包中可能还有另一个发送此发票退款的请求在等待。请在该钱包中拒绝它：如果它也被确认，买方可能会收到两次款项。',
     notEnough: '{address} 上的 {symbol} 不足：余额为 {balance}。',

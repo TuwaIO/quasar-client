@@ -10,6 +10,17 @@ A request to a wallet to send a refund that nobody saw answered ([RefundState.un
 
 ## Properties
 
+### from?
+
+> `optional` **from?**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:42](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L42)
+
+The wallet that sent it, where Quasar says so: hand the transaction over with it ([RefundState.submit](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstate--docs#submit)). It is
+never kept in the browser.
+
+***
+
 ### id
 
 > **id**: `string`
@@ -34,7 +45,7 @@ The refund it was asked to send.
 
 > `optional` **refundStatus?**: `"requested"` \| `"submitted"` \| `"confirmed"` \| `"failed"` \| `"withdrawn"`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:42](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L42)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:47](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L47)
 
 How that refund stands, where Quasar says it. One of another refund that still waits (`requested`) is in its place: the
 merchant refunds the invoice in parts.

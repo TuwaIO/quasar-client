@@ -593,6 +593,10 @@ export const itLabels: NovaPaymentsLabels = {
     askedBeforeTitle: 'Controlla prima il wallet',
     askedBefore:
       "A un wallet è già stato chiesto di inviare un rimborso per questa fattura, ma questa pagina non sa com'è andata a finire. Se il wallet ha inviato il rimborso, registra la transazione. In caso contrario, rifiuta lì le richieste ancora aperte e invia il rimborso.",
+    foundTitle: 'Trovato un trasferimento sulla rete',
+    found:
+      "A un wallet è già stato chiesto di inviare un rimborso per questa fattura, e la rete mostra questo trasferimento: molto probabilmente il denaro è già partito. Registralo e Quasar lo verificherà on-chain. Se invii di nuovo il rimborso, l'acquirente potrebbe ricevere il denaro due volte.",
+    foundOther: 'Ho verificato: questo trasferimento è un altro pagamento, non un rimborso per questa fattura.',
     otherRequest:
       "Nel tuo wallet o in un altro potrebbe essere ancora aperta un'altra richiesta di inviare un rimborso per questa fattura. Rifiutala lì: se viene confermata anche quella, l'acquirente potrebbe ricevere il denaro due volte.",
     notEnough: '{symbol} insufficienti su {address}: contiene {balance}.',

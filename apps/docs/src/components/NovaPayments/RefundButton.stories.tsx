@@ -31,6 +31,8 @@ interface RefundSimulation {
   moved?: boolean;
   /** A tab that is gone asked its wallet to send this refund, and nobody knows what came of it. */
   asked?: boolean;
+  /** The same, and Quasar finds on the network what that wallet sent. */
+  found?: boolean;
   /**
    * What Quasar asks about before it prepares a refund: a contract that sent the payment, the several addresses it came
    * from, or an address a list names.
@@ -115,6 +117,14 @@ const requestOfClosedTab = () => {
   };
 };
 
+/** What Quasar found on the network for the request of the closed tab: its wallet sent the refund, and nobody saw it. */
+const SENT_BY_CLOSED_TAB = {
+  id: 'ask_closed_tab',
+  txHash: `0x${'5e'.repeat(32)}`,
+  from: '0x4B20993Bc481177ec7E8f571ceCaE8A9e22C02db',
+  refundStatus: 'requested',
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A refund store on a simulated Quasar: a moment per call, the refund confirmed or failed two seconds after it is sent. */
@@ -124,6 +134,7 @@ function simulatedRefundStore({
   outcome = 'confirmed',
   moved = false,
   asked = false,
+  found = false,
   asks,
 }: RefundSimulation) {
   const payment = PAYMENT[chain];
@@ -224,6 +235,18 @@ function simulatedRefundStore({
       }
       return refund;
     },
+    // Told of each request to a wallet, Quasar looks at the network for the one nobody saw answered
+    ...(found && {
+      askWallet: async (refundId, { id, seen }) => {
+        action('askWallet')(refundId, seen);
+        await wait(300);
+        if (!seen.includes(SENT_BY_CLOSED_TAB.id)) {
+          return refused('refund_asked_before', 409, { requests: [{ ...SENT_BY_CLOSED_TAB, refundId }] });
+        }
+        const askedInWallet = [{ id, at: new Date().toISOString(), actor: 'you' }];
+        return { ...refund, askedInWallet, amountToSend: refund.cryptoAmount };
+      },
+    }),
     withdraw: async (refundId) => {
       action('withdraw')(refundId);
       await wait(400);
@@ -245,10 +268,10 @@ function SimulatedRefund({
   connection,
   ...simulation
 }: StoryProps) {
-  const { chain, payer, outcome, moved, asked, asks } = simulation;
+  const { chain, payer, outcome, moved, asked, found, asks } = simulation;
   const store = useMemo(
-    () => simulatedRefundStore({ chain, payer, outcome, moved, asked, asks }),
-    [chain, payer, outcome, moved, asked, asks],
+    () => simulatedRefundStore({ chain, payer, outcome, moved, asked, found, asks }),
+    [chain, payer, outcome, moved, asked, found, asks],
   );
   const [open, setOpen] = useState(true);
   const props = {
@@ -516,6 +539,41 @@ export const OtherRequestOpen: Story = {
     await userEvent.click(page.getByRole('button', { name: 'Send refund' }));
     await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
     await expect(page.getByText(/^Another request to send a refund for this invoice may still be open/)).toBeVisible();
+  },
+};
+
+/**
+ * The wallet of the closed tab did send the refund, and Quasar found the transfer on the network: the button records it with
+ * one press, and the refund is not sent again.
+ */
+export const FoundOnNetwork: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, found: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByRole('heading', { name: 'A transfer was found on the network' })).toBeVisible();
+    const [main, quiet] = page.getAllByRole('button', { name: /^(Record|Send) refund$/ });
+    await expect(main).toHaveAccessibleName('Record refund');
+    await expect(main).toBeEnabled();
+    await expect(quiet).toBeDisabled();
+    await userEvent.click(main);
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
+    await expect(page.queryByText(/^Another request to send a refund/)).toBeNull();
+  },
+};
+
+/** The transfer was another payment: once the merchant says so, the refund is sent from their wallet. */
+export const FoundAnotherPayment: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, found: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await page.findByRole('heading', { name: 'A transfer was found on the network' });
+    await userEvent.click(page.getByRole('checkbox', { name: /^I checked: this transfer is another payment/ }));
+    const send = page.getByRole('button', { name: 'Send refund' });
+    await expect(send).toBeEnabled();
+    await userEvent.click(send);
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
   },
 };
 

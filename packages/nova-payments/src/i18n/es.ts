@@ -589,6 +589,10 @@ export const esLabels: NovaPaymentsLabels = {
     askedBeforeTitle: 'Comprueba primero tu billetera',
     askedBefore:
       'Ya se pidió a una billetera que enviara un reembolso de esta factura, pero esta página no sabe qué pasó. Si la billetera envió el reembolso, registra la transacción. Si no, rechaza allí las solicitudes que sigan abiertas y envía el reembolso.',
+    foundTitle: 'Se encontró una transferencia en la red',
+    found:
+      'Ya se pidió a una billetera que enviara un reembolso de esta factura, y la red muestra esta transferencia: lo más probable es que el dinero ya haya salido. Regístrala y Quasar la verificará en la cadena. Si envías el reembolso de nuevo, el comprador puede recibir el dinero dos veces.',
+    foundOther: 'Lo he comprobado: esta transferencia es otro pago, no un reembolso de esta factura.',
     otherRequest:
       'En tu billetera o en otra puede seguir abierta otra solicitud de enviar un reembolso de esta factura. Recházala allí: si también se confirma, el comprador puede recibir el dinero dos veces.',
     notEnough: 'No hay suficiente {symbol} en {address}: tiene {balance}.',

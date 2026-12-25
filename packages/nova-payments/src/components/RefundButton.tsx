@@ -328,6 +328,11 @@ export function RefundSteps({
     );
   }
 
+  // Before a wallet is asked, or connected for it: what an earlier request sent is on the network
+  if (flow.foundTxKey && (flow.step === 'connect' || flow.step === 'confirm')) {
+    return <FoundStep key={flow.foundTxKey} flow={flow} labels={labels} values={values} onRecord={onRecord} />;
+  }
+
   switch (flow.step) {
     case 'amount':
       return (
@@ -1160,6 +1165,73 @@ function stackedValue(value: ReactNode, note?: string | null) {
   );
 }
 
+/**
+ * A transfer that an earlier request to a wallet sent, found by Quasar on the network: the money has most likely left. The
+ * button records it. To send the refund once more takes the word of the merchant that it was another payment.
+ *
+ * @internal
+ */
+export function FoundStep({
+  flow,
+  labels,
+  values,
+  onRecord,
+}: {
+  flow: RefundFlow;
+  labels: NovaPaymentsLabels;
+  values: Record<string, string>;
+  onRecord?: RefundDialogProps['onRecord'];
+}) {
+  const text = labels.refund;
+  const [other, setOther] = useState(false);
+  // Without the wallet it left, the app has the merchant record it by hand
+  const record = flow.recordFound ?? (onRecord && (() => onRecord()));
+  return (
+    <>
+      <ScreenContent title={text.foundTitle}>
+        <DetailsCard>
+          <DetailRow name={text.transaction}>
+            <ChainLink hash={flow.foundTxKey!} explorerUrl={flow.transactionUrl(flow.foundTxKey!)} labels={labels} />
+          </DetailRow>
+          <DetailRow name={text.network}>{values.network}</DetailRow>
+          {flow.foundFrom && (
+            <DetailRow name={text.from}>
+              <ChainLink hash={flow.foundFrom} explorerUrl={flow.addressUrl(flow.foundFrom)} labels={labels} address />
+            </DetailRow>
+          )}
+        </DetailsCard>
+        <Caution>{text.found}</Caution>
+        {flow.problem === 'unreachable' && <ScreenError>{text.unreachable}</ScreenError>}
+        {flow.problem === 'stillInWallet' && (
+          <ScreenError>{formatLabel(labels.walletPrompt.stillWaiting, values)}</ScreenError>
+        )}
+      </ScreenContent>
+      <ScreenFooter>
+        {record && (
+          <PrimaryButton busy={flow.sending} disabled={flow.goingBack} onClick={() => void record()}>
+            {text.record}
+          </PrimaryButton>
+        )}
+        <label className="novapay:flex novapay:cursor-pointer novapay:items-start novapay:gap-2.5 novapay:py-1 novapay:text-left novapay:text-xs">
+          <CheckBox checked={other} disabled={flow.sending} onChange={(event) => setOther(event.target.checked)} />
+          <span>{text.foundOther}</span>
+        </label>
+        <SecondaryButton
+          disabled={!other || flow.sending || flow.goingBack}
+          onClick={() => {
+            flow.dismissFound();
+            // Without a wallet the step that connects one comes next
+            if (flow.wallet) void flow.send();
+          }}
+        >
+          {text.sendRefund}
+        </SecondaryButton>
+        {backAction(flow, text)}
+      </ScreenFooter>
+    </>
+  );
+}
+
 // What stands under the address a refund goes to. One the merchant named is theirs to check, and nothing stands under one
 // this page was told nothing of: "the payer" there read as a check nobody made
 const WHOSE_ADDRESS = { named: 'theNamed', sender: 'theSender', payer: 'thePayer' } as const;
@@ -1210,7 +1282,7 @@ export function ConfirmStep({
   const problemTitle = flow.problem === 'askedBefore' ? text.askedBeforeTitle : text.notSent;
   // The wallet sent it and Quasar has not recorded it yet: hand the same transaction over again
   const handOver = Boolean(flow.txKey);
-  const sent = flow.txKey ?? flow.refusedTxKey ?? flow.foundTxKey;
+  const sent = flow.txKey ?? flow.refusedTxKey;
   return (
     <>
       {/* A window that holds the transaction its wallet sent says so, wherever it was opened: in another tab the refund

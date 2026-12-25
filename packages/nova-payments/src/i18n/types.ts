@@ -1247,6 +1247,15 @@ export type NovaPaymentsLabels = {
     askedBeforeTitle: string;
     /** A wallet was asked by a tab that is gone, and nobody knows what came of it: under it stand `sendRefund` and `record`. */
     askedBefore: string;
+    /** The heading over `found`. */
+    foundTitle: string;
+    /**
+     * That wallet did send it: Quasar found the transfer on the network, which may be of this refund or of another one of the
+     * invoice. Under it stand `record`, which records it at once, and `foundOther`.
+     */
+    found: string;
+    /** The merchant's word that opens `sendRefund` again beside `found`. */
+    foundOther: string;
     /**
      * On the refund that is on its way or done: a wallet was asked before to send one for the same invoice, nobody saw it
      * answer, and that request may be open still.

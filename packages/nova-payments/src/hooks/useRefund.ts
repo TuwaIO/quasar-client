@@ -9,6 +9,7 @@ import type {
   RefundState,
   RefundStore,
   RefundSubmission,
+  UnansweredRefundRequest,
 } from '@tuwaio/quasar-sdk/checkout';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
@@ -86,7 +87,8 @@ const askedWithParams = new WeakMap<RefundStore, string>();
 // A send, or the way back to what to refund: one of the two at a time
 const underWay = new WeakMap<RefundStore, { settled: Promise<void>; back: boolean }>();
 
-// The unanswered requests to a wallet that the merchant was told of. Kept with the store too, whatever the window does
+// The unanswered requests to a wallet that the merchant was told of; one whose transfer Quasar found counts once they said
+// that it was another payment. Kept with the store too, whatever the window does
 const knownRequests = new WeakMap<RefundStore, Set<string>>();
 const knownRequestsOf = (store: RefundStore) => {
   const known = knownRequests.get(store) ?? new Set<string>();
@@ -171,10 +173,22 @@ export interface RefundFlow {
    */
   refusedTxKey: string | null;
   /**
-   * With the problem `askedBefore`, a transaction Quasar found on the network that may be the answer to that request, else
-   * `null`: the refund left the wallet then, and sending it again pays the buyer twice.
+   * A transfer Quasar found on the network for a request to a wallet that nobody saw answered, for this refund or another
+   * one of its invoice; else `null`. The money has most likely left, so {@link RefundFlow.send} asks no wallet while it is
+   * here: offer to record it ({@link RefundFlow.recordFound}), and to send the refund only once the merchant says that it
+   * was another payment ({@link RefundFlow.dismissFound}).
    */
   foundTxKey: string | null;
+  /** The wallet that sent {@link RefundFlow.foundTxKey}, which may not be the one connected now; `null` when unknown. */
+  foundFrom: string | null;
+  /**
+   * Hands {@link RefundFlow.foundTxKey} to Quasar as the answer to that request, for the refund it was asked to send:
+   * Quasar checks it on the network. No wallet is asked. `null` without such a transfer, or while Quasar does not say which
+   * wallet it left: have the merchant record it by hand then.
+   */
+  recordFound: (() => Promise<void>) | null;
+  /** Says that {@link RefundFlow.foundTxKey} is another payment: the next {@link RefundFlow.send} asks the wallet. */
+  dismissFound: () => void;
   /**
    * Whether another request to a wallet, for this refund or another one of its invoice, is still unanswered while this
    * refund is on its way or confirmed: have the merchant refuse that one in the wallet, or the buyer may be paid twice. Not
@@ -228,7 +242,8 @@ export interface RefundFlow {
  * store follow it until Quasar confirms it and issues the credit note, where one comes. A transaction the wallet sent
  * is handed over again on the next {@link RefundFlow.send}, never sent twice. Before the wallet is asked Quasar is told of
  * the request, or the refund read again where the store has no call for that (`askWallet`), and nothing goes out when it no
- * longer waits or Quasar does not answer. With the app's Pulsar store
+ * longer waits or Quasar does not answer, or while the network shows a transfer that an earlier request sent. With the
+ * app's Pulsar store
  * (`pulsar` of `NovaPaymentsProvider`) and an adapter that describes its transactions, the refund is also tracked by
  * Pulsar, and Nova Transactions shows its toast.
  *
@@ -357,6 +372,10 @@ export function useRefund({
     }
   };
 
+  const unanswered = () => store.getState().unansweredRequests();
+  /** The request whose transfer the network shows, until the merchant says what it was. */
+  const foundRequest = () => unanswered().find(({ id, txHash }) => txHash && !knownRequestsOf(store).has(id)) ?? null;
+
   const submit = async (sent: RefundSubmission, refundId: string | undefined) => {
     const taken = await store.getState().submit(sent, refundId);
     const { refund, sentTransaction } = store.getState();
@@ -370,6 +389,8 @@ export function useRefund({
     // Quasar did not record the transaction the wallet sent: hand it over again under the wallet that sent it, never send a
     // second one, even when no wallet is connected in this tab
     if (state.sentTransaction) return submit(state.sentTransaction, state.refund?.id);
+    // Whoever calls this, a button or an app of its own: the money that left is not sent again
+    if (foundRequest()) return setProblem('askedBefore');
     if (!transfer) return setProblem('noRecipient');
     if (!wallet || !adapter) return setProblem('unsupported');
     const needed = BigInt(transfer.amount) + (transfer.token === 'native' && fee ? fee.amount : 0n);
@@ -399,8 +420,8 @@ export function useRefund({
     // A wallet was asked by a tab that is gone, and its hash with it if the merchant confirmed it later, or it never answered
     // this one. Only they can see in the wallet what became of it: they are told once, and the next press sends the refund
     const known = knownRequestsOf(store);
-    const lookFirst = (strange: { id: string }[]) => {
-      for (const request of strange) known.add(request.id);
+    const lookFirst = (strange: UnansweredRefundRequest[]) => {
+      for (const { id, txHash } of strange) if (!txHash) known.add(id);
       setProblem('askedBefore');
     };
     // Quasar tells of those it knows as it is asked, each with the transaction it finds for it on the network then: the
@@ -455,6 +476,23 @@ export function useRefund({
     }
   };
 
+  const recordOnce = async () => {
+    const request = foundRequest();
+    if (!request?.txHash || !request.from) return;
+    setProblem(null);
+    setRefused(null);
+    const shown = store.getState().refund?.id;
+    const sent = { txHash: request.txHash, from: request.from, requestId: request.id };
+    if (request.refundId === shown) return submit(sent, shown);
+    // Sent for another refund of the invoice, which it pays, or this one if it was asked for in its place: Quasar says which
+    const taken = await store.getState().submit(sent, request.refundId);
+    const answers = await store.getState().recheck();
+    const { refund, phase, error } = store.getState();
+    if (taken || !shown || refund?.id !== shown || phase !== 'awaitingTransfer') return;
+    if (answers || (error && error.code !== 'request_failed')) setRefused({ refundId: shown, txHash: request.txHash });
+    else setProblem('unreachable');
+  };
+
   const alone = async (run: () => Promise<unknown>, { back }: { back: boolean }) => {
     // A double click, or a press after the window was opened again or in another tab, must not ask the wallet for a second
     // transfer: the merchant could confirm both, and the buyer is refunded twice. Nor may the wallet be asked to send a
@@ -486,7 +524,7 @@ export function useRefund({
   const asksAmount = !params && !state.refund?.unmatchedTransfer && state.refund?.mode !== 'excess';
   const refundId = state.refund?.id;
   const refusedTxKey = refused && refused.refundId === refundId ? refused.txHash : null;
-  const unanswered = () => store.getState().unansweredRequests();
+  const found = txKey ? null : foundRequest();
   const mayBeSent = () => unanswered().some((request) => request.refundId === refundId);
   const back =
     withdraw && state.phase === 'awaitingTransfer' && asksAmount && !txKey && !refusedTxKey && !sending && !mayBeSent()
@@ -530,7 +568,16 @@ export function useRefund({
     problem: problem ?? (state.instructions && !transfer ? 'noRecipient' : null),
     txKey,
     refusedTxKey,
-    foundTxKey: problem === 'askedBefore' ? (unanswered().find(({ txHash }) => txHash)?.txHash ?? null) : null,
+    foundTxKey: found?.txHash ?? null,
+    foundFrom: found?.from ?? null,
+    recordFound: found?.from ? () => alone(recordOnce, { back: false }) : null,
+    dismissFound: () => {
+      const request = foundRequest();
+      if (!request) return;
+      knownRequestsOf(store).add(request.id);
+      setProblem(null);
+      rerender((count) => count + 1);
+    },
     otherRequest:
       (state.phase === 'confirming' || state.phase === 'confirmed') &&
       unanswered().some((request) => request.refundId === refundId || request.refundStatus !== 'requested'),
