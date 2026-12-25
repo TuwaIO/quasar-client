@@ -1539,6 +1539,11 @@ describe('createRefundStore', () => {
           expect(JSON.parse(storage.items.get(KEY)!)).toMatchObject([{ id, refundId: 'ref_1' }]);
           const next = page(old, storage);
           expect(await ask(next)).toEqual({ askedBefore: [{ id, refundId: 'ref_1' }] });
+          // The merchant looked: the wallet is asked with the next press, and declines
+          const again = await ask(next, [id]);
+          if (!again || !('answered' in again)) throw new Error('The wallet was to be asked');
+          expect(again.id).not.toBe(id);
+          again.answered();
           expect(await store.getState().submit({ txHash: '0xsent', from: WALLET, requestId: id })).toBe(true);
           expect(strict).toHaveBeenLastCalledWith('ref_1', { txHash: '0xsent', from: WALLET });
           expect(storage.items.has(KEY)).toBe(false);

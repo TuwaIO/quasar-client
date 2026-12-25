@@ -403,10 +403,13 @@ export function useRefund({
       for (const request of strange) known.add(request.id);
       setProblem('askedBefore');
     };
+    // Quasar tells of those it knows as it is asked, each with the transaction it finds for it on the network then: the
+    // window says by itself only what this browser alone knows of
+    const told = askWallet ? store.getState().refund?.askedInWallet : undefined;
     const strange = store
       .getState()
       .unansweredRequests()
-      .filter((request) => !known.has(request.id));
+      .filter(({ id }) => !known.has(id) && !told?.some((request) => request.id === id));
     if (strange.length > 0) return lookFirst(strange);
     let asked: AskedWallet | undefined;
     try {

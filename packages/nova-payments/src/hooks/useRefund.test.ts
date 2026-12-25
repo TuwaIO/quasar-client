@@ -955,6 +955,79 @@ describe('useRefund', () => {
       expect(flow()).toMatchObject({ problem: 'askedBefore', foundTxKey: '0xfound' });
     });
 
+    describe('of a request the refund came with, as from the card of its invoice', () => {
+      const request = { id: 'askfirst', refundId: 'rf_1' };
+      const continued = async (of: ReturnType<typeof quasar>) => {
+        const context = setup(of);
+        const askedInWallet = [{ id: request.id, at: '2026-12-25T10:00:00.000Z', actor: 'u' }];
+        context.store.getState().resume({ ...(refund as object), askedInWallet } as never, instructions as never);
+        context.flow();
+        await tick();
+        return context;
+      };
+
+      // Told by the window itself, the merchant never learnt that the money had left: Quasar looks at the network as it is asked
+      it('shows the transaction found for it before the wallet is asked again', async () => {
+        const of = quasar();
+        wallet = merchantWallet();
+        const { adapter, store, flow } = await continued(of);
+        const requests = [{ ...request, txHash: '0xfound' }];
+        of.askWallet.mockRejectedValueOnce(of.refused('refund_asked_before', 409, { requests }));
+        await flow().send();
+        expect(of.askWallet.mock.lastCall?.[1].seen).toEqual([]);
+        expect(flow()).toMatchObject({ problem: 'askedBefore', foundTxKey: '0xfound' });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        await flow().send();
+        expect(of.askWallet.mock.lastCall?.[1].seen).toEqual([request.id]);
+        expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+        store.getState().reset();
+      });
+
+      it('has nobody look into the wallet once it was answered', async () => {
+        const of = quasar();
+        wallet = merchantWallet();
+        const { adapter, store, flow } = await continued(of);
+        await flow().send();
+        expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+        expect(flow().step).toBe('confirming');
+        store.getState().reset();
+      });
+
+      it('still says so where Quasar went back to a release without such requests', async () => {
+        const of = quasar();
+        wallet = merchantWallet();
+        const { adapter, store, flow } = await continued(of);
+        of.askWallet.mockRejectedValue(of.refused('not_found', 404));
+        await flow().send();
+        expect(flow().problem).toBe('askedBefore');
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        // Told once, the merchant sends it with the next press
+        await flow().send();
+        expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+        store.getState().reset();
+      });
+    });
+
+    // Made by an earlier release of the window, which told nobody
+    it('has the merchant look into the wallet for a request this browser alone knows of', async () => {
+      const kept = { id: 'mfa1b2c3', refundId: 'rf_1', invoiceId: 'inv_1', at: Date.now() };
+      const entries = new Map([['quasar-sdk:refundRequests', JSON.stringify([kept])]]);
+      const handOverStorage = {
+        getItem: (key: string) => entries.get(key) ?? null,
+        setItem: (key: string, value: string) => void entries.set(key, value),
+        removeItem: (key: string) => void entries.delete(key),
+      };
+      const of = quasar();
+      wallet = merchantWallet();
+      const { adapter, store, flow } = await opened(of, { handOverStorage });
+      await flow().send();
+      expect(flow().problem).toBe('askedBefore');
+      expect(adapter.sendTransfer).not.toHaveBeenCalled();
+      await flow().send();
+      expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+      store.getState().reset();
+    });
+
     it('tells Quasar that the wallet declined, and not of a wallet that failed without a reason', async () => {
       const of = quasar();
       wallet = merchantWallet();

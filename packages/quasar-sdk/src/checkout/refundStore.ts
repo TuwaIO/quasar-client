@@ -1226,11 +1226,13 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
                 if (askedBefore.length > 0) return { askedBefore };
               }
               if (unknownCall) {
-                // As without the call: Quasar says nothing of the refund, and only this browser knows of the request
+                // As without the call: Quasar says nothing of the refund, and only this browser knows of the request. What
+                // Quasar said of it as the page was opened, before it went back to a release without such requests, counts too
+                const before = get().unansweredRequests();
                 if (!(await get().recheck()) || !held()) return null;
-                const strange = get()
-                  .unansweredRequests()
-                  .filter((request) => !seen.includes(request.id));
+                const after = get().unansweredRequests();
+                const gone = before.filter(({ id }) => !after.some((other) => other.id === id));
+                const strange = [...gone, ...after].filter(({ id }) => !seen.includes(id));
                 return strange.length > 0 ? { askedBefore: strange } : get().walletAsked();
               }
               const now = refundOf(error);
