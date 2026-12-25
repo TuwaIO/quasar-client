@@ -1011,9 +1011,59 @@ describe('useRefund', () => {
         flow().dismissFound();
         expect(flow()).toMatchObject({ foundTxKey: null, recordFound: null });
         await flow().send();
-        expect(of.askWallet.mock.lastCall?.[1].seen).toEqual(['askother']);
+        // Quasar would go on finding it, and minutes later say that the buyer was paid twice
+        const [[, first], [, last]] = of.askWallet.mock.calls;
+        expect(first).not.toHaveProperty('dismissed');
+        expect(last).toMatchObject({ seen: ['askother'], dismissed: ['0xfound'] });
         expect(adapter.sendTransfer).toHaveBeenCalledOnce();
         expect(of.submit).toHaveBeenCalledOnce();
+        store.getState().reset();
+      });
+
+      it('shows the next transfer of the same request, and tells Quasar of both once they were other payments', async () => {
+        const { of, adapter, store, flow } = await found();
+        flow().dismissFound();
+        const next = { id: 'askother', refundId: 'rf_1', refundStatus: 'requested', ...FOUND, txHash: '0xnext' };
+        of.askWallet.mockRejectedValueOnce(of.refused('refund_asked_before', 409, { requests: [next] }));
+        await flow().send();
+        expect(flow()).toMatchObject({ step: 'confirm', problem: 'askedBefore', foundTxKey: '0xnext' });
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        flow().dismissFound();
+        await flow().send();
+        expect(of.askWallet.mock.lastCall?.[1].dismissed).toEqual(['0xfound', '0xnext']);
+        expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+        store.getState().reset();
+      });
+
+      // The merchant was told of the request alone, and looked into the wallet while it sent the refund
+      it('shows the transfer that came since the merchant was told of its request', async () => {
+        const of = quasar();
+        wallet = merchantWallet();
+        const { adapter, store, flow } = await opened(of);
+        const asked = { id: 'askother', refundId: 'rf_1', refundStatus: 'requested' };
+        of.askWallet.mockRejectedValueOnce(of.refused('refund_asked_before', 409, { requests: [asked] }));
+        await flow().send();
+        expect(flow()).toMatchObject({ problem: 'askedBefore', foundTxKey: null });
+        const sent = { ...asked, ...FOUND };
+        of.askWallet.mockRejectedValueOnce(of.refused('refund_asked_before', 409, { requests: [sent] }));
+        await flow().send();
+        expect(of.askWallet.mock.lastCall?.[1].seen).toEqual(['askother']);
+        expect(flow()).toMatchObject({ problem: 'askedBefore', foundTxKey: '0xfound', foundFrom: FOUND.from });
+        await flow().send();
+        expect(adapter.sendTransfer).not.toHaveBeenCalled();
+        store.getState().reset();
+      });
+
+      // The same store shows one invoice after another, and the transfer may be just the refund of the next one
+      it('says of the refund of another invoice nothing that was said of this one', async () => {
+        const { of, store, flow } = await found();
+        flow().dismissFound();
+        store
+          .getState()
+          .resume({ ...(refund as object), id: 'rf_9', invoiceId: 'inv_9' } as never, instructions as never);
+        await flow().send();
+        expect(of.askWallet.mock.lastCall?.[0]).toBe('rf_9');
+        expect(of.askWallet.mock.lastCall?.[1]).not.toHaveProperty('dismissed');
         store.getState().reset();
       });
 

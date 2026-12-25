@@ -84,6 +84,11 @@ export interface RefundWalletRequest {
   id: string;
   /** The requests nobody saw answered that the merchant knows of: Quasar refuses this one because of any other. */
   seen: string[];
+  /**
+   * The transactions Quasar found for such requests that the merchant says were other payments. Left out where there are
+   * none. Quasar refuses this request again because of any other it finds, also for one of `seen`.
+   */
+  dismissed?: string[];
   /** What the wallet is asked to send, in base units (`amount` of the instructions). */
   amount: string;
   /** The wallet. */
@@ -263,14 +268,19 @@ export interface RefundState {
    *
    * @param from - The wallet to ask.
    * @param seen - The requests nobody saw answered that the merchant was told of, or that this page made.
+   * @param dismissed - The transactions Quasar found for such requests (`txHash`) that the merchant says were other
+   *   payments.
    * @returns The request to make now; `askedBefore`, with the requests that are not in `seen`: have the merchant look into
-   *   the wallet, then ask again with them in `seen`; or `null` when no wallet may be asked: `phase` says what became of the
-   *   refund, or `error` why. After an answer that was lost, ask again: it is the same request to Quasar.
+   *   the wallet, then ask again with them in `seen`. One of `seen` is there again once Quasar found its transaction
+   *   (`txHash`): have the merchant record that, or say that it was another payment and ask again with it in `dismissed`.
+   *   Or `null` when no wallet may be asked: `phase` says what became of the refund, or `error` why. After an answer that
+   *   was lost, ask again: it is the same request to Quasar.
    */
   askWallet:
     | ((
         from: string,
         seen?: readonly string[],
+        dismissed?: readonly string[],
       ) => Promise<AskedWallet | { askedBefore: UnansweredRefundRequest[] } | null>)
     | null;
   /**
@@ -1191,7 +1201,7 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
       },
 
       askWallet: askWallet
-        ? async (from, seen = []) => {
+        ? async (from, seen = [], dismissed = []) => {
             const asked = get().refund;
             if (!asked || get().phase !== 'awaitingTransfer') return null;
             // A transaction of the invoice that Quasar has not recorded goes to it first, as before any wallet is asked
@@ -1210,8 +1220,11 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
             const lookedInto = [...seen, ...(unseen ? [unseen.id] : [])];
             unheard = null;
             let id = again?.id ?? `${TOLD}${newRequestId()}`;
+            const others = dismissed.length > 0 && { dismissed: [...dismissed] };
             const say = async () =>
-              answerOf<RefundWithRequests>(await askWallet(asked.id, { id, seen: lookedInto, amount, from }));
+              answerOf<RefundWithRequests>(
+                await askWallet(asked.id, { id, seen: lookedInto, ...others, amount, from }),
+              );
             try {
               const refund = await say().catch((error: unknown) => {
                 if (errorOf(error).code !== 'refund_request_used') throw error;

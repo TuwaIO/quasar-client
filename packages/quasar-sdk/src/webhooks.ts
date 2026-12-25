@@ -310,6 +310,14 @@ export interface TransactionWebhookEvent {
    */
   replacedReason?: 'repriced' | 'cancelled' | 'replaced' | 'unknown';
   /**
+   * With `status` `Failed`: the network has not said that the transaction failed. Quasar stopped following it without an
+   * answer, for example as the RPC provider of the app did not let the network be read, or no node showed it for a day.
+   * It may have gone through, or still may: look it up in a block explorer before it is sent again. Left out of a
+   * transaction that cannot have gone through, such as one that reverted or whose Solana blockhash expired, and by
+   * older Quasar engines.
+   */
+  mightHaveLanded?: true;
+  /**
    * The Payments invoice the transaction pays, or `null` for one that pays none. This field, `amlStatus` and
    * `amlRiskScore` are sent for a transaction that pays an invoice, or whose sender the app has screened.
    */

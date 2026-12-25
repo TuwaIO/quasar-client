@@ -30,9 +30,11 @@ export async function syncTransaction(tx: Transaction) {
 
 > **getHistory**(`query?`): `Promise`\<[`PaginatedResult`](?path=/docs/packages-quasar-sdk-server-interfaces-paginatedresult--docs)\<`Transaction`\>\>
 
-Defined in: [quasar-sdk/src/modules/pulsar/index.ts:105](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/pulsar/index.ts#L105)
+Defined in: [quasar-sdk/src/modules/pulsar/index.ts:107](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/pulsar/index.ts#L107)
 
-Reads the transactions of your app, newest first (`GET /v1/engine/pulsar/history`).
+Reads the transactions of your app, newest first (`GET /v1/engine/pulsar/history`). A `Failed` one with
+`mightHaveLanded: true` may have gone through, or still may: Quasar stopped following it without an answer of the
+network, so look it up in a block explorer before it is sent again.
 
 #### Parameters
 
