@@ -14,9 +14,20 @@ What [RefundStoreOptions.askWallet](?path=/docs/packages-quasar-sdk-checkout-int
 
 > **amount**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:88](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L88)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:93](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L93)
 
 What the wallet is asked to send, in base units (`amount` of the instructions).
+
+***
+
+### dismissed?
+
+> `optional` **dismissed?**: `string`[]
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:91](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L91)
+
+The transactions Quasar found for such requests that the merchant says were other payments. Left out where there are
+none. Quasar refuses this request again because of any other it finds, also for one of `seen`.
 
 ***
 
@@ -24,7 +35,7 @@ What the wallet is asked to send, in base units (`amount` of the instructions).
 
 > **from**: `string`
 
-Defined in: [quasar-sdk/src/checkout/refundStore.ts:90](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L90)
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:95](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L95)
 
 The wallet.
 

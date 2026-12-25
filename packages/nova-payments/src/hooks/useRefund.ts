@@ -87,13 +87,20 @@ const askedWithParams = new WeakMap<RefundStore, string>();
 // A send, or the way back to what to refund: one of the two at a time
 const underWay = new WeakMap<RefundStore, { settled: Promise<void>; back: boolean }>();
 
-// The unanswered requests to a wallet that the merchant was told of; one whose transfer Quasar found counts once they said
-// that it was another payment. Kept with the store too, whatever the window does
-const knownRequests = new WeakMap<RefundStore, Set<string>>();
+// The unanswered requests to a wallet that the merchant was told of, each with the transfers Quasar found for it that they
+// said were other payments. Kept with the store too, whatever the window does
+const knownRequests = new WeakMap<RefundStore, Map<string, Set<string>>>();
 const knownRequestsOf = (store: RefundStore) => {
-  const known = knownRequests.get(store) ?? new Set<string>();
+  const known = knownRequests.get(store) ?? new Map<string, Set<string>>();
   knownRequests.set(store, known);
   return known;
+};
+/** Takes a request for one the merchant was told of. Returns the transfers of it that were other payments. */
+const toldOf = (store: RefundStore, id: string) => {
+  const known = knownRequestsOf(store);
+  const others = known.get(id) ?? new Set<string>();
+  known.set(id, others);
+  return others;
 };
 
 /** What {@link useRefund} needs. */
@@ -374,7 +381,8 @@ export function useRefund({
 
   const unanswered = () => store.getState().unansweredRequests();
   /** The request whose transfer the network shows, until the merchant says what it was. */
-  const foundRequest = () => unanswered().find(({ id, txHash }) => txHash && !knownRequestsOf(store).has(id)) ?? null;
+  const foundRequest = () =>
+    unanswered().find(({ id, txHash }) => txHash && !knownRequestsOf(store).get(id)?.has(txHash)) ?? null;
 
   const submit = async (sent: RefundSubmission, refundId: string | undefined) => {
     const taken = await store.getState().submit(sent, refundId);
@@ -421,7 +429,7 @@ export function useRefund({
     // this one. Only they can see in the wallet what became of it: they are told once, and the next press sends the refund
     const known = knownRequestsOf(store);
     const lookFirst = (strange: UnansweredRefundRequest[]) => {
-      for (const { id, txHash } of strange) if (!txHash) known.add(id);
+      for (const { id } of strange) toldOf(store, id);
       setProblem('askedBefore');
     };
     // Quasar tells of those it knows as it is asked, each with the transaction it finds for it on the network then: the
@@ -440,7 +448,9 @@ export function useRefund({
       }
       if (!isCurrent() || store.getState().refund?.id !== targetRefundId) return settle();
       if (askWallet) {
-        const answer = await askWallet(wallet.address, [...known]);
+        // Quasar looks at the network at each press: what was another payment is not to stop the merchant again
+        const others = unanswered().flatMap(({ id }) => [...(known.get(id) ?? [])]);
+        const answer = await askWallet(wallet.address, [...known.keys()], others);
         if (!isCurrent()) {
           // Closed meanwhile: no wallet is asked, and nobody has to look into one for it
           if (answer && 'answered' in answer) answer.answered();
@@ -471,7 +481,7 @@ export function useRefund({
       const unknown = unexplained ? asked : undefined;
       if (!unknown) asked?.answered();
       if (!isCurrent()) return;
-      if (unknown) known.add(unknown.id);
+      if (unknown) toldOf(store, unknown.id);
       setProblem(unknown ? 'askedBefore' : refundProblemOf(kind));
     }
   };
@@ -573,8 +583,8 @@ export function useRefund({
     recordFound: found?.from ? () => alone(recordOnce, { back: false }) : null,
     dismissFound: () => {
       const request = foundRequest();
-      if (!request) return;
-      knownRequestsOf(store).add(request.id);
+      if (!request?.txHash) return;
+      toldOf(store, request.id).add(request.txHash);
       setProblem(null);
       rerender((count) => count + 1);
     },

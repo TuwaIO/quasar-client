@@ -1176,6 +1176,17 @@ describe('createRefundStore', () => {
       );
     });
 
+    it('says which transfers of the other requests were other payments, where there are any', async () => {
+      const { calls } = quasar();
+      const store = page(calls);
+      idOf(await store.getState().askWallet!(WALLET, [], []));
+      expect(calls.askWallet.mock.lastCall?.[1]).not.toHaveProperty('dismissed');
+      const elsewhere = page(calls);
+      const [seen] = calls.askWallet.mock.calls.map(([, { id }]) => id);
+      idOf(await elsewhere.getState().askWallet!(WALLET, [seen], ['0xother']));
+      expect(calls.askWallet.mock.lastCall?.[1]).toMatchObject({ seen: [seen], dismissed: ['0xother'] });
+    });
+
     it('is over everywhere once Quasar tells it no more, also in the browser that made it', async () => {
       const { calls } = quasar();
       const storage = browser();
