@@ -181,8 +181,9 @@ export function ContactLink() {
  * showed, a payment made with it, as this page does not see it; while this page follows a payment on its way, until
  * when it does, `followingUntil` of the checkout store), a cancelled one (the same: never "nothing was charged" while a
  * payment may still arrive, also after a QR code showed, and "recorded if it arrives" only for a payment Quasar
- * records), a corrected one ("Open <new invoice>" opens it here) and a payer the wallet check refused ("Use another
- * wallet"). Each offers to contact the seller.
+ * records), a corrected one ("Open <new invoice>" opens it here), a payer that is not the wallet the seller named ("Use
+ * another wallet") and one the wallet check refused, who is told to ask the seller for a person to look at it and is
+ * offered no other wallet. Each offers to contact the seller.
  *
  * @param props - The outcome.
  * @param props.kind - Which outcome.
@@ -603,13 +604,13 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
     case 'blocked': {
       title = labels.outcome.blockedTitle;
       const payer = state.payer ? parseCaip10AccountId(state.payer)?.address : undefined;
+      // The seller named another wallet: not a failed check, whatever this one is, and that wallet pays. A check that did
+      // not pass is no matter of the wallet used: the buyer is told whom to write to, and no way round the finding
+      const otherWalletNamed = state.error?.code === 'payer_not_expected';
       body = (
         <>
-          {/* The seller named another wallet: not a failed check, whatever this one is */}
           <Text>
-            {state.error?.code === 'payer_not_expected'
-              ? labels.method.payerNotExpected
-              : formatLabel(labels.outcome.blockedText, { merchant })}
+            {otherWalletNamed ? labels.method.payerNotExpected : formatLabel(labels.outcome.blockedText, { merchant })}
           </Text>
           {payer && (
             <ChainLink
@@ -620,7 +621,7 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
           )}
         </>
       );
-      if (method) {
+      if (method && otherWalletNamed) {
         action = (
           <PrimaryButton
             onClick={() => {

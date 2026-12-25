@@ -757,8 +757,28 @@ export const Replaced: Story = {
   },
 };
 
-/** The wallet check refused the payer: "Use another wallet". */
-export const Blocked: Story = { args: { wallet: METAMASK_ON_BASE_SEPOLIA, quoteError: 'payer_blocked' } };
+/** The wallet check refused the payer: whom to write to for a person to look at it, and no way round the check. */
+export const Blocked: Story = {
+  args: { wallet: METAMASK_ON_BASE_SEPOLIA, quoteError: 'payer_blocked' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Continue' }));
+    await canvas.findByRole('heading', { name: "This wallet can't pay this invoice" }, { timeout: 5000 });
+    await expect(canvas.getByText(/write to Acme Labs and ask for a person to look at it\.$/)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Use another wallet' })).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Contact Acme Labs' })).toBeVisible();
+  },
+};
+
+/** The seller named the wallet that pays the invoice, and this is another one: "Use another wallet". */
+export const AnotherWalletExpected: Story = {
+  args: { wallet: METAMASK_ON_BASE_SEPOLIA, quoteError: 'payer_not_expected' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Continue' }));
+    await expect(await canvas.findByRole('button', { name: 'Use another wallet' }, { timeout: 5000 })).toBeVisible();
+  },
+};
 
 /** The wallet check is down: the method step says so, in the language of the checkout. */
 export const ScreeningUnavailable: Story = {

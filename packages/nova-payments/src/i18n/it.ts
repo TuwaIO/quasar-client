@@ -447,7 +447,7 @@ export const itLabels: NovaPaymentsLabels = {
     openReplacement: 'Apri {number}',
     blockedTitle: 'Questo wallet non può pagare questa fattura',
     blockedText:
-      'Il wallet non ha superato il controllo. Non è stato inviato nulla. Collega un altro wallet o contatta {merchant}.',
+      'Questo wallet non ha superato il controllo, quindi non può pagare questa fattura. Non è stato inviato nulla. Se pensi che sia un errore, scrivi a {merchant} e chiedi che una persona riveda il controllo.',
     useAnotherWallet: 'Usa un altro wallet',
     contact: 'Contatta {merchant}',
     contactSubject: 'Fattura {number}',

@@ -444,7 +444,7 @@ export const esLabels: NovaPaymentsLabels = {
     openReplacement: 'Abrir {number}',
     blockedTitle: 'Esta billetera no puede pagar esta factura',
     blockedText:
-      'La billetera no superó la comprobación. No se envió nada. Conecta otra billetera o contacta con {merchant}.',
+      'Esta billetera no superó la comprobación, así que no puede pagar esta factura. No se envió nada. Si crees que es un error, escribe a {merchant} y pide que lo revise una persona.',
     useAnotherWallet: 'Usar otra billetera',
     contact: 'Contactar con {merchant}',
     contactSubject: 'Factura {number}',

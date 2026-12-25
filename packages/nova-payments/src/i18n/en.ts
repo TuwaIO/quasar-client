@@ -433,7 +433,8 @@ export const defaultLabels: NovaPaymentsLabels = {
     replacedPaid: 'Already paid? Your payment moved to the new invoice.',
     openReplacement: 'Open {number}',
     blockedTitle: "This wallet can't pay this invoice",
-    blockedText: 'The wallet check did not pass. Nothing was sent. Connect another wallet or contact {merchant}.',
+    blockedText:
+      'The wallet check did not pass, so this wallet cannot pay the invoice. Nothing was sent. If you think this is a mistake, write to {merchant} and ask for a person to look at it.',
     useAnotherWallet: 'Use another wallet',
     contact: 'Contact {merchant}',
     contactSubject: 'Invoice {number}',

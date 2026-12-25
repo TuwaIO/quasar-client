@@ -52,7 +52,7 @@ vi.mock('../hooks/useOutOfGas', () => ({
 
 const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
-const { defaultLabels } = await import('../i18n');
+const { CHECKOUT_LOCALES, defaultLabels, loadLabels } = await import('../i18n');
 const { PayScreen } = await import('./PayScreen');
 const { OutcomeScreen } = await import('./OutcomeScreen');
 const { MethodScreen } = await import('./MethodScreen');
@@ -310,6 +310,36 @@ describe('the pay step of a method the gasless relay may pay', () => {
     expect(JSON.stringify(render(OutcomeScreen, { kind: 'blocked' }))).not.toContain(
       defaultLabels.method.payerNotExpected,
     );
+  });
+
+  // A check that did not pass is no matter of the wallet used: the buyer learns whom to write to and is offered no
+  // other one
+  it('offers another wallet only where the seller asked for one, never past a check that did not pass', () => {
+    const buttons = (code: string) => {
+      show('blocked', { phase: 'blocked', payer: `${BASE}:${PAYER}`, error: { code, message: '' } });
+      const tree = render(OutcomeScreen, { kind: 'blocked' });
+      const shown = fixture.ofType(tree, PrimaryButton).map((button) => fixture.text(button.props.children));
+      unmount();
+      return { shown, text: JSON.stringify(tree) };
+    };
+    expect(buttons('payer_not_expected').shown).toEqual([defaultLabels.outcome.useAnotherWallet]);
+    const refused = buttons('payer_blocked');
+    expect(refused.shown).toEqual([]);
+    // What the seller is told to look at: the wallet, under the sentence that says whom to write to
+    expect(refused.text).toContain('ask for a person to look at it');
+    expect(refused.text).toContain(PAYER);
+  });
+
+  it('names a person to turn to in every language, and no other wallet', async () => {
+    const ANOTHER = /another wallet|інший гаманець|anderes wallet|otra billetera|altro wallet|其他钱包/i;
+    const said = new Set<string>();
+    for (const { code } of CHECKOUT_LOCALES) {
+      const { outcome } = await loadLabels(code);
+      expect(outcome.blockedText, code).toContain('{merchant}');
+      expect(outcome.blockedText, code).not.toMatch(ANOTHER);
+      said.add(outcome.blockedText);
+    }
+    expect(said.size).toBe(CHECKOUT_LOCALES.length);
   });
 
   it('does not go back while a new price is on its way', () => {

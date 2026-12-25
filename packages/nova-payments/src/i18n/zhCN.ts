@@ -398,7 +398,8 @@ export const zhCNLabels: NovaPaymentsLabels = {
     replacedPaid: '已经付款？您的付款已转到新发票。',
     openReplacement: '打开 {number}',
     blockedTitle: '此钱包无法支付此发票',
-    blockedText: '钱包检查未通过，未发送任何款项。请连接其他钱包或联系 {merchant}。',
+    blockedText:
+      '此钱包未通过钱包检查，因此无法支付此发票。未发送任何款项。如果您认为这是误判，请联系 {merchant}，并要求由人工复核。',
     useAnotherWallet: '使用其他钱包',
     contact: '联系 {merchant}',
     contactSubject: '发票 {number}',

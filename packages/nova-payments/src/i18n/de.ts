@@ -456,7 +456,7 @@ export const deLabels: NovaPaymentsLabels = {
     openReplacement: '{number} öffnen',
     blockedTitle: 'Dieses Wallet kann diese Rechnung nicht bezahlen',
     blockedText:
-      'Die Wallet-Prüfung wurde nicht bestanden. Es wurde nichts gesendet. Verbinden Sie ein anderes Wallet oder wenden Sie sich an {merchant}.',
+      'Dieses Wallet hat die Prüfung nicht bestanden und kann diese Rechnung daher nicht bezahlen. Es wurde nichts gesendet. Wenn Sie das für einen Fehler halten, schreiben Sie an {merchant} und bitten Sie um eine Prüfung durch einen Menschen.',
     useAnotherWallet: 'Anderes Wallet verwenden',
     contact: '{merchant} kontaktieren',
     contactSubject: 'Rechnung {number}',

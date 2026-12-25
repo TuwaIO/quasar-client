@@ -134,7 +134,7 @@ export interface SimulationOptions {
   gasless?: boolean;
   /** The token keeps this fee on every transfer, in basis points. */
   transferFeeBps?: number;
-  /** Quasar refuses the price with this code (`payer_blocked`, `screening_unavailable`…). */
+  /** Quasar refuses the price with this code (`payer_blocked`, `payer_not_expected`, `screening_unavailable`…). */
   quoteError?: string;
   /** The checkout read after the first one: the invoice that replaced a corrected one, opened from it. */
   afterReplace?: CheckoutView;
@@ -214,7 +214,7 @@ export function simulatedCheckoutApi({
     // A price locked after a moment, for the next step: a transfer of the method's token to the merchant
     quote: async ({ methodId, payer, consentGiven }) => {
       await new Promise((resolve) => setTimeout(resolve, 800));
-      if (quoteError) return refuse(quoteError, quoteError === 'payer_blocked' ? 403 : 503);
+      if (quoteError) return refuse(quoteError, /^payer_/.test(quoteError) ? 403 : 503);
       // The rest of an underpaid invoice: only the wallet and the method that paid first, what is left at its rate
       const underpaid = current.invoice.status === 'underpaid' ? current.quote : null;
       if (!underpaid && current.consent?.required && !consentGiven) return refuse('consent_required', 409);

@@ -959,9 +959,15 @@ export type NovaPaymentsLabels = {
     openReplacement: string;
     /** Heading when the wallet check refused the payer (default: `This wallet can't pay this invoice`) */
     blockedTitle: string;
-    /** Its text: `{merchant}` */
+    /**
+     * Its text: `{merchant}`, whom the buyer writes to for a person to look at the check. It says nothing of another
+     * wallet: whoever a sanctions list names is told no way round it
+     */
     blockedText: string;
-    /** Button that connects another wallet (default: `Use another wallet`) */
+    /**
+     * Button that connects another wallet, where the seller named the wallet that pays and it is another one
+     * (`payer_not_expected`); never after a check that did not pass (default: `Use another wallet`)
+     */
     useAnotherWallet: string;
     /** Contacts the seller: `{merchant}` (default: `Contact {merchant}`) */
     contact: string;
