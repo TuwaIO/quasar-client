@@ -120,7 +120,7 @@ describe('details that were not saved', () => {
   it.each([
     ['internal_error', 500],
     ['temporarily_unavailable', 503],
-    ['app_disabled', 403],
+    ['origin_not_allowed', 403],
   ])('are not blamed where Quasar answers %s', (code, status) => {
     const { labels, said } = refusedDetails('en', code, status);
     expect(said).toContain(labels.error.generic);

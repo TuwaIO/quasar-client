@@ -23,7 +23,8 @@ export type NovaPaymentsLabels = {
     /** Any other failure */
     generic: string;
     /**
-     * The node has paused new payments, so the page cannot start one now (`checkout_paused`); `{merchant}` is the seller
+     * The shop starts no new payment now, on every step: the node has paused them (`checkout_paused`) or has no Payments,
+     * the shop is turned off (`app_disabled`), or its organization may take none; `{merchant}` is the seller
      * (default: `This page cannot start a new payment right now. Try again later, or contact {merchant}.`)
      */
     checkoutPaused: string;
@@ -98,7 +99,10 @@ export type NovaPaymentsLabels = {
     agreeOne: string;
     /** Under a consent of the seller the buyer must tick before continuing (default: `Required to continue.`) */
     consentRequired: string;
-    /** No method takes the invoice */
+    /**
+     * No method takes the invoice; also where the checkout did not open, as the shop starts no new payment, and the page
+     * does not know the seller's name
+     */
     noMethods: string;
     /**
      * The page can pay the chosen method neither from a wallet nor with a QR code, or the method is not offered until

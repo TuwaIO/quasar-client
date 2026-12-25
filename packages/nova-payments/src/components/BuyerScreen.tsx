@@ -4,7 +4,7 @@ import type { CheckoutError } from '@tuwaio/quasar-sdk/checkout';
 import { type FormEvent, Fragment, useId, useMemo, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
-import { formatLabel, type NovaPaymentsLabels } from '../i18n';
+import type { NovaPaymentsLabels } from '../i18n';
 import {
   type BuyerCollect,
   buyerFields,
@@ -13,6 +13,7 @@ import {
   cleanBuyer,
   countryOptions,
 } from '../utils/buyer';
+import { refusalOfAnyStepText } from '../utils/refusals';
 import { focusRing } from './classes';
 import { ChevronDownIcon } from './icons';
 import { CheckBox, PrimaryButton, ScreenContent, ScreenError, ScreenFooter } from './ScreenParts';
@@ -34,10 +35,10 @@ const issueText = (labels: NovaPaymentsLabels, issue: BuyerIssue) =>
       : labels.buyer.required;
 
 /** Why the details were not saved. The buyer is asked to check them only where Quasar found them wrong. */
-const refusedText = ({ code, status = 400 }: CheckoutError, labels: NovaPaymentsLabels, merchant: string) => {
-  // The node has paused new payments: the details are fine, and only the seller can say more
-  if (code === 'checkout_paused') return formatLabel(labels.error.checkoutPaused, { merchant });
-  if (code === 'rate_limited') return labels.method.rateLimited;
+const refusedText = (error: CheckoutError, labels: NovaPaymentsLabels, merchant: string) => {
+  const { code, status = 400 } = error;
+  const ofAnyStep = refusalOfAnyStepText(error, labels, merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
   if (code === 'request_failed') return labels.pay.noAnswer;
   return status === 400 ? labels.buyer.refused : labels.error.generic;
 };

@@ -4,6 +4,7 @@ import type { OutOfGas } from '../adapters/types';
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { isMethodNotOffered, leftTheWalletText, paymentFailedText } from './outcome';
 import { isPayerProofError } from './payerProof';
+import { refusalOfAnyStepText } from './refusals';
 import type { PaymentWalletErrorKind } from './walletErrors';
 
 /**
@@ -46,9 +47,9 @@ export function problemText(
   if (errorCode === 'request_failed') return labels.pay.noAnswer;
   // A new price was refused: the feed of the method, or its network, cannot be read for a moment
   if (errorCode === 'price_unavailable') return labels.method.priceUnavailable;
-  if (errorCode === 'rate_limited') return labels.method.rateLimited;
-  // The node has paused new payments (the relay of a gasless one asks it first): only the seller can say more
-  if (errorCode === 'checkout_paused') return formatLabel(labels.error.checkoutPaused, values);
+  // The relay of a gasless payment asks Quasar before the wallet sends anything
+  const ofAnyStep = refusalOfAnyStepText(error, labels, values.merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
   if (isMethodNotOffered(error)) return labels.method.methodUnavailable;
   // Refusals of the confirmation have their text under it. Anything else must not end as a press that does nothing
   return error && !isPayerProofError(error) ? labels.error.generic : null;
