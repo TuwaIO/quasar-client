@@ -141,6 +141,10 @@ const BaseTransactionSchema = z.object({
   finishedTimestamp: z.number().optional().openapi({ description: 'On-chain timestamp (seconds) when finalized.' }),
   from: z.string().max(128).openapi({ description: "Sender's wallet address." }),
   isError: z.boolean().optional().openapi({ description: 'Whether the transaction is in a failed state.' }),
+  mightHaveLanded: z.boolean().optional().openapi({
+    description:
+      '`true` on a `Failed` transaction when the network has not said that it failed: Quasar stopped following it without an answer. It may have gone through, or still may, so look it up in a block explorer before it is sent again. `null` in the history on any other transaction. Quasar sets it: sent with a sync, it is not taken.',
+  }),
   isTrackedModalOpen: z.boolean().optional(),
   localTimestamp: z.number().openapi({ description: 'Local timestamp (seconds) when initiated by user.' }),
   payload: (
@@ -227,10 +231,8 @@ const EvmTransactionSchema = BaseTransactionSchema.extend({
 // PHANTOM TYPE CHECK: Enforces 1:1 alignment with pulsar-core EvmTransaction
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _checkEvmTx: z.ZodType<EvmTransaction> = EvmTransactionSchema;
-/** What a browser keeps for itself of a transaction: Quasar neither reads it nor answers with it. */
-type OfTheBrowser = 'mightHaveLanded';
 // The check above lets a field pulsar-core gained go undescribed: this one names it
-type Undescribed<Of, Schema extends z.ZodTypeAny> = Exclude<keyof Of, keyof z.infer<Schema> | OfTheBrowser>;
+type Undescribed<Of, Schema extends z.ZodTypeAny> = Exclude<keyof Of, keyof z.infer<Schema>>;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _evmTxDescribed: Record<Undescribed<EvmTransaction, typeof EvmTransactionSchema>, never> = {};
 
