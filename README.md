@@ -1,4 +1,4 @@
-# Quasar Client
+# TUWA Quasar Client
 
 <p align="center">
   <img src="https://tuwa.io/brand/quasar_client.png" alt="Quasar Client" width="450" style="border-radius: 12px; margin: 24px auto;" />

@@ -1037,7 +1037,7 @@ const generator = new OpenApiGeneratorV31(registry.definitions);
 const document = generator.generateDocument({
   openapi: '3.1.0',
   info: {
-    title: 'Quasar API',
+    title: 'TUWA Quasar API',
     version: '1.0.0',
     // Self-hosted servers enable Payments via PAYMENTS_MODE (on | admin); the former PAYMENTS_ENABLED flag is ignored.
     description:

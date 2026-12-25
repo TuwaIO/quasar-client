@@ -4,7 +4,7 @@
   "private": false,
   "author": "Oleksandr Tkach",
   "license": "Apache-2.0",
-  "description": "L8 payments package of Nova UI Kit (TUWA): the checkout of Quasar Payments invoices, with crypto payments from a wallet or a QR code, in a modal, inline or on a page.",
+  "description": "L8 payments package of Nova UI Kit (TUWA): the checkout of TUWA Quasar Payments invoices, with crypto payments from a wallet or a QR code, in a modal, inline or on a page.",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
