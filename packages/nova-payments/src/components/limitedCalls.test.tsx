@@ -46,7 +46,7 @@ function notOpened(locale: string, code: string, status: number, load = vi.fn())
 }
 
 /** The buyer's details, refused for this reason. */
-function refusedDetails(locale: string, code: string, status: number) {
+function refusedDetails(locale: string, code: string, status: number | undefined) {
   const labels = labelsOf.get(locale)!;
   const checkout = {
     ...fixture.checkout,
@@ -71,7 +71,13 @@ describe('a call that comes past the limit', () => {
   });
 
   it('speaks each language of the checkout', () => {
-    expect(new Set([...labelsOf.values()].map((labels) => labels.method.rateLimited)).size).toBe(LANGUAGES.length);
+    for (const words of [
+      (labels: Labels) => labels.method.rateLimited,
+      (labels: Labels) => labels.pay.noAnswer,
+      (labels: Labels) => labels.error.generic,
+    ]) {
+      expect(new Set([...labelsOf.values()].map(words)).size).toBe(LANGUAGES.length);
+    }
   });
 
   it('opens again by its button', () => {
@@ -89,7 +95,35 @@ describe('a call that comes past the limit', () => {
     expect(fixture.text(generic.said)).toContain(generic.labels.error.generic);
     const wrong = notOpened('en', 'checkout_not_found', 404);
     expect(fixture.text(wrong.said)).toContain(wrong.labels.error.notFound);
-    const details = refusedDetails('en', 'invalid_request', 400);
-    expect(details.said).toContain(details.labels.buyer.refused);
+  });
+});
+
+// The buyer read that the details could not be saved and are to be checked, and typed them again, while the server was away
+describe('details that were not saved', () => {
+  it.each(LANGUAGES)('are to be checked only where Quasar refused them (%s)', (locale) => {
+    const { labels, said } = refusedDetails(locale, 'invalid_request', 400);
+    expect(said).toContain(labels.buyer.refused);
+  });
+
+  it.each([
+    ['nobody answered', undefined],
+    ['a proxy answered for Quasar', 502],
+    ['a proxy had no routes yet', 404],
+  ])('are not blamed where %s', (_, status) => {
+    for (const locale of LANGUAGES) {
+      const { labels, said } = refusedDetails(locale, 'request_failed', status);
+      expect(said).toContain(labels.pay.noAnswer);
+      expect(said).not.toContain(labels.buyer.refused);
+    }
+  });
+
+  it.each([
+    ['internal_error', 500],
+    ['temporarily_unavailable', 503],
+    ['app_disabled', 403],
+  ])('are not blamed where Quasar answers %s', (code, status) => {
+    const { labels, said } = refusedDetails('en', code, status);
+    expect(said).toContain(labels.error.generic);
+    expect(said).not.toContain(labels.buyer.refused);
   });
 });

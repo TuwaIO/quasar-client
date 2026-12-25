@@ -266,6 +266,8 @@ describe('createCheckoutStore', () => {
   it.each([
     ['403 of Quasar', () => json({ error: { code: 'origin_not_allowed', message: 'Not on this site' } }, 403)],
     ['404 of Quasar', () => json({ error: { code: 'checkout_not_found', message: 'No such checkout' } }, 404)],
+    ['429 of Quasar', () => json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429)],
+    ['429 of a proxy', () => new Response('Too Many Requests', { status: 429 })],
     ['403 of a proxy', () => new Response('Forbidden', { status: 403 })],
     ['410 of a proxy', () => new Response('Gone', { status: 410 })],
   ])('shows a refusal at once, with no second request: a %s', async (_, refused) => {

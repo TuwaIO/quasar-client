@@ -103,18 +103,22 @@ export function toQuasarSDKError(error: unknown): QuasarSDKError {
   return new QuasarSDKError(`[Quasar SDK] Request Failed (${status}): ${message}`, status, fetchError, details);
 }
 
+/** Below 500, what says no more than that where it names no code. A 404 is of a proxy, or of an engine, without the route. */
+const NOT_READY_WITHOUT_CODE: ReadonlySet<number> = new Set([404, 408, 425]);
+
 /**
- * Whether an answer may be of a proxy before Quasar: a 404 that names no code. A proxy that wakes has no routes yet and
- * answers so to every address, which says nothing of what was asked for; Quasar names what it does not have
- * (`invoice_not_found`). An engine that lacks the route answers alike.
+ * Whether an answer says only that the server is not ready, so that a read of it may be asked for again: a failure (5xx),
+ * and a 404, 408 or 425 that names no code. A proxy that wakes has no routes yet and answers 404 to every address, which
+ * says nothing of what was asked for. A refusal of Quasar names its code (`invoice_not_found`), and stands half a second
+ * later too. So do a 409 and a 429, whoever gives them: one more call past the limit of a minute only counts against it.
  *
  * @param status - The status of the answer.
  * @param body - Its body as `ofetch` parsed it: an object, a text, or the bytes of a download.
- * @returns `false` for any other status, and for a 404 with a code.
+ * @returns Whether to ask again.
  * @internal
  */
-export const isOfProxy = (status: number, body: unknown): boolean =>
-  status === 404 && refusalOf(body).code === undefined;
+export const isNotReady = (status: number, body: unknown): boolean =>
+  status >= 500 || (NOT_READY_WITHOUT_CODE.has(status) && refusalOf(body).code === undefined);
 
 /** What a refusal says of itself in its body: nothing, where the body is not of the API. */
 function refusalOf(body: unknown): {

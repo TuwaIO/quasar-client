@@ -1,5 +1,6 @@
 import { cn } from '@tuwaio/nova-core';
 import type { Buyer } from '@tuwaio/quasar-sdk';
+import type { CheckoutError } from '@tuwaio/quasar-sdk/checkout';
 import { type FormEvent, Fragment, useId, useMemo, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
@@ -32,12 +33,13 @@ const issueText = (labels: NovaPaymentsLabels, issue: BuyerIssue) =>
       ? labels.buyer.invalidCountry
       : labels.buyer.required;
 
-/** What Quasar's refusal of the details says: that they are to be checked only where nothing else is the reason. */
-const refusedText = (code: string, labels: NovaPaymentsLabels, merchant: string) => {
+/** Why the details were not saved. The buyer is asked to check them only where Quasar found them wrong. */
+const refusedText = ({ code, status = 400 }: CheckoutError, labels: NovaPaymentsLabels, merchant: string) => {
   // The node has paused new payments: the details are fine, and only the seller can say more
   if (code === 'checkout_paused') return formatLabel(labels.error.checkoutPaused, { merchant });
   if (code === 'rate_limited') return labels.method.rateLimited;
-  return labels.buyer.refused;
+  if (code === 'request_failed') return labels.pay.noAnswer;
+  return status === 400 ? labels.buyer.refused : labels.error.generic;
 };
 
 /** Fields on two columns from 640 px; the others take the whole row. */
@@ -202,7 +204,7 @@ export function BuyerScreen() {
         </div>
         {/* What Quasar answers is in English: the buyer reads the language of the checkout */}
         {state.error && state.phase === 'buyer' && (
-          <ScreenError>{refusedText(state.error.code, labels, checkout.merchant.name)}</ScreenError>
+          <ScreenError>{refusedText(state.error, labels, checkout.merchant.name)}</ScreenError>
         )}
       </ScreenContent>
       <ScreenFooter>

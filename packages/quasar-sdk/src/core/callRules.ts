@@ -5,7 +5,7 @@
 
 import type { FetchContext, FetchOptions } from 'ofetch';
 
-import { isOfProxy } from './errors';
+import { isNotReady } from './errors';
 
 /**
  * How long a read waits before it is asked for again. A proxy that wakes answers 404 or 502 for a part of a second, and a
@@ -14,11 +14,12 @@ import { isOfProxy } from './errors';
 const REPEAT_AFTER_MS = 500;
 
 /**
- * Has `ofetch` repeat a 404 of a proxy before Quasar ({@link isOfProxy}) by the rules it has for a 502: once, and only a
- * read. A call that writes goes out once, or a repeat would issue a second invoice. A 404 of Quasar is its answer.
+ * Has `ofetch` repeat an answer that says only that the server is not ready ({@link isNotReady}), in place of its own list
+ * of statuses: once, and only a read, as it repeats a call that got no answer. A call that writes goes out once, or a
+ * repeat would issue a second invoice.
  */
-const repeatedAsBadGateway = ({ response, options }: Pick<FetchContext, 'response' | 'options'>): void => {
-  options.retryStatusCodes = response && isOfProxy(response.status, response._data) ? [response.status] : undefined;
+const repeatedUntilReady = ({ response, options }: Pick<FetchContext, 'response' | 'options'>): void => {
+  options.retryStatusCodes = response && isNotReady(response.status, response._data) ? [response.status] : [];
 };
 
 /**
@@ -34,6 +35,6 @@ export function callRules(timeout: number): Pick<FetchOptions, 'signal' | 'retry
     // Not `timeout` of `ofetch`: it ends with the headers of the first answer, and the request it repeats has no limit
     signal: AbortSignal.timeout(timeout),
     retryDelay: () => Math.min(REPEAT_AFTER_MS, Math.max(0, endsAt - Date.now())),
-    onResponseError: repeatedAsBadGateway,
+    onResponseError: repeatedUntilReady,
   };
 }
