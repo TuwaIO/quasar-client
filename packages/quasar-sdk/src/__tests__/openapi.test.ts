@@ -91,6 +91,13 @@ describe('generated Quasar OpenAPI specification', () => {
     expect(spec.components?.schemas?.PaymentsCurrency?.enum).toEqual(['USD', 'EUR']);
   });
 
+  // A failed transaction that may have gone through is sent again only once somebody looked it up
+  it('describes a failed transaction the network has not called failed', () => {
+    for (const name of ['EvmTransaction', 'SolanaTransaction']) {
+      expect(JSON.stringify(spec.components?.schemas?.[name])).toMatch(/"mightHaveLanded":\{"type":"boolean"/);
+    }
+  });
+
   // Quasar names the wallets that sent the money with each transfer (`data.payments`), never in the review itself
   it('describes a review as Quasar sends it', () => {
     const event = spec.components?.schemas?.PaymentWebhookEvent as unknown as {
