@@ -472,7 +472,7 @@ export const ukLabels: NovaPaymentsLabels = {
     taxRate: 'ПДВ {rate}%',
     tax: 'ПДВ',
     total: 'Разом',
-    poweredBy: 'Працює на Quasar',
+    poweredBy: 'Працює на TUWA Quasar',
     help: 'Допомога',
     compact: 'Позицій: {count} · з ПДВ {tax}',
     compactOne: '{count} позиція · з ПДВ {tax}',

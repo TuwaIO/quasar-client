@@ -431,7 +431,7 @@ export const zhCNLabels: NovaPaymentsLabels = {
     taxRate: '增值税 {rate}%',
     tax: '增值税',
     total: '合计',
-    poweredBy: '由 Quasar 提供技术支持',
+    poweredBy: '由 TUWA Quasar 提供技术支持',
     help: '帮助',
     compact: '{count} 件商品 · 含增值税 {tax}',
     compactOne: '{count} 件商品 · 含增值税 {tax}',

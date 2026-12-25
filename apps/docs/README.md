@@ -1,4 +1,4 @@
-# Quasar Client — Storybook
+# TUWA Quasar Client — Storybook
 
 Source of **[payments.docs.tuwa.io](https://payments.docs.tuwa.io/)**: the short documentation of `@tuwaio/quasar-sdk`, `@tuwaio/nova-payments` and `@tuwaio/payments-sdk`, and the live checkout with a simulated invoice. The private package name is `@tuwaio/quasar-client-docs`. The guides and the API reference are in the docs hub, [docs.tuwa.io/quasar](https://docs.tuwa.io/quasar).
 

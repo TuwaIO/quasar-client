@@ -1,4 +1,4 @@
-# 🤖 Agent Context: Quasar Client (`@tuwaio/quasar-sdk`, `@tuwaio/nova-payments`, `@tuwaio/payments-sdk`)
+# 🤖 Agent Context: TUWA Quasar Client (`@tuwaio/quasar-sdk`, `@tuwaio/nova-payments`, `@tuwaio/payments-sdk`)
 
 ## 1. Project Philosophy & Goal
 

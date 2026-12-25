@@ -490,7 +490,7 @@ export const deLabels: NovaPaymentsLabels = {
     taxRate: 'USt. {rate} %',
     tax: 'USt.',
     total: 'Gesamt',
-    poweredBy: 'Powered by Quasar',
+    poweredBy: 'Powered by TUWA Quasar',
     help: 'Hilfe',
     compact: '{count} Positionen · inkl. USt. {tax}',
     compactOne: '{count} Position · inkl. USt. {tax}',

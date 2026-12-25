@@ -466,7 +466,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     taxRate: 'VAT {rate}%',
     tax: 'VAT',
     total: 'Total',
-    poweredBy: 'Powered by Quasar',
+    poweredBy: 'Powered by TUWA Quasar',
     help: 'Help',
     compact: '{count} items · incl. VAT {tax}',
     compactOne: '{count} item · incl. VAT {tax}',
