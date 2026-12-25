@@ -24,7 +24,7 @@ The same as `status`; also sent in the `x-quasar-event` header.
 
 > `optional` **amlRiskScore?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:323](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L323)
+Defined in: [quasar-sdk/src/webhooks.ts:331](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L331)
 
 `"100"` when the check flagged the sender, else `"0"`; `null` while there is no result.
 
@@ -34,7 +34,7 @@ Defined in: [quasar-sdk/src/webhooks.ts:323](https://github.com/TuwaIO/quasar-cl
 
 > `optional` **amlStatus?**: `"failed"` \| `"pending"` \| `"not_applicable"` \| `"passed"` \| `"flagged"` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:321](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L321)
+Defined in: [quasar-sdk/src/webhooks.ts:329](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L329)
 
 What the AML check of the sender found: `passed`, `flagged`, `failed` (it could not be made), `pending`, or
 `not_applicable` when the app screens nobody.
@@ -45,7 +45,7 @@ What the AML check of the sender found: `passed`, `flagged`, `failed` (it could 
 
 > `optional` **appInvoiceId?**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/webhooks.ts:316](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L316)
+Defined in: [quasar-sdk/src/webhooks.ts:324](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L324)
 
 The Payments invoice the transaction pays, or `null` for one that pays none. This field, `amlStatus` and
 `amlRiskScore` are sent for a transaction that pays an invoice, or whose sender the app has screened.
@@ -79,6 +79,20 @@ Its on-chain hash, when it has one.
 Defined in: [quasar-sdk/src/webhooks.ts:300](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L300)
 
 The `payload` of the Pulsar transaction.
+
+***
+
+### mightHaveLanded?
+
+> `optional` **mightHaveLanded?**: `true`
+
+Defined in: [quasar-sdk/src/webhooks.ts:319](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L319)
+
+With `status` `Failed`: the network has not said that the transaction failed. Quasar stopped following it without an
+answer, for example as the RPC provider of the app did not let the network be read, or no node showed it for a day.
+It may have gone through, or still may: look it up in a block explorer before it is sent again. Left out of a
+transaction that cannot have gone through, such as one that reverted or whose Solana blockhash expired, and by
+older Quasar engines.
 
 ***
 

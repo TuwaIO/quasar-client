@@ -141,6 +141,23 @@ describe('verifyWebhook', () => {
     expectTypeOf<TransactionWebhookEvent['amlRiskScore']>().toEqualTypeOf<string | null | undefined>();
   });
 
+  it('says of a failed transaction whether it may have landed', async () => {
+    const body: TransactionWebhookEvent = {
+      txKey: '0x3a5f',
+      status: 'Failed',
+      action: 'Failed',
+      chainId: '1',
+      timestamp: Math.floor(NOW.getTime() / 1000),
+      sentAt: NOW.toISOString(),
+      mightHaveLanded: true,
+    };
+    const raw = JSON.stringify(body);
+    const event = await verifyWebhook({ body: raw, signature: sign(raw), secret: SECRET, now: NOW });
+    expect(event).toEqual(body);
+    // Left out, never `false`: an engine that does not know the mark says as little
+    expectTypeOf<TransactionWebhookEvent['mightHaveLanded']>().toEqualTypeOf<true | undefined>();
+  });
+
   it('refuses an old transaction webhook captured by a researcher (8.77 h old, no sentAt)', async () => {
     const capturedBody =
       '{"hash": "0x6a6d07862acf7b72066686004db37279de16b283081e3dbd712ed8bf8c6643e4", "txKey": "0x6a6d07862acf7b72066686004db37279de16b283081e3dbd712ed8bf8c6643e4", "action": "Failed", "status": "Failed", "txType": "contract-call", "chainId": "11155111", "timestamp": 1793353943}';

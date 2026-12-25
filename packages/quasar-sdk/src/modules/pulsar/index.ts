@@ -87,7 +87,9 @@ export class PulsarModule {
   }
 
   /**
-   * Reads the transactions of your app, newest first (`GET /v1/engine/pulsar/history`).
+   * Reads the transactions of your app, newest first (`GET /v1/engine/pulsar/history`). A `Failed` one with
+   * `mightHaveLanded: true` may have gone through, or still may: Quasar stopped following it without an answer of the
+   * network, so look it up in a block explorer before it is sent again.
    *
    * @param query - Filters and pagination. `walletAddress` matches EVM addresses in any letter case and Solana
    *   addresses exactly; a Solana `chainId` matches its cluster under both chain ID forms. The API returns at most 100
