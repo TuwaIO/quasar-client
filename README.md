@@ -9,7 +9,7 @@
 
 **Quasar Client** is the client side of [Quasar](https://docs.tuwa.io/quasar): the API client for your server, the Nova Payments checkout for React, and the Payments module of the TUWA SDK. A change to the checkout is one commit and one release here.
 
-It works with both ways to run Quasar. The self-hosted [Community Edition](https://github.com/TuwaIO/quasar-community) includes Payments and needs no approval. Quasar Cloud, run by TUWA, opens Payments one country at a time, after TUWA approves the request of your organization, and in some countries it is not available: see the [Terms of Service](https://tuwa.io/terms).
+It works with both ways to run Quasar. The self-hosted [Community Edition](https://github.com/TuwaIO/quasar-community) includes Payments and needs no approval. Quasar Cloud, run by TUWA, opens Payments one country at a time: TUWA takes requests now, approves them only after it opens the country, and does not promise an approval. In some countries it is not available: see the [Terms of Service](https://tuwa.io/terms).
 
 📖 **Short documentation and the live checkout:** [payments.docs.tuwa.io](https://payments.docs.tuwa.io/). The guides and the API reference are in the docs hub, [docs.tuwa.io/quasar](https://docs.tuwa.io/quasar).
 
