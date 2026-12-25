@@ -2497,7 +2497,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
           ...json(CheckoutRpcResponseSchema),
         },
         429: refused(
-          '`rate_limited`: 300 reads a minute per payment link, 600 a minute per client address, or 5,000 a minute per app by default.',
+          '`rate_limited`: by default 300 reads a minute per payment link, 3,000 per client address over the payment pages of all apps, or 5,000 per app.',
         ),
         502: {
           description:
