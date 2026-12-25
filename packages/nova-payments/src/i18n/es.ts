@@ -478,7 +478,7 @@ export const esLabels: NovaPaymentsLabels = {
     taxRate: 'IVA {rate} %',
     tax: 'IVA',
     total: 'Total',
-    poweredBy: 'Con tecnología de Quasar',
+    poweredBy: 'Con tecnología de TUWA Quasar',
     help: 'Ayuda',
     compact: '{count} artículos · IVA incl. {tax}',
     compactOne: '{count} artículo · IVA incl. {tax}',

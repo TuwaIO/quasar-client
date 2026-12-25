@@ -1019,7 +1019,7 @@ export type NovaPaymentsLabels = {
     tax: string;
     /** Total row (default: `Total`) */
     total: string;
-    /** Under the order (default: `Powered by Quasar`) */
+    /** Under the order (default: `Powered by TUWA Quasar`) */
     poweredBy: string;
     /** Before the seller's support email (default: `Help`) */
     help: string;

@@ -310,7 +310,7 @@ export function OrderTotal() {
 }
 
 /**
- * "Powered by Quasar", who sells and the seller's support email, at the same place on every step (WCAG 3.2.6). @internal
+ * "Powered by TUWA Quasar", who sells and the seller's support email, at the same place on every step (WCAG 3.2.6). @internal
  */
 export function SummaryFooter() {
   const { checkout, labels, locale } = useCheckoutContext();

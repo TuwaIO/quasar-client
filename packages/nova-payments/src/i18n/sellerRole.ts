@@ -8,12 +8,12 @@ import { type CheckoutLocale, checkoutLocaleOf } from './locales';
  * say otherwise. A language the package does not have gets the English sentence.
  */
 export const SELLER_ROLE: Readonly<Record<CheckoutLocale, string>> = {
-  en: '{seller} is the seller. Quasar is the payment software: it never holds your funds and is not a party to this purchase.',
-  uk: '{seller} — продавець. Quasar — платіжне програмне забезпечення: він ніколи не зберігає ваші кошти й не є стороною цієї покупки.',
-  'zh-CN': '{seller} 是卖方。Quasar 是付款软件：它从不持有您的资金，也不是此次购买的一方。',
-  es: '{seller} es el vendedor. Quasar es el software de pago: nunca guarda tus fondos y no es parte de esta compra.',
-  it: '{seller} è il venditore. Quasar è il software di pagamento: non detiene mai i tuoi fondi e non è parte di questo acquisto.',
-  de: '{seller} ist der Verkäufer. Quasar ist die Zahlungssoftware: Quasar verwahrt Ihre Mittel nie und ist nicht Partei dieses Kaufvertrags.',
+  en: '{seller} is the seller. TUWA Quasar is the payment software: it never holds your funds and is not a party to this purchase.',
+  uk: '{seller} — продавець. TUWA Quasar — платіжне програмне забезпечення: він ніколи не зберігає ваші кошти й не є стороною цієї покупки.',
+  'zh-CN': '{seller} 是卖方。TUWA Quasar 是付款软件：它从不持有您的资金，也不是此次购买的一方。',
+  es: '{seller} es el vendedor. TUWA Quasar es el software de pago: nunca guarda tus fondos y no es parte de esta compra.',
+  it: '{seller} è il venditore. TUWA Quasar è il software di pagamento: non detiene mai i tuoi fondi e non è parte di questo acquisto.',
+  de: '{seller} ist der Verkäufer. TUWA Quasar ist die Zahlungssoftware: Quasar verwahrt Ihre Mittel nie und ist nicht Partei dieses Kaufvertrags.',
 };
 
 /**

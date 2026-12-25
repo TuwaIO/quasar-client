@@ -24,13 +24,13 @@ const { CheckoutFrame } = await import('./PaymentCheckout');
 afterEach(() => unmount());
 
 const ROLE =
-  'Cosmos is the seller. Quasar is the payment software: it never holds your funds and is not a party to this purchase.';
+  'Paper Comet is the seller. TUWA Quasar is the payment software: it never holds your funds and is not a party to this purchase.';
 
 const show = (merchant: object = {}, values: object = {}, customization: object = {}) => {
   ctx = fixture.checkoutContextValue(customization as CheckoutContextValue['customization'], {
     checkout: {
       ...fixture.checkout,
-      merchant: { ...fixture.checkout.merchant, ...merchant },
+      merchant: { ...fixture.checkout.merchant, name: 'Paper Comet', ...merchant },
     } as typeof fixture.checkout,
     ...values,
   });
@@ -110,8 +110,9 @@ describe('who sells, and what Quasar is', () => {
     for (const { code } of CHECKOUT_LOCALES) {
       show({}, { locale: code });
       const text = fixture.text(SellerRole({}));
-      expect(text, code).toContain('Cosmos');
-      expect(text, code).toContain('Quasar');
+      expect(text, code).toContain('Paper Comet');
+      // In full: on a phone the signature is folded away, and this sentence is the first to name it
+      expect(text, code).toContain('TUWA Quasar');
       said.add(text);
       expect(Object.keys((await loadLabels(code)).summary), code).not.toContain('sellerRole');
     }
@@ -120,19 +121,19 @@ describe('who sells, and what Quasar is', () => {
     expect(fixture.text(SellerRole({}))).toBe(ROLE);
     show({}, { locale: 'zh-CN' });
     expect(fixture.text(SellerRole({}))).toBe(
-      'Cosmos 是卖方。Quasar 是付款软件：它从不持有您的资金，也不是此次购买的一方。',
+      'Paper Comet 是卖方。TUWA Quasar 是付款软件：它从不持有您的资金，也不是此次购买的一方。',
     );
   });
 
   it('names the seller as the invoice does', () => {
-    show({ seller: { legalName: 'Cosmos LLC' } });
-    expect(fixture.text(SellerRole({}))).toContain('Cosmos LLC is the seller.');
+    show({ seller: { legalName: 'Paper Comet LLC' } });
+    expect(fixture.text(SellerRole({}))).toContain('Paper Comet LLC is the seller.');
   });
 
   it('is said once: the seller details hold what the invoice says of the seller, the order panel the rest', () => {
-    show({ seller: { legalName: 'Cosmos LLC' }, supportEmail: 'help@cosmos.example' });
+    show({ seller: { legalName: 'Paper Comet LLC' }, supportEmail: 'help@comet.example' });
     const details = SellerDetailsContent({ checkout: ctx.checkout!, labels: defaultLabels });
-    expect(fixture.text(details)).toContain('Cosmos LLC');
+    expect(fixture.text(details)).toContain('Paper Comet LLC');
     expect(fixture.text(details)).not.toContain('payment software');
     for (const display of ['page', 'modal'] as const) {
       show({}, { display });
@@ -150,7 +151,7 @@ describe('who sells, and what Quasar is', () => {
     );
     expect(SellerDetailsContent({ checkout: ctx.checkout!, labels: defaultLabels })).toBeNull();
     unmount();
-    show({ links: { terms: 'https://cosmos.example/terms', refundPolicy: null, privacy: null } }, { display });
+    show({ links: { terms: 'https://comet.example/terms', refundPolicy: null, privacy: null } }, { display });
     expect(fixture.ofType(panel(display), Disclosure).map((part) => part.props.label)).toContain(
       defaultLabels.summary.sellerDetails,
     );
@@ -158,7 +159,7 @@ describe('who sells, and what Quasar is', () => {
 
   it('promises no security of the payment', async () => {
     show();
-    expect(fixture.text(SummaryFooter())).toContain('Powered by Quasar');
+    expect(fixture.text(SummaryFooter())).toContain('Powered by TUWA Quasar');
     for (const locale of ['en', 'uk', 'de', 'es', 'it', 'zh-CN']) {
       const { summary } = await loadLabels(locale);
       expect(summary.poweredBy).toContain('Quasar');
@@ -167,7 +168,7 @@ describe('who sells, and what Quasar is', () => {
   });
 
   it('keeps the order of a phone to the lines and the details', () => {
-    show({ seller: { legalName: 'Cosmos LLC' } });
+    show({ seller: { legalName: 'Paper Comet LLC' } });
     const tree = render(CompactSummary, {});
     expect(fixture.ofType(tree, SellerDetailsContent)).toHaveLength(1);
     expect(fixture.ofType(tree, SellerRole)).toHaveLength(0);
@@ -175,7 +176,7 @@ describe('who sells, and what Quasar is', () => {
 
   it('preserves line breaks in a multi-line seller address', () => {
     show({
-      seller: { legalName: 'Cosmos GmbH', address: 'Musterstraße 1\n2. OG, Tür 3\n10115 Berlin', country: 'DE' },
+      seller: { legalName: 'Paper Comet GmbH', address: 'Musterstraße 1\n2. OG, Tür 3\n10115 Berlin', country: 'DE' },
     });
     const details = SellerDetailsContent({ checkout: ctx.checkout!, labels: defaultLabels });
     const addressSpan = fixture
@@ -192,12 +193,12 @@ describe('who sells, and what Quasar is', () => {
   });
 
   it('uses a full-width colon with no trailing space after the help label in Simplified Chinese', async () => {
-    show({ supportEmail: 'help@cosmos.example' }, { locale: 'en', labels: defaultLabels });
-    expect(fixture.text(SummaryFooter())).toContain('Help: help@cosmos.example');
+    show({ supportEmail: 'help@comet.example' }, { locale: 'en', labels: defaultLabels });
+    expect(fixture.text(SummaryFooter())).toContain('Help: help@comet.example');
 
     const zhLabels = await loadLabels('zh-CN');
-    show({ supportEmail: 'help@cosmos.example' }, { locale: 'zh-CN', labels: zhLabels });
-    expect(fixture.text(SummaryFooter())).toContain('帮助：help@cosmos.example');
+    show({ supportEmail: 'help@comet.example' }, { locale: 'zh-CN', labels: zhLabels });
+    expect(fixture.text(SummaryFooter())).toContain('帮助：help@comet.example');
     expect(fixture.text(SummaryFooter())).not.toContain('帮助:');
   });
 
