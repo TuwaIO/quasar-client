@@ -247,6 +247,18 @@ Nova's own connection (`ownConnection`) keeps the connected wallet in `sessionSt
 
 The checkout routes of the Quasar API (`baseUrl`, Quasar Cloud by default): `GET /v1/payments/checkout/{token}`, its event stream and logo, and the `POST` routes of the steps (`buyer`, `locale`, `payer-proof/message`, `payer-proof`, `quote`, `submit`, `relay/authorize`; the wallet calls the `paymaster` route for sponsored calls, and so does the page's one-time account of a gasless payment). The EVM adapter reads balances and fee estimates through the RPC transports of your wagmi config (and the nonce and code of a one-time account; after a payment that reverted, its transaction and receipt, to tell whether its wallet set too low a gas limit), the Solana adapter through its `rpcUrls`, one URL or several a cluster, the next one when one does not answer (else the public endpoint of the cluster); links to transactions open the chain's block explorer (the explorer of the wagmi chain, the Solana Explorer). A refund calls only your server (the calls of its store); the adapters read the merchant wallet's balance and the fee the same way. Nova's own connection loads what its Satellite adapters and its Nova Connect modal load (see [`@tuwaio/nova-connect`](https://stories.tuwa.io/?path=/docs/packages-nova-connect-overview--docs)) through the RPC of its wagmi config and `rpcUrls`. The wallet asks the buyer, or the merchant for a refund, before every signature or transaction.
 
+While an EVM payment waits for its block, your Pulsar store (`pulsar`) keeps asking the network through the RPC of the wagmi config it was given, and your RPC plan pays for it; without `pulsar`, the page does not follow the payment there. How often is up to that config. By default viem asks every half a block, from twice a second to once in four seconds: on networks with fast blocks that is a lot, about 180 reads a minute on Base and over 300 on Arbitrum for each waiting buyer. Two settings bring it to about 50 at most:
+
+```ts
+const wagmiConfig = createConfig({
+  // ...your chains, connectors and transports
+  pollingInterval: 4_000,
+  cacheTime: 4_000,
+});
+```
+
+Set both: with `pollingInterval` alone it is about 60. The buyer waits no longer for it, as the page learns from Quasar that the invoice is paid. Only a transaction the wallet replaced (a speed-up, a cancellation) is noticed up to four seconds later.
+
 ---
 
 ## 🤝 Contributing & Support
