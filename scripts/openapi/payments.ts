@@ -2680,7 +2680,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         arrival: InvoiceUnverifiedArrival.optional(),
         mightHaveLanded: z.literal(true).optional().openapi({
           description:
-            'Nothing proves that the money stayed: `invoice.expired` of an invoice whose gasless or sponsored payment was still on its way, `refund.failed` of a refund whose transaction may still land. A system that sells the goods on or pays again on this event should check first.',
+            'Nothing proves that the money stayed: `invoice.expired` of an invoice whose payment was still on its way or lost sight of, or whose network could not be read; `refund.failed` of a refund whose transaction may still land. A system that sells the goods on or pays again on this event should check first.',
         }),
         checkoutPaused: z.literal(true).optional().openapi({
           description:

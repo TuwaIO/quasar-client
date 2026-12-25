@@ -250,9 +250,9 @@ export interface PaymentWebhookEvent {
      */
     arrival?: InvoiceUnverifiedArrival;
     /**
-     * Nothing proves that the money stayed: `invoice.expired` of an invoice whose gasless or sponsored payment was still
-     * on its way, `refund.failed` of a refund whose transaction may still land. Check before selling the goods on or
-     * paying again.
+     * Nothing proves that the money stayed: `invoice.expired` of an invoice whose payment was still on its way or lost
+     * sight of, or whose network could not be read; `refund.failed` of a refund whose transaction may still land. Check
+     * before selling the goods on or paying again.
      */
     mightHaveLanded?: true;
     /**
