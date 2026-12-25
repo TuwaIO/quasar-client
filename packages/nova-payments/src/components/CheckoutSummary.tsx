@@ -3,7 +3,14 @@ import type { CheckoutView } from '@tuwaio/quasar-sdk/checkout';
 import { type ReactNode, useId, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
-import { formatCountLabel, formatLabel, type NovaPaymentsLabels, sellerRoleText } from '../i18n';
+import {
+  formatCountLabel,
+  formatLabel,
+  formatLabelParts,
+  type NovaPaymentsLabels,
+  sellerPrivacyText,
+  sellerRoleText,
+} from '../i18n';
 import { deadlineState } from '../utils/checkout';
 import { formatCountdown, formatFiat, minorToDecimal } from '../utils/format';
 import { safeHttpUrl } from '../utils/safeHttpUrl';
@@ -125,6 +132,42 @@ export function SellerRole({ className }: { className?: string }) {
       )}
     >
       {sellerRoleText(locale, merchant.seller?.legalName || merchant.name)}
+    </p>
+  );
+}
+
+/**
+ * Where the buyer reads how the seller uses their data: under who sells, before a wallet is connected or a detail typed.
+ * As there, its text is the package's (`SELLER_PRIVACY`) and no label. Nothing where the seller linked no notice: a test
+ * invoice, or one issued before its seller did. @internal
+ */
+export function SellerPrivacy({ className }: { className?: string }) {
+  const { checkout, locale } = useCheckoutContext();
+  const notice = checkout && safeHttpUrl(checkout.merchant.links.privacy);
+  if (!notice) return null;
+  const { merchant } = checkout;
+  const { text, link } = sellerPrivacyText(locale);
+  return (
+    <p
+      className={cn(
+        'novapay:m-0 novapay:mt-1 novapay:text-[11px] novapay:leading-snug novapay:text-[var(--tuwa-text-secondary)]',
+        className,
+      )}
+    >
+      {formatLabelParts(text, {
+        seller: merchant.seller?.legalName || merchant.name,
+        privacy: (
+          <a
+            key="privacy"
+            href={notice}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn('novapay:text-[var(--tuwa-text-accent)] novapay:underline', focusRing)}
+          >
+            {link}
+          </a>
+        ),
+      })}
     </p>
   );
 }

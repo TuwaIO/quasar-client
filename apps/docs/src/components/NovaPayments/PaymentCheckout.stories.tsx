@@ -189,6 +189,43 @@ export const NotFound: Story = { args: { mode: 'notFound' } };
 /** The API is down: the buyer can try again. */
 export const Failure: Story = { args: { mode: 'failure' } };
 
+/**
+ * On the first step, before a wallet is connected, at 320 px wide: under who sells stands how the seller uses the data
+ * of the buyer, with the seller's privacy notice, which opens beside the payment.
+ */
+export const PrivacyNotice: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const notice = await canvas.findByRole('link', { name: 'privacy notice' });
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveAttribute('href', 'https://acme.example/privacy');
+    await expect(notice).toHaveAttribute('target', '_blank');
+    await expect(notice.closest('p')).toHaveTextContent('How Acme Labs B.V. uses your data: privacy notice');
+    await expect(notice.closest('p')!.previousElementSibling).toHaveTextContent(/^Acme Labs B\.V\. is the seller\./);
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The seller linked no privacy notice, as on a test invoice: the line is not there, and leaves no empty place. */
+export const WithoutPrivacyNotice: Story = {
+  args: {
+    view: sampleCheckout({
+      merchant: {
+        ...sampleCheckout().merchant,
+        links: { terms: null, refundPolicy: null, privacy: null },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const role = await canvas.findByText(/^Acme Labs B\.V\. is the seller\./);
+    await expect(role.nextElementSibling).toBeNull();
+    await expect(canvas.queryByText(/uses your data/)).toBeNull();
+  },
+};
+
 /** Two minutes before the deadline: the countdown shows seconds and screen readers hear the time left. */
 export const DeadlineSoon: Story = {
   args: { view: sampleCheckout({}, { dueAt: new Date(Date.now() + 61_000).toISOString() }) },

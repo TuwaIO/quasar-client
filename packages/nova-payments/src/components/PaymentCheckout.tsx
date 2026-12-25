@@ -45,7 +45,7 @@ import { refusalOfAnyStepText, startsNoPayment } from '../utils/refusals';
 import { BuyerScreen } from './BuyerScreen';
 import { CheckoutContextProvider, type CheckoutContextValue } from './checkoutContext';
 import { CheckoutHeader, MobileSteps } from './CheckoutHeader';
-import { CheckoutSummary, CompactSummary, SellerRole } from './CheckoutSummary';
+import { CheckoutSummary, CompactSummary, SellerPrivacy, SellerRole } from './CheckoutSummary';
 import { checkoutLayout, checkoutWidthClasses, screenHeading, screenTitle } from './classes';
 import { ConfirmScreen } from './ConfirmScreen';
 import { ConfirmWalletScreen } from './ConfirmWalletScreen';
@@ -339,10 +339,12 @@ export function CheckoutFrame({
               <ScreenBody />
             )}
           </div>
-          {/* Who sells and what Quasar is, under every step on every width: the frame draws it, outside every part a page
-              replaces and every class it gives, so an order panel of its own or a screen of its own never takes it away */}
+          {/* Who sells, what Quasar is and how the seller uses the data of the buyer, under every step on every width: the
+              frame draws it, outside every part a page replaces and every class it gives, so an order panel of its own or
+              a screen of its own never takes it away */}
           <div className="novapay:px-4 novapay:pt-2 novapay:pb-3">
             <SellerRole />
+            <SellerPrivacy />
           </div>
         </GlideHeight>
       </div>

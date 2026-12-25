@@ -176,6 +176,8 @@ After the payment the checkout shows its outcome: confirming, paid with the rece
 
 Besides the `--tuwa-*` theme variables of `@tuwaio/nova-core` and the labels, `customization` of `PaymentCheckout` adds classes to its parts from the state of the checkout (`classNames`) and replaces parts (`components`): the header, the order, the steps, the token and network options, the main button, the QR code, the outcome icon, the status chip (`classNames.statusChip`), or whole screens by name (`failed` among them). A replacement reads the checkout with `useCheckoutContext`. A replaced screen that shows `WalletPrompt` while the wallet asks puts it in place of its step: it hides the step meanwhile (`display: none` and `inert`, so the step keeps its state) and passes the step's height as `stepHeight`, so the checkout keeps its height on a phone. Classes are added after the default ones; change a color a part already sets with the theme variables or by replacing the part. `handlers` wrap the actions of the buyer (`onMethodSelect`, `onQuote`, `onSubmit`, `onLocaleChange`: call `proceed()` to go on, or do something else) and tell what happened (`onStatusChange`, `onError`, `onExpire`); `config` turns off animations, the steps or the balance check and sets the minutes of the deadline announcements; `childCustomizations` styles the Nova Transactions parts of the confirm and paid steps.
 
+Two lines stand under every step in words of the package that no label, class or part replaces: who sells and what Quasar is, and how the seller uses the data of the buyer, with the privacy notice the seller linked in the checkout settings of its app (no line without one).
+
 ```tsx
 'use client';
 
