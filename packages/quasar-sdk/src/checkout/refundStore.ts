@@ -1186,12 +1186,15 @@ export function createRefundStore(options: RefundStoreOptions): RefundStore {
 
             const again =
               unheard?.refundId === asked.id && unheard.from === from && unheard.amount === amount ? unheard : null;
-            // One to another wallet or for another amount is not the same request, and no wallet saw that one
-            if (unheard && !again) requestOver(unheard.refundId, unheard.id);
+            // One to another wallet or for another amount is not the same request, and no wallet saw that one: nobody has to
+            // look for it, also when the word that it is over comes after the new one
+            const unseen = unheard && !again ? unheard : null;
+            if (unseen) requestOver(unseen.refundId, unseen.id);
+            const lookedInto = [...seen, ...(unseen ? [unseen.id] : [])];
             unheard = null;
             let id = again?.id ?? `${TOLD}${newRequestId()}`;
             const say = async () =>
-              answerOf<RefundWithRequests>(await askWallet(asked.id, { id, seen: [...seen], amount, from }));
+              answerOf<RefundWithRequests>(await askWallet(asked.id, { id, seen: lookedInto, amount, from }));
             try {
               const refund = await say().catch((error: unknown) => {
                 if (errorOf(error).code !== 'refund_request_used') throw error;

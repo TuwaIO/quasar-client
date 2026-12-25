@@ -1407,6 +1407,23 @@ describe('createRefundStore', () => {
         expect(of.asked().at(-1)).toMatchObject({ id: second, from: '0xanother' });
         await vi.waitFor(() => expect(of.open().map(({ id }) => id)).toEqual([second]));
       });
+
+      // The two calls travel side by side: Quasar would warn of the first request, and the merchant would look for it in vain
+      it('has nobody look into a wallet for the request no wallet saw, when the word of it is late', async () => {
+        const of = quasar();
+        const calls = {
+          ...of.calls,
+          askWallet: lost(of, { heard: true }) as (typeof of.calls)['askWallet'],
+          walletAnswered: vi.fn(() => new Promise<never>(() => {})),
+        };
+        const store = page(calls);
+        await ask(store);
+        const [first] = of.asked();
+        calls.askWallet.mockImplementation(of.calls.askWallet);
+        const second = idOf(await ask(store, [], '0xanother'));
+        expect(of.asked().at(-1)).toMatchObject({ id: second, from: '0xanother' });
+        expect(calls.walletAnswered).toHaveBeenCalledWith('ref_1', first.id);
+      });
     });
 
     it('takes another ID where Quasar has an answer to this one already, in the same press', async () => {
