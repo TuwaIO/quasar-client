@@ -113,7 +113,10 @@ export type NovaPaymentsLabels = {
     payerNotExpected: string;
     /** The paying wallet is the wallet the invoice is paid to (`payer_is_recipient`) */
     payerIsRecipient: string;
-    /** Too many tries (`rate_limited`) (default: `Too many tries. Wait a minute and try again.`) */
+    /**
+     * Too many tries (`rate_limited`), on every step and where the checkout did not open (default: `Too many tries. Wait a
+     * minute and try again.`)
+     */
     rateLimited: string;
     paymentFailed: string;
     restSameMethod: string;

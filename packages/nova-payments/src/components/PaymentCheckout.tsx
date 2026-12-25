@@ -164,10 +164,11 @@ function LoadingScreen() {
   );
 }
 
-/** The checkout could not be read: a wrong or retired link, or a failure to retry. @internal */
+/** The checkout could not be read: a wrong or retired link, too many calls in a minute, or a failure to retry. @internal */
 function ErrorScreen() {
   const { labels, state, store } = useCheckoutContext();
   const notFound = state.error?.code === 'checkout_not_found';
+  const other = state.error?.code === 'rate_limited' ? labels.method.rateLimited : labels.error.generic;
   return (
     <div
       role="alert"
@@ -178,7 +179,7 @@ function ErrorScreen() {
         {labels.error.title}
       </h2>
       <p className="novapay:m-0 novapay:max-w-sm novapay:text-[13px] novapay:text-[var(--tuwa-text-secondary)]">
-        {notFound ? labels.error.notFound : labels.error.generic}
+        {notFound ? labels.error.notFound : other}
       </p>
       {!notFound && (
         <SecondaryButton onClick={() => void store.getState().load()} className="novapay:w-auto novapay:px-6">

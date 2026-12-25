@@ -32,6 +32,14 @@ const issueText = (labels: NovaPaymentsLabels, issue: BuyerIssue) =>
       ? labels.buyer.invalidCountry
       : labels.buyer.required;
 
+/** What Quasar's refusal of the details says: that they are to be checked only where nothing else is the reason. */
+const refusedText = (code: string, labels: NovaPaymentsLabels, merchant: string) => {
+  // The node has paused new payments: the details are fine, and only the seller can say more
+  if (code === 'checkout_paused') return formatLabel(labels.error.checkoutPaused, { merchant });
+  if (code === 'rate_limited') return labels.method.rateLimited;
+  return labels.buyer.refused;
+};
+
 /** Fields on two columns from 640 px; the others take the whole row. */
 const HALF_WIDTH = new Set<keyof Buyer>(['postalCode', 'city', 'taxId', 'registrationNumber']);
 // On a page the screen has the room for these side by side too, when its area is wide enough
@@ -194,12 +202,7 @@ export function BuyerScreen() {
         </div>
         {/* What Quasar answers is in English: the buyer reads the language of the checkout */}
         {state.error && state.phase === 'buyer' && (
-          <ScreenError>
-            {/* The node has paused new payments: the details are fine, and only the seller can say more */}
-            {state.error.code === 'checkout_paused'
-              ? formatLabel(labels.error.checkoutPaused, { merchant: checkout.merchant.name })
-              : labels.buyer.refused}
-          </ScreenError>
+          <ScreenError>{refusedText(state.error.code, labels, checkout.merchant.name)}</ScreenError>
         )}
       </ScreenContent>
       <ScreenFooter>

@@ -210,7 +210,7 @@ describe('Quasar SDK', () => {
       vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
         spans.push(ms);
         const ended = new AbortController();
-        setTimeout(() => ended.abort(new DOMException('The operation timed out', 'TimeoutError')), 200);
+        setTimeout(() => ended.abort(new DOMException('The operation timed out', 'TimeoutError')), 1_000);
         return ended.signal;
       });
       let requests = 0;
@@ -249,6 +249,7 @@ describe('Quasar SDK', () => {
     const READS: [read: string, call: () => Promise<unknown>, itsOwn: string][] = [
       ['an invoice', () => quasar.payments.getInvoice('inv_1'), 'invoice_not_found'],
       ['a document', () => quasar.payments.getDocument('inv_1', 'invoice'), 'document_not_found'],
+      ['a payment page', () => checkoutApi('tok_1', 'https://quasar.example').view(), 'checkout_not_found'],
     ];
     it.each(READS)('has %s asked for once more, as a 502 has', async (_, call) => {
       for (const first of [ofProxy, () => new Response('Bad gateway', { status: 502 })]) {
@@ -286,29 +287,39 @@ describe('Quasar SDK', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
-    it.each([
-      ['answers a read that comes again once it has its routes', 300, 'answered'],
-      ['is told of as it is, where it takes longer than the pause', 30_000, { status: 404, code: undefined }],
-    ])('of a proxy that wakes %s', { timeout: 20_000 }, async (_, wakesFor, outcome) => {
-      let wokeAt = 0;
-      let requests = 0;
-      const server = createServer((_request, response) => {
-        requests += 1;
-        wokeAt ||= performance.now();
-        const hasRoutes = performance.now() - wokeAt >= wakesFor;
-        response.writeHead(hasRoutes ? 200 : 404, { 'content-type': hasRoutes ? 'application/json' : 'text/plain' });
-        response.end(hasRoutes ? '{"id":"inv_1"}' : '404 page not found');
+    describe('of a proxy that wakes', { timeout: 20_000 }, () => {
+      /** A server without routes for a while after its first request, and how often it was asked. */
+      const wakesFor = async (ms: number, read: (baseUrl: string) => Promise<unknown>) => {
+        let wokeAt = 0;
+        let requests = 0;
+        const server = createServer((_request, response) => {
+          requests += 1;
+          wokeAt ||= performance.now();
+          const hasRoutes = performance.now() - wokeAt >= ms;
+          response.writeHead(hasRoutes ? 200 : 404, { 'content-type': hasRoutes ? 'application/json' : 'text/plain' });
+          response.end(hasRoutes ? '{"id":"inv_1"}' : '404 page not found\n');
+        });
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        try {
+          const { port } = server.address() as AddressInfo;
+          return { outcome: await failure(read(`http://127.0.0.1:${port}`)), requests };
+        } finally {
+          server.closeAllConnections();
+          server.close();
+        }
+      };
+      const FROM: [read: string, read: (baseUrl: string) => Promise<unknown>][] = [
+        ['an invoice', (baseUrl) => new Quasar({ secretKey: 'sk_test_1', baseUrl }).payments.getInvoice('inv_1')],
+        ['a payment page', (baseUrl) => checkoutApi('tok_1', baseUrl).view()],
+      ];
+
+      it.each(FROM)('comes no more once it has its routes: %s is read the second time', async (_, read) => {
+        expect(await wakesFor(300, read)).toEqual({ outcome: 'answered', requests: 2 });
       });
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-      try {
-        const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-        const shop = new Quasar({ secretKey: 'sk_test_1', baseUrl });
-        expect(await failure(shop.payments.getInvoice('inv_1'))).toEqual(outcome);
-        expect(requests).toBe(2);
-      } finally {
-        server.closeAllConnections();
-        server.close();
-      }
+
+      it.each(FROM)('is told as it is, where it takes longer than the pause: %s', async (_, read) => {
+        expect(await wakesFor(30_000, read)).toEqual({ outcome: { status: 404, code: undefined }, requests: 2 });
+      });
     });
 
     // Asked again at once, it met the same answer: the proxy needs a part of a second for its routes

@@ -89,8 +89,9 @@ export type CheckoutPhase =
  * buyer may pay again once it can never pay the invoice; one that may still pay it keeps `phase` `unconfirmed`, with no
  * plain second payment), `payment_unconfirmed` (Quasar could not confirm the transaction, or has not received it yet,
  * but it may still have gone through: check the wallet before paying again; `rechecked` says whether Quasar reads it
- * again; `reason` `tx_already_used` and `settlement_failed` say more, see {@link CheckoutError.reason}) and
- * `request_failed` (no answer).
+ * again; `reason` `tx_already_used` and `settlement_failed` say more, see {@link CheckoutError.reason}),
+ * `rate_limited` (too many calls in a minute, also where a proxy in front of Quasar says so with a 429 that names no
+ * code: wait a minute) and `request_failed` (no answer, or one that names no code).
  */
 export interface CheckoutError {
   /** Stable code. */
@@ -1346,7 +1347,8 @@ function errorOf(error: unknown): CheckoutError {
   if (error instanceof QuasarSDKError) {
     const { reason, originWallet } = error.details ?? {};
     return {
-      code: error.code ?? 'request_failed',
+      // A proxy before Quasar counts the calls of a visitor too, and names no code: the page waits a minute all the same
+      code: error.code ?? (error.status === 429 ? 'rate_limited' : 'request_failed'),
       message: error.message,
       status: error.status,
       issues: error.issues,
