@@ -1,0 +1,14 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/nova-payments/i18n/Variables/SELLER_PRIVACY" />
+
+# SELLER\_PRIVACY
+
+> `const` **SELLER\_PRIVACY**: `Readonly`\<`Record`\<[`CheckoutLocale`](?path=/docs/packages-nova-payments-i18n-type-aliases-checkoutlocale--docs), [`SellerPrivacyText`](?path=/docs/packages-nova-payments-i18n-interfaces-sellerprivacytext--docs)\>\>
+
+Defined in: [nova-payments/src/i18n/sellerPrivacy.ts:17](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/sellerPrivacy.ts#L17)
+
+Where the buyer reads how the seller uses their data, in each language of the checkout. It is no label, as who sells
+is none (`SELLER_ROLE`): neither the `labels` of `NovaPaymentsProvider` or of the checkout nor
+`customization.labels.transform` changes it, so a page that embeds the checkout can neither take it away nor make it
+say otherwise. A language the package does not have gets the English line.

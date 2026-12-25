@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **OutcomeScreen**(`props`): `Element` \| `null`
 
-Defined in: [nova-payments/src/components/OutcomeScreen.tsx:191](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/OutcomeScreen.tsx#L191)
+Defined in: [nova-payments/src/components/OutcomeScreen.tsx:192](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/components/OutcomeScreen.tsx#L192)
 
 An outcome other than paid: a payment Quasar could not confirm (`unconfirmed`: it may still arrive, so the buyer
 checks the wallet before paying again; only while Quasar still reads it again, `error.rechecked` of the checkout
@@ -28,8 +28,9 @@ seller with its transaction hash, one that does not pay the invoice and may have
 showed, a payment made with it, as this page does not see it; while this page follows a payment on its way, until
 when it does, `followingUntil` of the checkout store), a cancelled one (the same: never "nothing was charged" while a
 payment may still arrive, also after a QR code showed, and "recorded if it arrives" only for a payment Quasar
-records), a corrected one ("Open \<new invoice\>" opens it here) and a payer the wallet check refused ("Use another
-wallet"). Each offers to contact the seller.
+records), a corrected one ("Open \<new invoice\>" opens it here), a payer that is not the wallet the seller named ("Use
+another wallet") and one the wallet check refused, who is told to ask the seller for a person to look at it and is
+offered no other wallet. Each offers to contact the seller.
 
 ## Parameters
 
