@@ -1,9 +1,10 @@
 import { cn } from '@tuwaio/nova-core';
 import type { Buyer } from '@tuwaio/quasar-sdk';
+import type { CheckoutError } from '@tuwaio/quasar-sdk/checkout';
 import { type FormEvent, Fragment, useId, useMemo, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
-import { formatLabel, type NovaPaymentsLabels } from '../i18n';
+import type { NovaPaymentsLabels } from '../i18n';
 import {
   type BuyerCollect,
   buyerFields,
@@ -12,6 +13,7 @@ import {
   cleanBuyer,
   countryOptions,
 } from '../utils/buyer';
+import { refusalOfAnyStepText } from '../utils/refusals';
 import { focusRing } from './classes';
 import { ChevronDownIcon } from './icons';
 import { CheckBox, PrimaryButton, ScreenContent, ScreenError, ScreenFooter } from './ScreenParts';
@@ -31,6 +33,15 @@ const issueText = (labels: NovaPaymentsLabels, issue: BuyerIssue) =>
     : issue === 'country'
       ? labels.buyer.invalidCountry
       : labels.buyer.required;
+
+/** Why the details were not saved. The buyer is asked to check them only where Quasar found them wrong. */
+const refusedText = (error: CheckoutError, labels: NovaPaymentsLabels, merchant: string) => {
+  const { code, status = 400 } = error;
+  const ofAnyStep = refusalOfAnyStepText(error, labels, merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
+  if (code === 'request_failed') return labels.pay.noAnswer;
+  return status === 400 ? labels.buyer.refused : labels.error.generic;
+};
 
 /** Fields on two columns from 640 px; the others take the whole row. */
 const HALF_WIDTH = new Set<keyof Buyer>(['postalCode', 'city', 'taxId', 'registrationNumber']);
@@ -194,12 +205,7 @@ export function BuyerScreen() {
         </div>
         {/* What Quasar answers is in English: the buyer reads the language of the checkout */}
         {state.error && state.phase === 'buyer' && (
-          <ScreenError>
-            {/* The node has paused new payments: the details are fine, and only the seller can say more */}
-            {state.error.code === 'checkout_paused'
-              ? formatLabel(labels.error.checkoutPaused, { merchant: checkout.merchant.name })
-              : labels.buyer.refused}
-          </ScreenError>
+          <ScreenError>{refusedText(state.error, labels, checkout.merchant.name)}</ScreenError>
         )}
       </ScreenContent>
       <ScreenFooter>

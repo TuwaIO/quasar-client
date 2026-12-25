@@ -9,6 +9,7 @@ import type { CheckoutError, CheckoutQuote, CheckoutState } from '@tuwaio/quasar
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import type { CheckoutWallet } from './methods';
 import type { PayPath } from './pay';
+import { refusalOfAnyStepText, startsNoPayment } from './refusals';
 import type { PaymentWalletErrorKind } from './walletErrors';
 
 /** Why the wallet did not confirm: its kind of failure, or a network switch the buyer refused. */
@@ -104,8 +105,6 @@ const CONFIRMATION_REQUEST_CODES: ReadonlySet<string> = new Set([
   'request_failed',
   'origin_required',
   'invoice_not_payable',
-  // The node has paused new payments, the confirmation's requests too
-  'checkout_paused',
 ]);
 
 /**
@@ -118,7 +117,9 @@ const CONFIRMATION_REQUEST_CODES: ReadonlySet<string> = new Set([
  */
 export function isConfirmationError(error: CheckoutError | null | undefined): boolean {
   const code: string | undefined = error?.code;
-  return isPayerProofError(error) || (code !== undefined && CONFIRMATION_REQUEST_CODES.has(code));
+  // A shop that starts no new payment refuses the requests of the confirmation too
+  if (isPayerProofError(error) || startsNoPayment(error)) return true;
+  return code !== undefined && CONFIRMATION_REQUEST_CODES.has(code);
 }
 
 /**
@@ -151,6 +152,9 @@ export function payerProofErrorText(
   if (problem === 'notAuthorized') return formatLabel(labels.pay.notAuthorized, values);
   if (problem === 'alreadyPending') return formatLabel(labels.walletPrompt.stillWaiting, values);
   if (problem) return formatLabel(labels.payerProof.failed, values);
+  // No signature helps while the shop starts no payment: only the seller can say more
+  const ofAnyStep = refusalOfAnyStepText(error, labels, values.merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
   // Error codes newer than some `@tuwaio/quasar-sdk` alphas: compare them as strings
   const code: string | undefined = error?.code;
   switch (code) {
@@ -170,13 +174,8 @@ export function payerProofErrorText(
     // The wallet the invoice is paid to: another wallet has to pay
     case 'payer_is_recipient':
       return labels.method.payerIsRecipient;
-    case 'rate_limited':
-      return labels.method.rateLimited;
     case 'request_failed':
       return labels.pay.noAnswer;
-    // No signature helps while the node has paused new payments: only the seller can say more
-    case 'checkout_paused':
-      return formatLabel(labels.error.checkoutPaused, values);
     default:
       return labels.error.generic;
   }

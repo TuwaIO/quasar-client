@@ -18,6 +18,7 @@ import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { isMovedMoneyFailure, isPaidElsewhere, type UnconfirmedFollowUp, unconfirmedFollowUp } from './checkout';
 import { joinSentences } from './format';
 import type { CheckoutWallet } from './methods';
+import { refusalOfAnyStepText } from './refusals';
 import { safeHttpUrl } from './safeHttpUrl';
 
 /**
@@ -248,6 +249,9 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
   // It may have moved money: never "something went wrong", say what happens to it and whom to contact
   const leftTheWallet = leftTheWalletText(error, labels, merchant);
   if (leftTheWallet !== null) return leftTheWallet;
+  // The shop starts no payment now: no other method or wallet helps, and only the seller can say more
+  const ofAnyStep = refusalOfAnyStepText(error, labels, merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
   if (isMethodNotOffered(error)) return labels.method.methodUnavailable;
   switch (error.code) {
     case 'screening_unavailable':
@@ -261,16 +265,11 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
       return labels.method.payerIsRecipient;
     case 'too_many_payments':
       return formatLabel(labels.method.tooManyPayments, { merchant });
-    // The node has paused new payments: no other method or wallet helps, and only the seller can say more
-    case 'checkout_paused':
-      return formatLabel(labels.error.checkoutPaused, { merchant });
     // Only a wallet that cannot sign for Quasar hears this: one that can is asked to
     case 'too_many_payers':
       return formatLabel(labels.method.tooManyPayers, { merchant });
     case 'native_from_contract':
       return labels.method.nativeFromSmartWallet;
-    case 'rate_limited':
-      return labels.method.rateLimited;
     case 'price_unavailable':
       return labels.method.priceUnavailable;
     case 'consent_required':

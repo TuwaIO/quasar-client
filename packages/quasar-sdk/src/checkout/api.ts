@@ -5,6 +5,7 @@
 import { ofetch } from 'ofetch';
 
 import { BASE_API_URL } from '../constants';
+import { callRules } from '../core/callRules';
 import { QuasarSDKError, toQuasarSDKError } from '../core/errors';
 import type { Buyer, InvoiceLocale } from '../modules/payments/types';
 import type {
@@ -50,8 +51,7 @@ export function checkoutApi(token: string, customBaseUrl?: string): CheckoutApi 
       return await ofetch<T>(checkoutPath(token, route), {
         baseURL: baseUrl,
         method: body ? 'POST' : 'GET',
-        // Not `timeout` of `ofetch`: it ends with the headers of the first answer, and the request it repeats has no limit
-        signal: AbortSignal.timeout(timeout),
+        ...callRules(timeout),
         ...(body ? { body } : {}),
       });
     } catch (error) {

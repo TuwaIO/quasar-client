@@ -41,6 +41,7 @@ import { hasFamilyConnector } from '../utils/mobileWallet';
 import { isSameWallet, needsLeaveConfirm, needsTheClock } from '../utils/outcome';
 import { handOffPayUrl, payeeStatus, verifyInvoiceAddressWith, verifyPayeeWith } from '../utils/payee';
 import { lockPrice } from '../utils/payerProof';
+import { refusalOfAnyStepText, startsNoPayment } from '../utils/refusals';
 import { BuyerScreen } from './BuyerScreen';
 import { CheckoutContextProvider, type CheckoutContextValue } from './checkoutContext';
 import { CheckoutHeader, MobileSteps } from './CheckoutHeader';
@@ -164,10 +165,16 @@ function LoadingScreen() {
   );
 }
 
-/** The checkout could not be read: a wrong or retired link, or a failure to retry. @internal */
+/**
+ * The checkout could not be read: a wrong or retired link, a shop that starts no payment, too many calls in a minute, or a
+ * failure to retry.
+ *
+ * @internal
+ */
 function ErrorScreen() {
-  const { labels, state, store } = useCheckoutContext();
+  const { checkout, labels, state, store } = useCheckoutContext();
   const notFound = state.error?.code === 'checkout_not_found';
+  const other = refusalOfAnyStepText(state.error, labels, checkout?.merchant.name ?? '') ?? labels.error.generic;
   return (
     <div
       role="alert"
@@ -178,9 +185,9 @@ function ErrorScreen() {
         {labels.error.title}
       </h2>
       <p className="novapay:m-0 novapay:max-w-sm novapay:text-[13px] novapay:text-[var(--tuwa-text-secondary)]">
-        {notFound ? labels.error.notFound : labels.error.generic}
+        {notFound ? labels.error.notFound : other}
       </p>
-      {!notFound && (
+      {!notFound && !startsNoPayment(state.error) && (
         <SecondaryButton onClick={() => void store.getState().load()} className="novapay:w-auto novapay:px-6">
           {labels.common.retry}
         </SecondaryButton>

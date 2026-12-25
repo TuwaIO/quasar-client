@@ -165,7 +165,7 @@ describe('Quasar SDK', () => {
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
       const { port } = server.address() as AddressInfo;
       const baseUrl = `http://127.0.0.1:${port}`;
-      const quasar = new Quasar({ secretKey: 'sk_test_1', baseUrl, timeout: 200 });
+      const quasar = new Quasar({ secretKey: 'sk_test_1', baseUrl, timeout: 1_000 });
       const outcome = call(quasar, { baseUrl }).then(
         () => 'answered',
         (error: unknown) => error,
@@ -210,7 +210,7 @@ describe('Quasar SDK', () => {
       vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
         spans.push(ms);
         const ended = new AbortController();
-        setTimeout(() => ended.abort(new DOMException('The operation timed out', 'TimeoutError')), 200);
+        setTimeout(() => ended.abort(new DOMException('The operation timed out', 'TimeoutError')), 1_000);
         return ended.signal;
       });
       let requests = 0;
@@ -223,6 +223,176 @@ describe('Quasar SDK', () => {
       );
       expect(ended).toBeInstanceOf(QuasarSDKError);
       expect({ requests, spans }).toEqual({ requests: 2, spans: [45_000] });
+    });
+  });
+
+  // A proxy that wakes before Quasar has no routes yet and answers 404 to every address: a shop's server took it for an
+  // invoice that does not exist. The same proxy answers 502 a moment later, and that was asked for again
+  describe('a 404 that names no code, of a proxy before Quasar', () => {
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    const ofProxy = () =>
+      new Response('404 page not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    const ofQuasar = (code: string) => json(404, { error: { code, message: 'There is none' } });
+    const answering = (...answers: (() => Response)[]) => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      for (const answer of answers) fetchSpy.mockImplementationOnce(async () => answer());
+      return fetchSpy.mockImplementation(async () => json(200, { id: 'asked once too often' }));
+    };
+    const quasar = new Quasar({ secretKey: 'sk_test_1', baseUrl: 'https://quasar.example' });
+    const failure = (call: Promise<unknown>) =>
+      call.then(
+        () => 'answered',
+        (error: QuasarSDKError) => ({ status: error.status, code: error.code }),
+      );
+
+    const READS: [read: string, call: () => Promise<unknown>, itsOwn: string][] = [
+      ['an invoice', () => quasar.payments.getInvoice('inv_1'), 'invoice_not_found'],
+      ['a document', () => quasar.payments.getDocument('inv_1', 'invoice'), 'document_not_found'],
+      ['a payment page', () => checkoutApi('tok_1', 'https://quasar.example').view(), 'checkout_not_found'],
+    ];
+    it.each(READS)('has %s asked for once more, as a 502 has', async (_, call) => {
+      for (const first of [ofProxy, () => new Response('Bad gateway', { status: 502 })]) {
+        const fetchSpy = answering(first, () => json(200, { id: 'inv_1' }));
+        await expect(call()).resolves.toBeTruthy();
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it.each(READS)('is told of %s after the second one, without a code', async (_, call) => {
+      for (const second of [
+        ofProxy,
+        () => json(404, { statusCode: 404, message: 'Cannot GET /', error: 'Not Found' }),
+      ]) {
+        const fetchSpy = answering(ofProxy, second);
+        expect(await failure(call())).toEqual({ status: 404, code: undefined });
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it.each(READS)(
+      'is not the 404 of Quasar, which says at once that there is no such thing: %s',
+      async (_, call, itsOwn) => {
+        const fetchSpy = answering(() => ofQuasar(itsOwn));
+        expect(await failure(call())).toEqual({ status: 404, code: itsOwn });
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    // Half a second later nothing has changed for these, and a call past the limit of a minute counts once more
+    it.each([
+      ['a 429 of Quasar', () => json(429, { error: { code: 'rate_limited', message: 'Too many requests' } })],
+      ['a 429 of a proxy', () => new Response('Too Many Requests', { status: 429, headers: { 'retry-after': '60' } })],
+      ['a 409 of Quasar', () => json(409, { error: { code: 'conflict', message: 'It has changed' } })],
+      ['a 409 that names no code', () => new Response('Conflict', { status: 409 })],
+      ['a 408 that names a code', () => json(408, { statusCode: 408, code: 'too_slow', message: 'Too slow' })],
+      ['a 403 of a proxy', () => new Response('Forbidden', { status: 403 })],
+    ])('is no reason to ask again for %s', async (_, answer) => {
+      const fetchSpy = answering(answer);
+      expect(await failure(quasar.payments.getInvoice('inv_1'))).toMatchObject({ status: answer().status });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['a 408', () => new Response('Request Timeout', { status: 408 })],
+      ['a 425', () => new Response('Too Early', { status: 425 })],
+      ['a 500 of Quasar', () => json(500, { statusCode: 500, code: 'internal_error', message: 'It failed' })],
+      ['a 503 of Quasar', () => json(503, { statusCode: 503, code: 'temporarily_unavailable', message: 'Away' })],
+      ['a 504', () => new Response('Gateway Timeout', { status: 504 })],
+      ['a 522 of Cloudflare', () => new Response('error code: 522', { status: 522 })],
+      [
+        'no answer at all',
+        () => {
+          throw new TypeError('fetch failed');
+        },
+      ],
+    ])('has a read asked for once more after %s, as the server was not ready', async (_, answer) => {
+      const fetchSpy = answering(answer, () => json(200, { id: 'inv_1' }));
+      await expect(quasar.payments.getInvoice('inv_1')).resolves.toMatchObject({ id: 'inv_1' });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes the one repeat a read has, whatever came before it', async () => {
+      const fetchSpy = answering(() => new Response('Bad gateway', { status: 502 }), ofProxy);
+      expect(await failure(quasar.payments.getInvoice('inv_1'))).toEqual({ status: 404, code: undefined });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    describe('of a proxy that wakes', { timeout: 20_000 }, () => {
+      /** A server without routes for a while after its first request, and how often it was asked. */
+      const wakesFor = async (ms: number, read: (baseUrl: string) => Promise<unknown>) => {
+        let wokeAt = 0;
+        let requests = 0;
+        const server = createServer((_request, response) => {
+          requests += 1;
+          wokeAt ||= performance.now();
+          const hasRoutes = performance.now() - wokeAt >= ms;
+          response.writeHead(hasRoutes ? 200 : 404, { 'content-type': hasRoutes ? 'application/json' : 'text/plain' });
+          response.end(hasRoutes ? '{"id":"inv_1"}' : '404 page not found\n');
+        });
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        try {
+          const { port } = server.address() as AddressInfo;
+          return { outcome: await failure(read(`http://127.0.0.1:${port}`)), requests };
+        } finally {
+          server.closeAllConnections();
+          server.close();
+        }
+      };
+      const FROM: [read: string, read: (baseUrl: string) => Promise<unknown>][] = [
+        ['an invoice', (baseUrl) => new Quasar({ secretKey: 'sk_test_1', baseUrl }).payments.getInvoice('inv_1')],
+        ['a payment page', (baseUrl) => checkoutApi('tok_1', baseUrl).view()],
+      ];
+
+      it.each(FROM)('comes no more once it has its routes: %s is read the second time', async (_, read) => {
+        expect(await wakesFor(300, read)).toEqual({ outcome: 'answered', requests: 2 });
+      });
+
+      it.each(FROM)('is told as it is, where it takes longer than the pause: %s', async (_, read) => {
+        expect(await wakesFor(30_000, read)).toEqual({ outcome: { status: 404, code: undefined }, requests: 2 });
+      });
+    });
+
+    // Asked again at once, it met the same answer: the proxy needs a part of a second for its routes
+    it('is asked for again after half a second, and never past the time of the call', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      try {
+        const fetchSpy = answering(ofProxy, () => json(200, { id: 'inv_1' }));
+        const read = quasar.payments.getInvoice('inv_1');
+        await vi.advanceTimersByTimeAsync(499);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(read).resolves.toMatchObject({ id: 'inv_1' });
+        fetchSpy.mockRestore();
+
+        const hurried = answering(ofProxy, ofProxy);
+        const short = new Quasar({ secretKey: 'sk_test_1', baseUrl: 'https://quasar.example', timeout: 200 });
+        const refused = failure(short.payments.getInvoice('inv_1'));
+        await vi.advanceTimersByTimeAsync(200);
+        expect(hurried).toHaveBeenCalledTimes(2);
+        expect(await refused).toEqual({ status: 404, code: undefined });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    // The first call may have done its work behind the proxy: sent again, it issues a second invoice or refund
+    it.each([
+      ['an invoice is issued', () => quasar.payments.createInvoice({ currency: 'EUR', lineItems: [] })],
+      ['a refund is asked for', () => quasar.payments.refund('inv_1', { mode: 'exact_received' })],
+      ['a transaction is synced', () => quasar.pulsar.syncHash('batch_1', `0x${'1'.repeat(64)}`)],
+    ])('sends a call that writes once, as after a 502: %s', async (_, call) => {
+      for (const [first, status] of [
+        [ofProxy, 404],
+        [() => new Response('Bad gateway', { status: 502 }), 502],
+      ] as const) {
+        const fetchSpy = answering(first);
+        expect(await failure(call())).toEqual({ status, code: undefined });
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        fetchSpy.mockRestore();
+      }
     });
   });
 

@@ -244,6 +244,49 @@ describe('createCheckoutStore', () => {
     }
   });
 
+  // Quasar counts the calls of a link and of a network, and the proxy before it those of a visitor, which names no code: the
+  // page said that something went wrong, and nobody knew that a minute is all it takes
+  it.each([
+    [
+      'of Quasar',
+      () => json({ error: { code: 'rate_limited', message: 'Your network made more than 120 requests.' } }, 429),
+    ],
+    [
+      'of a proxy before it',
+      () => new Response('Too Many Requests', { status: 429, headers: { 'retry-after': '60' } }),
+    ],
+  ])('says that there were too many calls when it is refused by the limit %s', async (_, limited) => {
+    fetchMock.mockImplementation(async () => limited());
+    const checkout = store();
+    await checkout.getState().load();
+    expect(checkout.getState()).toMatchObject({ phase: 'error', error: { code: 'rate_limited', status: 429 } });
+  });
+
+  // The pause is for a server that is not ready: a page with an answer never shows its frame half a second longer
+  it.each([
+    ['403 of Quasar', () => json({ error: { code: 'origin_not_allowed', message: 'Not on this site' } }, 403)],
+    ['404 of Quasar', () => json({ error: { code: 'checkout_not_found', message: 'No such checkout' } }, 404)],
+    ['429 of Quasar', () => json({ error: { code: 'rate_limited', message: 'Too many requests' } }, 429)],
+    ['429 of a proxy', () => new Response('Too Many Requests', { status: 429 })],
+    ['403 of a proxy', () => new Response('Forbidden', { status: 403 })],
+    ['410 of a proxy', () => new Response('Gone', { status: 410 })],
+  ])('shows a refusal at once, with no second request: a %s', async (_, refused) => {
+    // Nobody moves the clock: a pause would never end
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fetchMock.mockImplementation(async () => refused());
+    const checkout = store();
+    await checkout.getState().load();
+    expect(checkout.getState().phase).toBe('error');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say that the link is wrong when a proxy has no routes yet', async () => {
+    fetchMock.mockImplementation(async () => new Response('404 page not found', { status: 404 }));
+    const checkout = store();
+    await checkout.getState().load();
+    expect(checkout.getState()).toMatchObject({ phase: 'error', error: { code: 'request_failed', status: 404 } });
+  });
+
   it('keeps whether the merchant screens paying wallets, and why a payment under review waits', async () => {
     const review = {
       ...view().invoice,
