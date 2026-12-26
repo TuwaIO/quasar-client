@@ -73,7 +73,7 @@ describe('an example that ships an order', () => {
     text: readFileSync(file, 'utf8'),
   }));
 
-  it('compares the invoice with it first: the total, the currency, live or test', () => {
+  it('compares the invoice with it first: the total, the currency, live or test, and where it was issued', () => {
     const shipping = texts.flatMap(({ file, text }) =>
       examplesOf(text).flatMap((code) => (code.includes("event.type === 'invoice.paid'") ? [{ file, code }] : [])),
     );
@@ -85,6 +85,8 @@ describe('an example that ships an order', () => {
         'invoice?.total === order.total',
         'invoice.currency === order.currency',
         'event.environment === order.environment',
+        // Never `=== 'api'`: an invoice Quasar does not know it of would ship no order
+        "invoice.issuedBy !== 'dashboard'",
       ]) {
         expect(before, `${file}: ${compared}`).toContain(compared);
       }

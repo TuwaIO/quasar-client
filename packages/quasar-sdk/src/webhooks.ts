@@ -476,7 +476,7 @@ export function isWebhookTestEvent(event: unknown): event is WebhookTestEvent {
  * `toleranceSeconds` (a replay of an old delivery). Uses Web Crypto, so it runs in Node.js 20+, edge runtimes and
  * Workers. Payment events are delivered at least once: deduplicate them by `id`. A verified event says that Quasar sent
  * it, not that it is about your order: before you ship, compare the total, the currency and the environment with what
- * you saved of the invoice as you issued it.
+ * you saved of the invoice as you issued it, and see that no person issued it in the dashboard (`issuedBy`).
  *
  * @param params - The raw body, the signature header, the secret and the tolerance.
  * @returns The body: a {@link PaymentWebhookEvent} or a {@link TransactionWebhookEvent}, or the test event of the
@@ -508,7 +508,8 @@ export function isWebhookTestEvent(event: unknown): event is WebhookTestEvent {
  *         order &&
  *         invoice?.total === order.total && // '49.00'
  *         invoice.currency === order.currency && // 'EUR'
- *         event.environment === order.environment // 'live' or 'test'
+ *         event.environment === order.environment && // 'live' or 'test'
+ *         invoice.issuedBy !== 'dashboard' // your server issued it; missing when Quasar does not know
  *       ) {
  *         await shipOrder(order.id); // once: the same event can come again
  *       } else {

@@ -323,6 +323,14 @@ export interface Invoice {
   locale: InvoiceLocale | null;
   /** When it was issued (ISO 8601). */
   issuedAt: string | null;
+  /**
+   * Where the invoice was issued: `api` with the secret key of the app, `dashboard` by a person in the dashboard or the
+   * admin panel. Of an invoice that replaces another ({@link Invoice.replaces}) it says where the first one of the
+   * chain was issued, not who corrected it: a correction changes the buyer, never the lines, the amounts or the
+   * `metadata`. Absent when that is not known, and from a Quasar version without the field. Absent means unknown, never
+   * `api`.
+   */
+  issuedBy?: 'api' | 'dashboard';
   /** Date of supply. */
   supplyDate: string | null;
   /** When it stops being payable. */

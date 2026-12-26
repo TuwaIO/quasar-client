@@ -266,6 +266,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       currency: Currency,
       locale: Locale.nullable(),
       issuedAt: dateTime('When it was issued.').nullable(),
+      issuedBy: z.enum(['api', 'dashboard']).optional().openapi({
+        description:
+          'Where the invoice was issued: `api` with the secret key of the app, `dashboard` by a person in the dashboard or the admin panel. Of an invoice that replaces another (`replaces`) it says where the first one of the chain was issued, not who corrected it: a correction changes the buyer, never the lines, the amounts or the `metadata`. Left out when that is not known. No field means unknown, never `api`.',
+      }),
       supplyDate: dateTime('Date of supply (BT-72).').nullable(),
       dueAt: dateTime(
         'When it stops being payable. A payment Quasar learned of before it (handed over to `/submit`, sent through the `paymaster` route after `relay/authorize`, or a Solana Pay transfer in a block before it: an invoice quoted in a Solana method stays open until Quasar has read its Solana Pay reference at least 30 seconds past `dueAt`) may still confirm for up to 30 minutes after it: the invoice stays payable meanwhile, so `expired` and the `invoice.expired` webhook can come up to 30 minutes after `dueAt`. Confirmed in time, it pays the invoice as usual, except in an asset not pegged to the invoice currency when its block is more than 60 seconds past the end of the locked quote (`needs_review`, `quote_expired`). A payment handed over after `dueAt`, or one that confirms after the invoice expired (Quasar reads a payment whose tracker lost sight of it again for 24 hours), needs review as late, with its AML screening.',

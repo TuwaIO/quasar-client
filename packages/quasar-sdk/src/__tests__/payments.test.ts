@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import {
   type CorrectInvoiceParams,
+  type Invoice,
   type InvoiceDetails,
   type PaymentsCurrency,
   Quasar,
@@ -138,6 +139,16 @@ describe('quasar.payments', () => {
     const invoice = await quasar.payments.getInvoice('inv_1');
     expectTypeOf(invoice.transfersPastCap).toEqualTypeOf<InvoiceDetails['transfersPastCap']>();
     expect(invoice.transfersPastCap).toEqual(pastCap);
+  });
+
+  // Quasar leaves the field out where it does not know, so a shop cannot take its absence for its own server
+  it('says where an invoice was issued, or nothing', async () => {
+    expectTypeOf<Invoice['issuedBy']>().toEqualTypeOf<'api' | 'dashboard' | undefined>();
+    fetchMock.mockResolvedValueOnce(
+      json({ object: 'list', data: [{ ...INVOICE, issuedBy: 'dashboard' }, INVOICE], nextCursor: null }),
+    );
+    const { data } = await quasar.payments.listInvoices();
+    expect(data.map(({ issuedBy }) => issuedBy)).toEqual(['dashboard', undefined]);
   });
 
   // Corrections and confirmed refunds add credit notes without end: an invoice's refunds and documents page
