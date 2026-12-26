@@ -57,6 +57,12 @@ type NamesAll<Union, Named> = [Exclude<Union, Named>] extends [never] ? true : E
 const P = '/v1/payments';
 const dateTime = (description: string) => z.string().openapi({ format: 'date-time', description });
 const money = (description: string) => z.string().openapi({ description, example: '49.00' });
+/**
+ * For each text of an invoice that a shop writes in its own words. It names the cloud, as one reference serves both
+ * editions: a node of one's own has no such addendum.
+ */
+const NO_SPECIAL_CATEGORIES =
+  "In TUWA Quasar Cloud, write nothing here about a buyer's health or other special categories of personal data: the Data Processing Addendum does not allow it.";
 
 /**
  * Registers the schemas, routes and webhook of Payments.
@@ -160,7 +166,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
   const LineInput = z
     .object({
       name: z.string().openapi({ description: 'At most 200 characters.' }),
-      description: z.string().optional().openapi({ description: 'At most 1,000 characters.' }),
+      description: z
+        .string()
+        .optional()
+        .openapi({ description: `At most 1,000 characters. ${NO_SPECIAL_CATEGORIES}` }),
       quantity: z.string().optional().openapi({ description: 'Defaults to `1`.' }),
       unitPrice: money('Price of one unit in the invoice currency.'),
       taxCategory: TaxCategory.optional(),
@@ -188,7 +197,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
       .openapi({ description: 'Your data, at most 8 KiB as JSON.' }),
     successUrl: z.string().optional(),
     cancelUrl: z.string().optional(),
-    notes: z.string().optional().openapi({ description: 'Printed on the invoice. At most 2,000 characters.' }),
+    notes: z
+      .string()
+      .optional()
+      .openapi({ description: `Printed on the invoice. At most 2,000 characters. ${NO_SPECIAL_CATEGORIES}` }),
     pricesIncludeTax: z.boolean().optional(),
     reverseCharge: z.boolean().optional(),
     taxExemptionReason: z.string().optional().openapi({

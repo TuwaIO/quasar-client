@@ -203,4 +203,28 @@ describe('generated Quasar OpenAPI specification', () => {
       expect(properties.code.description).toContain(`\`${code}\``);
     }
   });
+
+  // Nobody checks what a shop writes there, and the addendum of Quasar Cloud leaves these data out
+  it('says what may not stand in the notes and the lines of an invoice, in each request that takes them', () => {
+    type Node = { $ref?: string; description?: string; items?: Node; properties?: Record<string, Node> };
+    type Operation = { requestBody?: { content: Record<string, { schema: Node }> } };
+    const schemas = spec.components?.schemas as unknown as Record<string, Node>;
+    const fieldsOf = (node?: Node): Record<string, Node | undefined> =>
+      (node?.$ref ? schemas[node.$ref.replace('#/components/schemas/', '')] : node)?.properties ?? {};
+    const texts = Object.entries(spec.paths ?? {}).flatMap(([path, operations]) =>
+      Object.values(operations as Record<string, Operation>).flatMap(({ requestBody }) => {
+        const { notes, lineItems } = fieldsOf(requestBody?.content['application/json']?.schema);
+        const line = fieldsOf(lineItems?.items).description;
+        return Object.entries({ notes, line }).flatMap(([name, field]) =>
+          field ? [[`${path} ${name}`, field.description] as const] : [],
+        );
+      }),
+    );
+    expect(texts.map(([where]) => where)).toEqual(
+      expect.arrayContaining(['/v1/payments/invoices notes', '/v1/payments/invoices line']),
+    );
+    const SENTENCE =
+      "In TUWA Quasar Cloud, write nothing here about a buyer's health or other special categories of personal data: the Data Processing Addendum does not allow it.";
+    expect(texts.filter(([, description]) => !description?.endsWith(` ${SENTENCE}`))).toEqual([]);
+  });
 });
