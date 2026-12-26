@@ -921,7 +921,9 @@ export interface LedgerEvent {
   type: string;
   /**
    * Details of the step. A `payment.submitted` step with `aside: true` is a transfer that pays nothing of the invoice,
-   * such as dust or another asset: the payment page does not tell the buyer of it.
+   * such as dust or another asset: the payment page does not tell the buyer of it. A `wallet.erased` step says that a
+   * wallet was taken out of the invoice at the request of the person behind it (`by`, `request`): `erased` stands in its
+   * place in the steps before, and their hashes are new.
    */
   data: unknown;
   /** Who acted: `merchant_api`, `system`, `checkout`, `dashboard:<userId>`, `admin:<userId>`… */

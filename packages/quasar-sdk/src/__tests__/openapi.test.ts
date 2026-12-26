@@ -98,6 +98,29 @@ describe('generated Quasar OpenAPI specification', () => {
     }
   });
 
+  // An erasure and an export leave the invoices alone, so the answer says how many of them keep the address
+  it('tells how many invoices keep an address after its erasure and beside its export', () => {
+    type Field = { type: string[]; properties?: object };
+    type Schema = { required: string[]; properties: Record<'invoices' | 'notice', Field> };
+    const schemas = spec.components?.schemas as unknown as Record<'AddressErasure' | 'AddressExport', Schema>;
+    for (const { required, properties } of [schemas.AddressErasure, schemas.AddressExport]) {
+      // `null` stands for more invoices than one request can search, never for none
+      expect(properties.invoices.type).toEqual(['object', 'null']);
+      expect(Object.keys(properties.invoices.properties ?? {})).toEqual([
+        'refunds',
+        'paid',
+        'transfers',
+        'open',
+        'sanctions',
+        'unpaid',
+      ]);
+      expect(properties.notice.type).toEqual(['string', 'null']);
+      // An older Quasar answers without the two
+      expect(required).not.toContain('invoices');
+      expect(required).not.toContain('notice');
+    }
+  });
+
   it('says what a company invoice needs of the buyer', () => {
     const { description } = spec.paths?.['/v1/payments/checkout/{token}/buyer']?.post as { description: string };
     expect(description).toContain('a name, an address line and a country, and outside the United States a tax ID');

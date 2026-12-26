@@ -444,6 +444,39 @@ const AddressEraseRequestSchema = z
   .openapi('AddressEraseRequest');
 registry.register('AddressEraseRequest', AddressEraseRequestSchema);
 
+/** A count of the invoices that keep an address in one of the ways they do. */
+const invoicesThat = (what: string) =>
+  z
+    .number()
+    .int()
+    .openapi({ description: `Invoices that ${what}.` });
+/** What an erasure and an export say of the invoices of a Payments app, which neither of them touches. */
+const invoicesKeepingAddress = (when = '') => ({
+  invoices: z
+    .object({
+      refunds: invoicesThat('sent a refund to the address'),
+      paid: invoicesThat('were paid, from this address or from another one'),
+      transfers: invoicesThat('got money that paid nothing'),
+      open: invoicesThat('can still be paid'),
+      sanctions: invoicesThat(
+        'were closed without a payment, and a check found the address on a sanctions list or under a special measure',
+      ),
+      unpaid: invoicesThat('were closed without a payment, and there is no more to them'),
+    })
+    .nullable()
+    .optional()
+    .openapi({
+      description: `How many invoices of the app keep the address, each counted once, by the first of these that is true of it; \`null\` where the app has more invoices than one request can search${when}. Left out by older versions of Quasar.`,
+    }),
+  notice: z
+    .string()
+    .nullable()
+    .optional()
+    .openapi({
+      description: `What stays in the invoices and how it is copied or taken out, in words; \`null\` where no invoice keeps the address${when}. Left out by older versions of Quasar.`,
+    }),
+});
+
 const AddressErasureSchema = z
   .object({
     erasure: z.string().nullable().openapi({
@@ -475,6 +508,7 @@ const AddressErasureSchema = z
     logged: z.boolean().openapi({
       description: "Whether the app's change log keeps an addition or removal of the address on its denied list.",
     }),
+    ...invoicesKeepingAddress(),
   })
   .openapi('AddressErasure');
 registry.register('AddressErasure', AddressErasureSchema);
@@ -556,6 +590,7 @@ const AddressExportSchema = z
       .nullable()
       .openapi({ description: 'How many transactions name the address, on the first page only; `null` after it.' }),
     deniedList: DeniedListSectionSchema.nullable(),
+    ...invoicesKeepingAddress(', and on every page after the first'),
   })
   .openapi('AddressExport');
 registry.register('AddressExport', AddressExportSchema);
@@ -894,7 +929,7 @@ registry.registerPath({
   method: 'post',
   path: '/v1/engine/pulsar/address/erase',
   summary: 'Erase a wallet address',
-  description: `Erases what the app keeps of a wallet address when the person behind it asks to be forgotten (GDPR Article 17): the transactions that name it (as the sender, the recipient, the smart account or the contract, or in the call data, the instructions of a Solana transaction, the title, the description, the payload or the error) and their webhook deliveries. Payments of invoices and refunds that name it stay as accounting records (\`keptPayments\`). With \`block: true\` the app also refuses the syncs of the address from then on; \`dryRun: true\` only counts what would go. Free: an erasure costs no quota. An erasure runs 30 seconds at most; an app that keeps more is erased by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Each erasure is recorded, never with the address.`,
+  description: `Erases what the app keeps of a wallet address when the person behind it asks to be forgotten (GDPR Article 17): the transactions that name it (as the sender, the recipient, the smart account or the contract, or in the call data, the instructions of a Solana transaction, the title, the description, the payload or the error) and their webhook deliveries. Payments of invoices and refunds that name it stay as accounting records (\`keptPayments\`). The invoices of a Payments app stay as they are: \`invoices\` counts those that keep the address and \`notice\` says what that means. With \`block: true\` the app also refuses the syncs of the address from then on; \`dryRun: true\` only counts what would go. Free: an erasure costs no quota. An erasure runs 30 seconds at most; an app that keeps more is erased by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Each erasure is recorded, never with the address.`,
   tags: ['Pulsar'],
   security: [{ [secretKeyAuth.name]: [] }],
   request: {
@@ -928,7 +963,7 @@ registry.registerPath({
   method: 'post',
   path: '/v1/engine/pulsar/address/export',
   summary: 'Export a wallet address',
-  description: `Gives a copy of what the app keeps of a wallet address, for the person behind it (GDPR Articles 15 and 20), a page at a time: the transactions that name it, found exactly as an erasure finds them, with their webhook deliveries, and whether an erasure would keep each one. Ask for the next page with the \`next\` of the page before, until it is \`null\`. An export gives at most 10,000 transactions; each page takes one of the app's 10 erasures and exports per minute (and one of the hourly limit in Quasar Cloud) and runs 30 seconds at most. A larger export is done by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Free: an export costs no quota. Each page that finds data is recorded, never with the address; empty pages and identical repeats within 24 hours increment the daily counter instead.`,
+  description: `Gives a copy of what the app keeps of a wallet address, for the person behind it (GDPR Articles 15 and 20), a page at a time: the transactions that name it, found exactly as an erasure finds them, with their webhook deliveries, and whether an erasure would keep each one. The invoices of a Payments app are not in it: \`invoices\` counts those that keep the address and \`notice\` says how to get a copy of what they keep. Ask for the next page with the \`next\` of the page before, until it is \`null\`. An export gives at most 10,000 transactions; each page takes one of the app's 10 erasures and exports per minute (and one of the hourly limit in Quasar Cloud) and runs 30 seconds at most. A larger export is done by the operator, as [the erasure guide](${ADDRESS_ERASURE_GUIDE}) describes. Free: an export costs no quota. Each page that finds data is recorded, never with the address; empty pages and identical repeats within 24 hours increment the daily counter instead.`,
   tags: ['Pulsar'],
   security: [{ [secretKeyAuth.name]: [] }],
   request: {
