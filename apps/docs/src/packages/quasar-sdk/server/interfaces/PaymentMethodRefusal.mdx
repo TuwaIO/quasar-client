@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentMethodRefusal
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1332](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1332)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1334](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1334)
 
 Why the checkout does not offer a payment method ([PaymentMethod.notOffered](?path=/docs/packages-quasar-sdk-server-interfaces-paymentmethod--docs#notoffered)): the refusal of a price in it.
 
@@ -14,7 +14,7 @@ Why the checkout does not offer a payment method ([PaymentMethod.notOffered](?pa
 
 > **code**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1340](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1340)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1342](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1342)
 
 Stable code of the refusal: `no_rpc` (the app has no RPC endpoint of the network of the method), `price_no_rpc`
 (none of the network its price is read on, often another one), `method_not_priced` (nothing prices it),
@@ -28,7 +28,7 @@ test networks only).
 
 > **currency**: `"EUR"` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1349](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1349)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1351](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1351)
 
 `EUR` when only invoices in EUR are refused, whose price also reads the EUR/USD rate; `null` when every invoice is.
 
@@ -38,7 +38,7 @@ Defined in: [quasar-sdk/src/modules/payments/types.ts:1349](https://github.com/T
 
 > **message**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1345](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1345)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1347](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1347)
 
 The refusal in words, in English and for you, not for the buyer. Where an RPC endpoint is missing it names the
 network and where to add one.

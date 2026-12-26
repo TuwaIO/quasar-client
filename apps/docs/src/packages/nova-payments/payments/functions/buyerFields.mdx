@@ -4,9 +4,9 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # buyerFields()
 
-> **buyerFields**(`collect`, `company`): [`BuyerField`](?path=/docs/packages-nova-payments-payments-interfaces-buyerfield--docs)[]
+> **buyerFields**(`collect`, `company`, `country?`): [`BuyerField`](?path=/docs/packages-nova-payments-payments-interfaces-buyerfield--docs)[]
 
-Defined in: [nova-payments/src/utils/buyer.ts:47](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/buyer.ts#L47)
+Defined in: [nova-payments/src/utils/buyer.ts:49](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/buyer.ts#L49)
 
 The fields of the form, in order.
 
@@ -22,7 +22,14 @@ What the checkout collects.
 
 `boolean`
 
-The buyer wants an invoice for a company: name, address line, country and tax ID are needed.
+The buyer wants an invoice for a company: name, address line and country are needed, and a tax ID
+  outside the United States.
+
+### country?
+
+`string`
+
+The country chosen so far, by its ISO 3166-1 alpha-2 code.
 
 ## Returns
 

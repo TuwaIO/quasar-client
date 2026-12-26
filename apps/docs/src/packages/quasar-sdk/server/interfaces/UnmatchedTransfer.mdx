@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # UnmatchedTransfer
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1132](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1132)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1134](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1134)
 
 A transfer that reached the address of one of your invoices without being tied to it by proof: from another wallet
 than the one the quote was for (`payer_mismatch`), from the quoted wallet that never confirmed the invoice
@@ -20,7 +20,7 @@ invoice, Quasar voids the record (`voided`, `voidedBy`).
 
 > **amount**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1155](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1155)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1157](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1157)
 
 What it carried, in base units.
 
@@ -30,7 +30,7 @@ What it carried, in base units.
 
 > **assetId**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1147](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1147)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1149](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1149)
 
 CAIP-19 asset it carried.
 
@@ -40,7 +40,7 @@ CAIP-19 asset it carried.
 
 > **chainId**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1145](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1145)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1147](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1147)
 
 CAIP-2 chain.
 
@@ -50,7 +50,7 @@ CAIP-2 chain.
 
 > **createdAt**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1181](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1181)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1183](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1183)
 
 When Quasar recorded it.
 
@@ -60,7 +60,7 @@ When Quasar recorded it.
 
 > **currency**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1159](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1159)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1161](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1161)
 
 Currency of `valueMinor`.
 
@@ -70,7 +70,7 @@ Currency of `valueMinor`.
 
 > **decimals**: `number`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1151](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1151)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1153](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1153)
 
 Decimals of the token.
 
@@ -80,7 +80,7 @@ Decimals of the token.
 
 > **id**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1134](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1134)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1136](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1136)
 
 Unmatched transfer ID.
 
@@ -90,7 +90,7 @@ Unmatched transfer ID.
 
 > **invoice**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1136](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1136)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1138](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1138)
 
 The invoice whose address it reached.
 
@@ -100,7 +100,7 @@ The invoice whose address it reached.
 
 > **late**: `boolean`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1143](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1143)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1145](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1145)
 
 Whether it arrived after the invoice expired or was cancelled.
 
@@ -110,7 +110,7 @@ Whether it arrived after the invoice expired or was cancelled.
 
 > **reason**: `"payer_mismatch"` \| `"payer_unconfirmed"` \| `"reference_missing"` \| `"already_paid"` \| `"quote_changed"` \| `"too_many_parts"`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1140](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1140)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1142](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1142)
 
 Why it is tied to no invoice.
 
@@ -120,7 +120,7 @@ Why it is tied to no invoice.
 
 > **screening**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1165](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1165)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1167](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1167)
 
 The status of the screening of its senders when it was held (`blocked`, `flagged`), if they were screened.
 
@@ -130,7 +130,7 @@ The status of the screening of its senders when it was held (`blocked`, `flagged
 
 > **screeningBlocksRefund**: `boolean`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1171](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1171)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1173](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1173)
 
 Whether that screening keeps it from going back through Quasar: it was blocked for a GoPlus signal or for no reason
 named. Held for a sanction, a special measure or your own list alone, it goes where a screening made now lets it;
@@ -142,7 +142,7 @@ with AML off nothing is screened, and a sanction it was held for keeps it (`scre
 
 > **screeningSanctioned**: `boolean`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1177](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1177)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1179](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1179)
 
 Whether that screening named a sanctions list. While a screening made now names a wallet that sent it, its refund
 is refused to any address (`sender_sanctioned`); once the list names none of them, it goes back. With AML off
@@ -154,7 +154,7 @@ nothing is screened, and a sanction this screening named refuses the refund unti
 
 > **sender**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1161](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1161)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1163](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1163)
 
 The wallet it came from (CAIP-10): the refund goes back to it.
 
@@ -164,7 +164,7 @@ The wallet it came from (CAIP-10): the refund goes back to it.
 
 > **senders**: `string`[]
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1163](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1163)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1165](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1165)
 
 Every wallet that sent it.
 
@@ -174,7 +174,7 @@ Every wallet that sent it.
 
 > **status**: [`UnmatchedTransferStatus`](?path=/docs/packages-quasar-sdk-server-type-aliases-unmatchedtransferstatus--docs)
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1138](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1138)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1140](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1140)
 
 Where it is.
 
@@ -184,7 +184,7 @@ Where it is.
 
 > **symbol**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1149](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1149)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1151](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1151)
 
 Symbol of the token.
 
@@ -194,7 +194,7 @@ Symbol of the token.
 
 > **txHash**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1153](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1153)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1155](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1155)
 
 Its transaction.
 
@@ -204,7 +204,7 @@ Its transaction.
 
 > **updatedAt**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1183](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1183)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1185](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1185)
 
 When it last changed.
 
@@ -214,7 +214,7 @@ When it last changed.
 
 > **valueMinor**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1157](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1157)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1159](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1159)
 
 Its value at the rate of the invoice's quote, in minor units of `currency`.
 
@@ -224,6 +224,6 @@ Its value at the rate of the invoice's quote, in minor units of `currency`.
 
 > **voidedBy**: `string` \| `null`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1179](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1179)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1181](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1181)
 
 The invoice it paid, once voided.

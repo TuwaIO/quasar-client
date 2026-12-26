@@ -126,7 +126,7 @@ Whether the buyer ticked the merchant's consent (`checkout.consent`).
 
 > **destroy**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/store.ts:524](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L524)
+Defined in: [quasar-sdk/src/checkout/store.ts:525](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L525)
 
 Stops following the invoice (closes the event stream or the reads). Call it when the page goes away.
 
@@ -272,7 +272,7 @@ The chosen payment method.
 
 > **payAgain**: () => `void`
 
-Defined in: [quasar-sdk/src/checkout/store.ts:522](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L522)
+Defined in: [quasar-sdk/src/checkout/store.ts:523](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L523)
 
 Goes back to the payment from `unconfirmed`, once the buyer checked that the payment did not leave the wallet:
 `awaitingPayment` while the locked quote is valid, `underpaid` for the rest of an underpaid invoice, otherwise
@@ -415,7 +415,7 @@ The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before.
 
 > **relay**: (`signature`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:496](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L496)
+Defined in: [quasar-sdk/src/checkout/store.ts:497](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L497)
 
 Sends the payer's signature of `quote.gasless.relay.typedData` (`POST relay`): Quasar sends the transfer and the
 merchant pays the gas.
@@ -443,7 +443,7 @@ Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentO
 
 > **relayFromPage**: (`signature`, `send`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:514](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L514)
+Defined in: [quasar-sdk/src/checkout/store.ts:515](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L515)
 
 Pays the quote without gas from the page's one-time account, and Quasar signs nothing for it: Quasar takes the
 payer's signature of `quote.gasless.relay.typedData` (`POST relay/authorize`) and answers the one call to make;
@@ -553,7 +553,7 @@ stays.
 
 > **setBuyer**: (`buyer`, `options?`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:431](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L431)
+Defined in: [quasar-sdk/src/checkout/store.ts:432](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L432)
 
 Sends the buyer details the checkout collects (`POST buyer`); the invoice document follows with them within a second
 or two.
@@ -568,7 +568,8 @@ The details, without `externalId`: your own ID of the buyer is set by your serve
 
 ##### options?
 
-`company: true` for an invoice for a company (name, address line, country and tax ID needed).
+`company: true` for an invoice for a company: it needs a name, an address line and a country, and
+  outside the United States a tax ID (an older Quasar asks for one there too).
 
 ###### company?
 
@@ -609,7 +610,7 @@ Whether the buyer ticked it.
 
 > **setLocale**: (`locale`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:438](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L438)
+Defined in: [quasar-sdk/src/checkout/store.ts:439](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L439)
 
 Changes the language of the page and of the documents still to be issued (`POST locale`).
 
@@ -656,7 +657,7 @@ CAIP-10 account (`eip155:8453:0x…`, `solana:<genesis hash>:<address>`), or `nu
 
 > **submit**: (`params`) => `Promise`\<`boolean`\>
 
-Defined in: [quasar-sdk/src/checkout/store.ts:479](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L479)
+Defined in: [quasar-sdk/src/checkout/store.ts:480](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L480)
 
 Hands Quasar the transaction the wallet sent (`POST submit`). For an EIP-5792 batch, pass the hash of its
 transaction (from `wallet_getCallsStatus`), not the batch ID.
