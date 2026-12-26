@@ -426,7 +426,7 @@ export interface CheckoutState {
    *
    * @param buyer - The details, without `externalId`: your own ID of the buyer is set by your server only.
    * @param options - `company: true` for an invoice for a company: it needs a name, an address line and a country, and
-   *   outside the United States a tax ID (an older Quasar asks for one there too).
+   *   outside the United States and its territories a tax ID (an older Quasar asks for one there too).
    * @returns Whether they were taken.
    */
   setBuyer: (buyer: Omit<Buyer, 'externalId'>, options?: { company?: boolean }) => Promise<boolean>;

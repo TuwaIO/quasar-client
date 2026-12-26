@@ -123,7 +123,9 @@ describe('generated Quasar OpenAPI specification', () => {
 
   it('says what a company invoice needs of the buyer', () => {
     const { description } = spec.paths?.['/v1/payments/checkout/{token}/buyer']?.post as { description: string };
-    expect(description).toContain('a name, an address line and a country, and outside the United States a tax ID');
+    expect(description).toContain(
+      'a name, an address line and a country, and outside the United States and its territories a tax ID',
+    );
   });
 
   // Quasar names the wallets that sent the money with each transfer (`data.payments`), never in the review itself

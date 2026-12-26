@@ -62,9 +62,9 @@ const inputClass = (invalid: boolean) =>
 /**
  * The buyer details step, shown when the merchant's settings ask for the buyer and the invoice was issued without
  * them: the email, then a company invoice on request (a card under the email), then the details — the name, the
- * country, the address, and for a company its tax ID, which one in the United States may leave empty. The fields carry
- * `autocomplete` tokens (WCAG 1.3.5), errors are tied to their fields and announced, and the invoice document is issued
- * once the details are taken.
+ * country, the address, and for a company its tax ID, which one in the United States or its territories may leave
+ * empty. The fields carry `autocomplete` tokens (WCAG 1.3.5), errors are tied to their fields and announced, and the
+ * invoice document is issued once the details are taken.
  *
  * @returns The buyer details step.
  */

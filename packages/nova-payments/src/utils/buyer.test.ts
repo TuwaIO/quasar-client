@@ -19,9 +19,11 @@ describe('buyer details', () => {
   });
 
   // A sole owner there may have no number but their Social Security number, which no invoice should carry
-  it('asks a company in the United States for no tax ID', () => {
+  it('asks a company in the United States or its territories for no tax ID', () => {
     const taxId = (country?: string) => buyerFields('full', true, country).find((field) => field.name === 'taxId');
-    expect(taxId('US')?.required).toBe(false);
+    for (const country of ['US', 'PR', 'GU', 'VI', 'AS', 'MP']) expect(taxId(country)?.required, country).toBe(false);
+    // The British Virgin Islands, beside the American ones
+    expect(taxId('VG')?.required).toBe(true);
     expect(taxId('CA')?.required).toBe(true);
     expect(taxId()?.required).toBe(true);
     const company = { email: 'a@b.co', name: 'Acme LLC', addressLine1: '1 Main St' };

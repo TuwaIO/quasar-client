@@ -42,7 +42,7 @@ const COUNTRIES = new Set(COUNTRY_CODES);
  *
  * @param collect - What the checkout collects.
  * @param company - The buyer wants an invoice for a company: name, address line and country are needed, and a tax ID
- *   outside the United States.
+ *   outside the United States and its territories.
  * @param country - The country chosen so far, by its ISO 3166-1 alpha-2 code.
  * @returns The fields.
  */
@@ -63,15 +63,19 @@ export function buyerFields(collect: BuyerCollect, company: boolean, country?: s
   ];
 }
 
+/** The United States and its territories, by ISO 3166-1 alpha-2 code: they share one set of numbers. */
+const NUMBERS_OF_THE_US: ReadonlySet<string> = new Set(['US', 'PR', 'GU', 'VI', 'AS', 'MP']);
+
 /**
- * Whether the country of a company gives every business a tax number. The United States do not: a sole owner may have
- * none but their Social Security number, which no invoice should carry.
+ * Whether every company of a country has a tax number to give. In the United States a sole owner may have none but
+ * their Social Security number, which no invoice should carry. Quasar asks for a number by the same list.
  *
  * @param country - The country chosen so far, if any.
- * @returns `false` for the United States.
+ * @returns `false` in the United States and its territories.
  * @internal
  */
-export const hasBusinessTaxId = (country: string | undefined): boolean => country?.trim().toUpperCase() !== 'US';
+export const hasBusinessTaxId = (country: string | undefined): boolean =>
+  !NUMBERS_OF_THE_US.has(country?.trim().toUpperCase() ?? '');
 
 const companyFields = (country: string | undefined): BuyerField[] => [
   { name: 'taxId', required: hasBusinessTaxId(country), autoComplete: 'off', type: 'text' },
