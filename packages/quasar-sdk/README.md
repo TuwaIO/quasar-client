@@ -3,7 +3,7 @@
 [![NPM Version](https://img.shields.io/npm/v/@tuwaio/quasar-sdk.svg)](https://www.npmjs.com/package/@tuwaio/quasar-sdk)
 [![License](https://img.shields.io/npm/l/@tuwaio/quasar-sdk.svg)](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/LICENSE)
 
-`@tuwaio/quasar-sdk` is the client of the API of **TUWA Quasar**, the backend that tracks the transactions of your app on the server, keeps their history and, for a Payments app, issues invoices paid in crypto straight to your wallets. It works with Quasar Cloud (`https://api.tuwa.io`) and with a self-hosted Quasar server. It has four parts: the `Quasar` client for your server (with webhook verification), the headless checkout for the browser (`@tuwaio/quasar-sdk/checkout`), a check for the browser (`@tuwaio/quasar-sdk/react`), and the `quasar-sdk` CLI that relays webhooks to `localhost`.
+`@tuwaio/quasar-sdk` is the client of the API of **TUWA Quasar**, the backend that tracks the transactions of your app on the server, keeps their history and, for a Payments app, issues invoices paid in crypto straight to your wallets. It works with Quasar Cloud (`https://api.tuwa.io`) and with a self-hosted Quasar server. On a server of your own, Payments needs no approval; in Quasar Cloud it opens one country at a time, on a request that TUWA does not promise to approve, and in some countries it is not available ([Terms of Service](https://tuwa.io/terms)). It has four parts: the `Quasar` client for your server (with webhook verification), the headless checkout for the browser (`@tuwaio/quasar-sdk/checkout`), a check for the browser (`@tuwaio/quasar-sdk/react`), and the `quasar-sdk` CLI that relays webhooks to `localhost`.
 
 ---
 
@@ -85,7 +85,7 @@ const stop = watchBatchHashes(pulsarStore, (tx) => syncBatchHash(tx.txKey, tx.ha
 ### Payments
 
 > [!IMPORTANT]
-> Docs only, not live in production: Quasar Payments is still being built, so what this page describes is not available yet and may change.
+> [Quasar Payments](https://docs.tuwa.io/payments) says where it is available today.
 
 A Payments app (chosen when the app is created, on a node that runs Payments) issues invoices that buyers pay in crypto on its payment page; Quasar checks the payment on-chain, issues the receipt and sends `payments.v1` webhooks.
 
