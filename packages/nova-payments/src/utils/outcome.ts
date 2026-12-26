@@ -210,7 +210,8 @@ export function needsLeaveConfirm(phase: CheckoutPhase, error?: CheckoutError | 
 /**
  * Refusals that say the invoice cannot be paid with this method, whoever pays and however often a price is asked for:
  * the seller turned it off, the total is outside its limits, its receiving wallet has not signed, the seller has no RPC
- * for its network or for the one its price is read on, nothing prices it, or the invoice is not paid on its network.
+ * for its network or for the one its price is read on, nothing prices it, the invoice is not paid on its network, or
+ * its asset is backed by the Russian rouble, in which no invoice is paid.
  */
 const METHOD_NOT_OFFERED: ReadonlySet<string> = new Set([
   'method_not_found',
@@ -222,6 +223,7 @@ const METHOD_NOT_OFFERED: ReadonlySet<string> = new Set([
   'testnet_required',
   'mainnet_required',
   'mainnet_disabled_on_node',
+  'rouble_asset',
 ]);
 
 /**

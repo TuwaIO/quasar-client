@@ -596,6 +596,7 @@ describe('createCheckoutStore', () => {
       ['testnet_required', 409],
       ['mainnet_required', 409],
       ['mainnet_disabled_on_node', 400],
+      ['rouble_asset', 409],
     ] as const)('reads which ones it offers now after %s', async (code, status) => {
       expect(await refused(code, status)).toEqual(['ap_3']);
     });

@@ -696,6 +696,7 @@ const ASKED_BY_AN_OLD_COPY: ReadonlySet<string> = new Set([
   'testnet_required',
   'mainnet_required',
   'mainnet_disabled_on_node',
+  'rouble_asset',
 ]);
 
 /** Refusals that say nothing of the transaction: the link was replaced, the origin or Payments are off. It may have paid. */
