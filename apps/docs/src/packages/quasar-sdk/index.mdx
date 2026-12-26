@@ -130,7 +130,7 @@ A link Quasar sends by itself (the invoice email) carries no pins. The payment p
 
 An app can also give each invoice an EVM address of its own (ERC-5564), from keys its payout wallet makes with a password in the dashboard, or in the admin panel of a self-hosted node. Quasar does not keep your merchant spending or viewing keys for these addresses: your browser derives them from your payout wallet and your password, and the server keeps only an encrypted ephemeral seed used to derive each invoice's one-time address. Such an invoice carries `receivingAddress` once it has one: the address is given at the invoice's first quote on a network the keys name, and it stays the invoice's. A transfer to it is tied to the invoice by the address, so the buyer may pay from any wallet or from an exchange without confirming a wallet first (a method with `ownAddress` offers a QR code with no payer). The quote carries the payout wallet's signed meta-address record and the one-time key of the address (`quote.invoiceAddress`): `checkQuotePayee` derives the address from them and checks the record's signature in the buyer's browser before the page shows the address, and the pins name the payout wallet, not each new address. What the addresses give, and what they do not: a payment goes to the address of its invoice and does not show the merchant's wallet or its other payments. The funds stay on the invoice addresses until the merchant collects them, and collecting several of them into one wallet or in one transaction, or topping up their gas from one wallet, links them on the chain for anyone who follows the transfers. Collecting each into a fresh wallet of its own links them less, but a shared paymaster and transactions in adjacent blocks can still tie them together: the addresses keep the merchant's wallet out of each payment, they do not make its money untraceable.
 
-Verify every webhook before acting on it, with the raw body as received. The signature says that Quasar sent the event, and `metadata.orderId` which order the invoice names; neither says what the order costs. So compare the `total`, the `currency` and the `environment` with what `createInvoice` returned for the order, and ship it only if they match:
+Verify every webhook before acting on it, with the raw body as received. The signature says that Quasar sent the event, and `metadata.orderId` which order the invoice names; neither says what the order costs. So compare the `total`, the `currency` and the `environment` with what `createInvoice` returned for the order, and ship it only if they match. `issuedBy` says beside them where the invoice was issued: `api` with the secret key of your app, `dashboard` by a person in the dashboard or the admin panel, and of a corrected invoice where the first one of its chain was. No `issuedBy` means that Quasar does not know, never `api`:
 
 ```ts
 import { isPaymentWebhookEvent, isWebhookTestEvent, verifyWebhook } from '@tuwaio/quasar-sdk';
@@ -153,7 +153,8 @@ export async function POST(request: Request) {
         order &&
         invoice?.total === order.total && // '49.00'
         invoice.currency === order.currency && // 'EUR'
-        event.environment === order.environment // 'live' or 'test'
+        event.environment === order.environment && // 'live' or 'test'
+        invoice.issuedBy !== 'dashboard' // your server issued it; missing when Quasar does not know
       ) {
         await shipOrder(order.id); // once: the same event can come again
       } else {

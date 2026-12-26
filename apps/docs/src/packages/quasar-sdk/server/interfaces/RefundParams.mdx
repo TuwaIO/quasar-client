@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # RefundParams
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:990](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L990)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:998](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L998)
 
 What [PaymentsModule.refund](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#refund) takes.
 
@@ -14,7 +14,7 @@ What [PaymentsModule.refund](?path=/docs/packages-quasar-sdk-server-classes-paym
 
 > `optional` **amount?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:992](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L992)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1000](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1000)
 
 Amount in the invoice currency; everything left when omitted. Leave it out with `exact_received` and `excess`.
 
@@ -24,7 +24,7 @@ Amount in the invoice currency; everything left when omitted. Leave it out with 
 
 > `optional` **confirmReasons?**: `string`[]
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1017](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1017)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1025](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1025)
 
 The reasons you send the refund in spite of: every one of the `details.reasons` of a `refund_destination_required`
 whose `details.reason` is `special_measure` or `merchant_list`. `fincen:<measure>`: TUWA attributes the address to
@@ -37,7 +37,7 @@ takes no money from. A sanction or a GoPlus signal cannot be confirmed (`sender_
 
 > `optional` **mode?**: [`RefundMode`](?path=/docs/packages-quasar-sdk-server-type-aliases-refundmode--docs)
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:999](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L999)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1007](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1007)
 
 `fiat_value` (default), `exact_received` (the whole payment as received, less the overpaid excess already sent
 back) or `excess` (all of the overpaid excess left, [InvoiceDetails.refundExcess](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#refundexcess)). A refund in the network's
@@ -50,7 +50,7 @@ the most that fee can cost; the refund preview says how much.
 
 > `optional` **reason?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1001](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1001)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1009](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1009)
 
 Why; printed on the credit note.
 
@@ -60,7 +60,7 @@ Why; printed on the credit note.
 
 > `optional` **sendAtMost?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1025](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1025)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1033](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1033)
 
 For a refund in the network's coin, the most its sender can send, in base units: an invoice address pays the gas of
 its own transaction from what it holds, so it can send what it holds less that gas. The refund then sends no more,
@@ -74,7 +74,7 @@ what was set aside for the fee; a larger number changes nothing. A refund in a t
 
 > `optional` **to?**: `string`
 
-Defined in: [quasar-sdk/src/modules/payments/types.ts:1010](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1010)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1018](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1018)
 
 Where it goes instead of the wallet that paid: an address of the network of the payment
 (`refund_destination_invalid` otherwise). Quasar asks for it with `refund_destination_required`, and

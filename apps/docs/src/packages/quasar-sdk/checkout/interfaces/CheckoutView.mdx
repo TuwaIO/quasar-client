@@ -16,8 +16,8 @@ What the checkout token opens, as [CheckoutState.checkout](?path=/docs/packages-
 
 Defined in: [quasar-sdk/src/checkout/types.ts:577](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/types.ts#L577)
 
-`true` when the merchant checks paying wallets before payment (its AML mode is `block` or `flag`); the checkout
-says so to the buyer only then.
+`true` when the merchant checks paying wallets before payment: in Quasar Cloud always, on a self-hosted node while
+the AML mode of the app is `block` or `flag`. The checkout says so to the buyer only then.
 
 ***
 

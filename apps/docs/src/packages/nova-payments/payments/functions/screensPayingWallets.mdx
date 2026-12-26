@@ -8,9 +8,9 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 Defined in: [nova-payments/src/utils/checkout.ts:427](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/checkout.ts#L427)
 
-Whether the merchant checks paying wallets before payment: `amlScreening` of the checkout, `true` when its AML mode
-is `block` or `flag`. The pay step says so only then. A checkout of a Quasar version without the field counts as
-checking, as the pay step always said before.
+Whether the merchant checks paying wallets before payment: `amlScreening` of the checkout, `true` in Quasar Cloud
+always, on a self-hosted node while the AML mode of the app is `block` or `flag`. The pay step says so only then. A
+checkout of a Quasar version without the field counts as checking, as the pay step always said before.
 
 ## Parameters
 

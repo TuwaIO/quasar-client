@@ -6,7 +6,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 > **verifyWebhook**(`params`): `Promise`\<[`QuasarWebhook`](?path=/docs/packages-quasar-sdk-server-type-aliases-quasarwebhook--docs) \| [`WebhookTestEvent`](?path=/docs/packages-quasar-sdk-server-interfaces-webhooktestevent--docs)\>
 
-Defined in: [quasar-sdk/src/webhooks.ts:525](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L525)
+Defined in: [quasar-sdk/src/webhooks.ts:526](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L526)
 
 Verifies a Quasar webhook and returns its body. Checks the signature (`x-quasar-signature`, the hex HMAC-SHA256 of
 the raw body keyed with the endpoint's signing secret) in constant time, parses the body and refuses a delivery
@@ -14,7 +14,7 @@ whose send time (`sentAt`, falling back to `timestamp` for older transaction web
 `toleranceSeconds` (a replay of an old delivery). Uses Web Crypto, so it runs in Node.js 20+, edge runtimes and
 Workers. Payment events are delivered at least once: deduplicate them by `id`. A verified event says that Quasar sent
 it, not that it is about your order: before you ship, compare the total, the currency and the environment with what
-you saved of the invoice as you issued it.
+you saved of the invoice as you issued it, and see that no person issued it in the dashboard (`issuedBy`).
 
 ## Parameters
 
@@ -61,7 +61,8 @@ export async function POST(request: Request) {
         order &&
         invoice?.total === order.total && // '49.00'
         invoice.currency === order.currency && // 'EUR'
-        event.environment === order.environment // 'live' or 'test'
+        event.environment === order.environment && // 'live' or 'test'
+        invoice.issuedBy !== 'dashboard' // your server issued it; missing when Quasar does not know
       ) {
         await shipOrder(order.id); // once: the same event can come again
       } else {
