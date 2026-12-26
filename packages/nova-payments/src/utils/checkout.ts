@@ -417,9 +417,9 @@ export function isQuoteEnding(ms: number): boolean {
 }
 
 /**
- * Whether the merchant checks paying wallets before payment: `amlScreening` of the checkout, `true` when its AML mode
- * is `block` or `flag`. The pay step says so only then. A checkout of a Quasar version without the field counts as
- * checking, as the pay step always said before.
+ * Whether the merchant checks paying wallets before payment: `amlScreening` of the checkout, `true` in Quasar Cloud
+ * always, on a self-hosted node while the AML mode of the app is `block` or `flag`. The pay step says so only then. A
+ * checkout of a Quasar version without the field counts as checking, as the pay step always said before.
  *
  * @param checkout - What the checkout token opens.
  * @returns `false` only when the checkout says that the merchant does not check paying wallets.

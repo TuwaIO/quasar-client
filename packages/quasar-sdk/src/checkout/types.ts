@@ -571,8 +571,8 @@ export interface CheckoutView {
   /** The line the buyer ticks before paying; `null` when the merchant asks none. */
   consent: CheckoutConsent | null;
   /**
-   * `true` when the merchant checks paying wallets before payment (its AML mode is `block` or `flag`); the checkout
-   * says so to the buyer only then.
+   * `true` when the merchant checks paying wallets before payment: in Quasar Cloud always, on a self-hosted node while
+   * the AML mode of the app is `block` or `flag`. The checkout says so to the buyer only then.
    */
   amlScreening: boolean;
   /** The methods that take this invoice. */
