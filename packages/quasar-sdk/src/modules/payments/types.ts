@@ -1337,7 +1337,7 @@ export interface PaymentMethodRefusal {
    * (none of the network its price is read on, often another one), `method_not_priced` (nothing prices it),
    * `payee_unsigned` (its receiving wallet has not signed its payout record), `testnet_required` or `mainnet_required`
    * (a test app takes test networks only, a live one main networks only), `mainnet_disabled_on_node` (the node takes
-   * test networks only).
+   * test networks only), `rouble_asset` (an asset backed by the Russian rouble, in which no invoice is paid).
    */
   code: string;
   /**

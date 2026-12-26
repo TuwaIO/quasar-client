@@ -161,6 +161,16 @@ describe('generated Quasar OpenAPI specification', () => {
     );
   });
 
+  // No later try helps a refund on such a network, unlike a network that does not answer for a moment (503)
+  it('names the refusal of a refund on a network the app reads with nothing', () => {
+    for (const path of ['invoices/{id}/refunds/preview', 'invoices/{id}/refunds', 'unmatched-transfers/{id}/refund']) {
+      const { responses } = spec.paths?.[`/v1/payments/${path}`]?.post as {
+        responses: Record<string, { description: string }>;
+      };
+      expect(responses['409'].description).toContain('`no_rpc` with `error.reason` `read_no_rpc`');
+    }
+  });
+
   // A shop with a checkout of its own learnt from a refused price alone that a method it offered could not be paid
   it('says why the checkout offers a method to no new invoice', () => {
     type Field = { type: string | string[]; description: string; enum?: unknown[] };
@@ -185,6 +195,7 @@ describe('generated Quasar OpenAPI specification', () => {
       'testnet_required',
       'mainnet_required',
       'mainnet_disabled_on_node',
+      'rouble_asset',
     ]) {
       expect(properties.code.description).toContain(`\`${code}\``);
     }
