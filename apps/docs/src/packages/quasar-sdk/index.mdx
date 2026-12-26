@@ -92,10 +92,12 @@ A Payments app (chosen when the app is created, on a node that runs Payments) is
 ```ts
 import { Quasar } from '@tuwaio/quasar-sdk';
 
+import { saveOrder } from '@/lib/orders'; // your own code
+
 const quasar = new Quasar({ secretKey: process.env.QUASAR_SECRET_KEY ?? '' });
 
 export async function checkout(orderId: string, email: string) {
-  const { payUrl } = await quasar.payments.createInvoice(
+  const { invoice, payUrl } = await quasar.payments.createInvoice(
     {
       currency: 'EUR',
       lineItems: [{ name: 'Pro plan, October', quantity: '1', unitPrice: '49.00' }],
@@ -104,6 +106,13 @@ export async function checkout(orderId: string, email: string) {
     },
     { idempotencyKey: `order_${orderId}` },
   );
+  // The webhook compares the paid invoice with this before the order is shipped
+  await saveOrder({
+    id: orderId,
+    total: invoice.total,
+    currency: invoice.currency,
+    environment: invoice.environment,
+  });
   return payUrl;
 }
 ```
@@ -121,10 +130,12 @@ A link Quasar sends by itself (the invoice email) carries no pins. The payment p
 
 An app can also give each invoice an EVM address of its own (ERC-5564), from keys its payout wallet makes with a password in the dashboard, or in the admin panel of a self-hosted node. Quasar does not keep your merchant spending or viewing keys for these addresses: your browser derives them from your payout wallet and your password, and the server keeps only an encrypted ephemeral seed used to derive each invoice's one-time address. Such an invoice carries `receivingAddress` once it has one: the address is given at the invoice's first quote on a network the keys name, and it stays the invoice's. A transfer to it is tied to the invoice by the address, so the buyer may pay from any wallet or from an exchange without confirming a wallet first (a method with `ownAddress` offers a QR code with no payer). The quote carries the payout wallet's signed meta-address record and the one-time key of the address (`quote.invoiceAddress`): `checkQuotePayee` derives the address from them and checks the record's signature in the buyer's browser before the page shows the address, and the pins name the payout wallet, not each new address. What the addresses give, and what they do not: a payment goes to the address of its invoice and does not show the merchant's wallet or its other payments. The funds stay on the invoice addresses until the merchant collects them, and collecting several of them into one wallet or in one transaction, or topping up their gas from one wallet, links them on the chain for anyone who follows the transfers. Collecting each into a fresh wallet of its own links them less, but a shared paymaster and transactions in adjacent blocks can still tie them together: the addresses keep the merchant's wallet out of each payment, they do not make its money untraceable.
 
-Verify every webhook before acting on it, with the raw body as received:
+Verify every webhook before acting on it, with the raw body as received. The signature says that Quasar sent the event, and `metadata.orderId` which order the invoice names; neither says what the order costs. So compare the `total`, the `currency` and the `environment` with what `createInvoice` returned for the order, and ship it only if they match:
 
 ```ts
 import { isPaymentWebhookEvent, isWebhookTestEvent, verifyWebhook } from '@tuwaio/quasar-sdk';
+
+import { findOrder, shipOrder } from '@/lib/orders'; // your own code
 
 export async function POST(request: Request) {
   try {
@@ -135,7 +146,19 @@ export async function POST(request: Request) {
     });
     if (isWebhookTestEvent(event)) return new Response(null, { status: 204 }); // Send test event of the dashboard
     if (isPaymentWebhookEvent(event) && event.type === 'invoice.paid') {
-      console.log('Paid', event.data.invoice?.number); // fulfil the order; deduplicate by event.id
+      const { invoice } = event.data;
+      const order = await findOrder(invoice?.metadata?.orderId);
+      // An order ID says nothing of the amount: another invoice can carry the same ID, with another amount
+      if (
+        order &&
+        invoice?.total === order.total && // '49.00'
+        invoice.currency === order.currency && // 'EUR'
+        event.environment === order.environment // 'live' or 'test'
+      ) {
+        await shipOrder(order.id); // once: the same event can come again
+      } else {
+        console.warn('No order was shipped, look at the invoice', invoice?.number);
+      }
     }
     return new Response(null, { status: 204 });
   } catch {
