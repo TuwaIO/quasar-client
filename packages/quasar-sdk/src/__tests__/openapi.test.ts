@@ -211,17 +211,22 @@ describe('generated Quasar OpenAPI specification', () => {
     const schemas = spec.components?.schemas as unknown as Record<string, Node>;
     const fieldsOf = (node?: Node): Record<string, Node | undefined> =>
       (node?.$ref ? schemas[node.$ref.replace('#/components/schemas/', '')] : node)?.properties ?? {};
-    const texts = Object.entries(spec.paths ?? {}).flatMap(([path, operations]) =>
+    const payments = Object.entries(spec.paths ?? {}).filter(([path]) => path.startsWith('/v1/payments/'));
+    const texts = payments.flatMap(([path, operations]) =>
       Object.values(operations as Record<string, Operation>).flatMap(({ requestBody }) => {
-        const { notes, lineItems } = fieldsOf(requestBody?.content['application/json']?.schema);
-        const line = fieldsOf(lineItems?.items).description;
-        return Object.entries({ notes, line }).flatMap(([name, field]) =>
+        // The description of the invoice itself is the name of its one line, where only an amount is given
+        const { description, notes, lineItems } = fieldsOf(requestBody?.content['application/json']?.schema);
+        const line = fieldsOf(lineItems?.items);
+        const written = { description, notes, 'line name': line.name, 'line description': line.description };
+        return Object.entries(written).flatMap(([name, field]) =>
           field ? [[`${path} ${name}`, field.description] as const] : [],
         );
       }),
     );
     expect(texts.map(([where]) => where)).toEqual(
-      expect.arrayContaining(['/v1/payments/invoices notes', '/v1/payments/invoices line']),
+      expect.arrayContaining(
+        ['description', 'notes', 'line name', 'line description'].map((name) => `/v1/payments/invoices ${name}`),
+      ),
     );
     const SENTENCE =
       "In TUWA Quasar Cloud, write nothing here about a buyer's health or other special categories of personal data: the Data Processing Addendum does not allow it.";

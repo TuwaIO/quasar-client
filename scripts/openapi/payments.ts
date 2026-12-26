@@ -58,8 +58,8 @@ const P = '/v1/payments';
 const dateTime = (description: string) => z.string().openapi({ format: 'date-time', description });
 const money = (description: string) => z.string().openapi({ description, example: '49.00' });
 /**
- * For each text of an invoice that a shop writes in its own words. It names the cloud, as one reference serves both
- * editions: a node of one's own has no such addendum.
+ * For the texts of an invoice where a shop says in its own words what it sells and to whom. It names the cloud, as one
+ * reference serves both editions: a node of one's own has no such addendum.
  */
 const NO_SPECIAL_CATEGORIES =
   "In TUWA Quasar Cloud, write nothing here about a buyer's health or other special categories of personal data: the Data Processing Addendum does not allow it.";
@@ -165,7 +165,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
 
   const LineInput = z
     .object({
-      name: z.string().openapi({ description: 'At most 200 characters.' }),
+      name: z.string().openapi({ description: `At most 200 characters. ${NO_SPECIAL_CATEGORIES}` }),
       description: z
         .string()
         .optional()
@@ -184,7 +184,10 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
         'The lines, 1 to 100; or give `amount`. All the text the invoice prints is at most 20,000 characters in total: the names and descriptions, `notes`, `buyerReference`, `orderReference`, `taxExemptionReason` and the buyer.',
     }),
     amount: money('A total as one line; or give `lineItems`.').optional(),
-    description: z.string().optional().openapi({ description: 'Name of the `amount` line.' }),
+    description: z
+      .string()
+      .optional()
+      .openapi({ description: `Name of the \`amount\` line. ${NO_SPECIAL_CATEGORIES}` }),
     currency: Currency.optional(),
     locale: Locale.optional(),
     buyer: Buyer.optional(),
