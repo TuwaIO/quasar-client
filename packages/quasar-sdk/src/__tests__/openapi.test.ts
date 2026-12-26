@@ -198,6 +198,7 @@ describe('generated Quasar OpenAPI specification', () => {
       'mainnet_required',
       'mainnet_disabled_on_node',
       'rouble_asset',
+      'token_retired',
     ]) {
       expect(properties.code.description).toContain(`\`${code}\``);
     }

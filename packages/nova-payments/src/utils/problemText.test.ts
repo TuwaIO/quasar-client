@@ -37,6 +37,7 @@ describe('a method that is not offered', () => {
     'mainnet_required',
     'mainnet_disabled_on_node',
     'rouble_asset',
+    'token_retired',
   ])('sends the buyer to another one on %s, on the method step and on the pay step', (code) => {
     const text = 'This page cannot take this method. Choose another one.';
     expect(said(code)).toEqual({ onMethods: text, onPay: text });
