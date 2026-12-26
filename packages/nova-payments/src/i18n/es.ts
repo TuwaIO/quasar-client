@@ -85,7 +85,7 @@ export const esLabels: NovaPaymentsLabels = {
     chooseCountry: 'Elige un país',
     taxId: 'Número de IVA o ID fiscal',
     taxIdHintUs: 'Tu EIN, si lo tienes. No escribas nunca un número de Seguro Social (SSN).',
-    registrationNumber: 'Número de registro de la empresa',
+    registrationNumber: 'Número de registro',
     optional: 'opcional',
     companyInvoice: 'Necesito una factura a nombre de mi empresa',
     required: 'Obligatorio',
