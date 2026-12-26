@@ -73,6 +73,43 @@ describe('company details the buyer took back', () => {
   });
 });
 
+describe('the tax ID of a company', () => {
+  it('may stay empty in the United States, and the form says which number not to enter', () => {
+    const checkout = {
+      ...fixture.checkout,
+      buyer: { collect: 'full', buyer: null, companyInvoice: true, required: true },
+    } as unknown as typeof fixture.checkout;
+    ctx = fixture.checkoutContextValue({}, { checkout, state: { phase: 'buyer', checkout, error: null } as never });
+    type Props = { id?: string; autoComplete?: string; required?: boolean; 'aria-describedby'?: string };
+    type Handlers = { onChange: (event: unknown) => void };
+    const screen = () => render(BuyerScreen as never, {} as never);
+    const byType = (type: string) => fixture.elements(screen()).filter((element) => element.type === type);
+    const taxId = () =>
+      byType('input').find((element) => (element.props as Props).id?.endsWith('-taxId'))!.props as Props;
+    const choose = (country: string) =>
+      (byType('select')[0].props as Handlers).onChange({ target: { value: country } });
+    /** The cell of the form that holds the field: its label, the field and what stands under it. */
+    const cell = () =>
+      byType('div')
+        .filter((element) => fixture.elements(element).some((part) => (part.props as Props).id === taxId().id))
+        .at(-1)!.props as { className: string };
+
+    (fixture.ofType(screen(), CheckBox)[0].props as Handlers).onChange({ target: { checked: true } });
+    choose('CA');
+    expect(taxId()).toMatchObject({ required: true });
+    expect(taxId()['aria-describedby']).toBeUndefined();
+    expect(fixture.text(screen())).not.toContain('Social Security');
+    expect(cell().className).not.toContain('col-span-2');
+
+    choose('US');
+    expect(taxId()).toMatchObject({ required: false });
+    const hint = byType('span').find((element) => (element.props as Props).id === taxId()['aria-describedby'])!;
+    expect(fixture.text(hint)).toBe(defaultLabels.buyer.taxIdHintUs);
+    // Half of a row would make three lines of the hint
+    expect(cell().className).toContain('col-span-2');
+  });
+});
+
 describe('a refusal of the buyer details', () => {
   // The node paused new payments: the details are fine, and only the seller can say more
   it('says the page cannot start a new payment while the node paused them, and whom to ask', () => {

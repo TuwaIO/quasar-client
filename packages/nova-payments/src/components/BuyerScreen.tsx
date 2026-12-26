@@ -12,6 +12,7 @@ import {
   buyerIssues,
   cleanBuyer,
   countryOptions,
+  hasBusinessTaxId,
 } from '../utils/buyer';
 import { refusalOfAnyStepText } from '../utils/refusals';
 import { focusRing } from './classes';
@@ -61,8 +62,9 @@ const inputClass = (invalid: boolean) =>
 /**
  * The buyer details step, shown when the merchant's settings ask for the buyer and the invoice was issued without
  * them: the email, then a company invoice on request (a card under the email), then the details — the name, the
- * country, the address, and for a company its tax ID. The fields carry `autocomplete` tokens (WCAG 1.3.5), errors are
- * tied to their fields and announced, and the invoice document is issued once the details are taken.
+ * country, the address, and for a company its tax ID, which one in the United States may leave empty. The fields carry
+ * `autocomplete` tokens (WCAG 1.3.5), errors are tied to their fields and announced, and the invoice document is issued
+ * once the details are taken.
  *
  * @returns The buyer details step.
  */
@@ -77,7 +79,7 @@ export function BuyerScreen() {
   if (!checkout || checkout.buyer.collect === 'off') return null;
 
   const collect = checkout.buyer.collect as BuyerCollect;
-  const fields = buyerFields(collect, company);
+  const fields = buyerFields(collect, company, values.country);
   const issues = buyerIssues(values, collect, company);
   const set = (name: keyof Buyer, value: string) => setValues((current) => ({ ...current, [name]: value }));
 
@@ -105,6 +107,10 @@ export function BuyerScreen() {
           {fields.map((field, index) => {
             const inputId = `${id}-${field.name}`;
             const issue = submitted ? issues[field.name] : undefined;
+            const hint =
+              field.name === 'taxId' && !hasBusinessTaxId(values.country) ? labels.buyer.taxIdHintUs : undefined;
+            const describedBy =
+              [hint && `${inputId}-hint`, issue && `${inputId}-error`].filter(Boolean).join(' ') || undefined;
             const input =
               field.type === 'country' ? (
                 <div className="novapay:relative">
@@ -113,7 +119,7 @@ export function BuyerScreen() {
                     autoComplete={field.autoComplete}
                     required={field.required}
                     aria-invalid={Boolean(issue)}
-                    aria-describedby={issue ? `${inputId}-error` : undefined}
+                    aria-describedby={describedBy}
                     value={values.country ?? ''}
                     onChange={(event) => set('country', event.target.value)}
                     className={cn(
@@ -141,7 +147,7 @@ export function BuyerScreen() {
                   autoComplete={field.autoComplete}
                   required={field.required}
                   aria-invalid={Boolean(issue)}
-                  aria-describedby={issue ? `${inputId}-error` : undefined}
+                  aria-describedby={describedBy}
                   value={values[field.name] ?? ''}
                   onChange={(event) => set(field.name, event.target.value)}
                   className={inputClass(Boolean(issue))}
@@ -152,7 +158,8 @@ export function BuyerScreen() {
                 <div
                   className={cn(
                     'novapay:flex novapay:flex-col novapay:gap-1.5',
-                    !HALF_WIDTH.has(field.name) &&
+                    // A field with a hint takes the whole row: half of one would make three lines of the hint
+                    (!HALF_WIDTH.has(field.name) || hint) &&
                       (display === 'page' && PAGE_HALF_WIDTH.has(field.name)
                         ? 'novapay:sm:@max-[519px]:col-span-2'
                         : 'novapay:sm:col-span-2'),
@@ -178,6 +185,14 @@ export function BuyerScreen() {
                     )}
                   </label>
                   {input}
+                  {hint && (
+                    <span
+                      id={`${inputId}-hint`}
+                      className="novapay:text-[11px] novapay:text-[var(--tuwa-text-secondary)]"
+                    >
+                      {hint}
+                    </span>
+                  )}
                   {issue && (
                     <span id={`${inputId}-error`} className="novapay:text-[11px] novapay:text-[var(--tuwa-error-text)]">
                       {issueText(labels, issue)}

@@ -41,10 +41,12 @@ const COUNTRIES = new Set(COUNTRY_CODES);
  * The fields of the form, in order.
  *
  * @param collect - What the checkout collects.
- * @param company - The buyer wants an invoice for a company: name, address line, country and tax ID are needed.
+ * @param company - The buyer wants an invoice for a company: name, address line and country are needed, and a tax ID
+ *   outside the United States.
+ * @param country - The country chosen so far, by its ISO 3166-1 alpha-2 code.
  * @returns The fields.
  */
-export function buyerFields(collect: BuyerCollect, company: boolean): BuyerField[] {
+export function buyerFields(collect: BuyerCollect, company: boolean, country?: string): BuyerField[] {
   const full = collect === 'full' || company;
   const fields: BuyerField[] = [{ name: 'email', required: true, autoComplete: 'email', type: 'email' }];
   if (!full) return fields;
@@ -57,12 +59,22 @@ export function buyerFields(collect: BuyerCollect, company: boolean): BuyerField
     { name: 'addressLine2', required: false, autoComplete: 'address-line2', type: 'text' },
     { name: 'postalCode', required: false, autoComplete: 'postal-code', type: 'text' },
     { name: 'city', required: false, autoComplete: 'address-level2', type: 'text' },
-    ...(company ? companyFields() : []),
+    ...(company ? companyFields(country) : []),
   ];
 }
 
-const companyFields = (): BuyerField[] => [
-  { name: 'taxId', required: true, autoComplete: 'off', type: 'text' },
+/**
+ * Whether the country of a company gives every business a tax number. The United States do not: a sole owner may have
+ * none but their Social Security number, which no invoice should carry.
+ *
+ * @param country - The country chosen so far, if any.
+ * @returns `false` for the United States.
+ * @internal
+ */
+export const hasBusinessTaxId = (country: string | undefined): boolean => country?.trim().toUpperCase() !== 'US';
+
+const companyFields = (country: string | undefined): BuyerField[] => [
+  { name: 'taxId', required: hasBusinessTaxId(country), autoComplete: 'off', type: 'text' },
   { name: 'registrationNumber', required: false, autoComplete: 'off', type: 'text' },
 ];
 
@@ -80,7 +92,7 @@ export function buyerIssues(
   company: boolean,
 ): Partial<Record<keyof Buyer, BuyerIssue>> {
   const issues: Partial<Record<keyof Buyer, BuyerIssue>> = {};
-  for (const field of buyerFields(collect, company)) {
+  for (const field of buyerFields(collect, company, buyer.country)) {
     const value = buyer[field.name]?.trim() ?? '';
     if (!value) {
       if (field.required) issues[field.name] = 'required';

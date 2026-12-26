@@ -2319,7 +2319,7 @@ export function registerPayments(registry: OpenAPIRegistry, secretKey: string): 
     'post',
     '/buyer',
     'Send the buyer details',
-    "Takes them and queues the invoice document that waited for them, which follows within a second or two (`invoice.document_issued` in the ledger); `company: true` asks for an invoice for a company. Takes from the page only what the merchant's buyer lacks: the merchant's fields stay. Counts as a quote against the limits (10 a minute per invoice). Refuses only what the invoice cannot be issued without (`buyer_incomplete`, and `buyer_tax_id_required` of a reverse charge), never a rule of the merchant's settings.",
+    "Takes them and queues the invoice document that waited for them, which follows within a second or two (`invoice.document_issued` in the ledger); `company: true` asks for an invoice for a company, which needs a name, an address line and a country, and outside the United States a tax ID. Takes from the page only what the merchant's buyer lacks: the merchant's fields stay. Counts as a quote against the limits (10 a minute per invoice). Refuses only what the invoice cannot be issued without (`buyer_incomplete`, and `buyer_tax_id_required` of a reverse charge), never a rule of the merchant's settings.",
     {
       request: {
         body: json(

@@ -80,6 +80,7 @@ export const zhCNLabels: NovaPaymentsLabels = {
     country: '国家/地区',
     chooseCountry: '选择国家/地区',
     taxId: '增值税号或税号',
+    taxIdHintUs: '您的 EIN（如有）。切勿填写社会安全号码（SSN）。',
     registrationNumber: '公司注册号',
     optional: '可选',
     companyInvoice: '我需要开具公司发票',

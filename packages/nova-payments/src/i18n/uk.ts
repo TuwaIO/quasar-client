@@ -83,6 +83,7 @@ export const ukLabels: NovaPaymentsLabels = {
     country: 'Країна',
     chooseCountry: 'Оберіть країну',
     taxId: 'Номер платника ПДВ або податковий номер',
+    taxIdHintUs: 'Ваш EIN, якщо він є. Ніколи не вводьте номер соціального страхування (SSN).',
     registrationNumber: 'Реєстраційний номер компанії',
     optional: 'необов’язково',
     companyInvoice: 'Мені потрібен рахунок на компанію',

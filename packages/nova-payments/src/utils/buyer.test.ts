@@ -18,6 +18,17 @@ describe('buyer details', () => {
     expect(buyerFields('email', true).map((field) => field.name)).toContain('taxId');
   });
 
+  // A sole owner there may have no number but their Social Security number, which no invoice should carry
+  it('asks a company in the United States for no tax ID', () => {
+    const taxId = (country?: string) => buyerFields('full', true, country).find((field) => field.name === 'taxId');
+    expect(taxId('US')?.required).toBe(false);
+    expect(taxId('CA')?.required).toBe(true);
+    expect(taxId()?.required).toBe(true);
+    const company = { email: 'a@b.co', name: 'Acme LLC', addressLine1: '1 Main St' };
+    expect(buyerIssues({ ...company, country: 'US' }, 'full', true)).toEqual({});
+    expect(buyerIssues({ ...company, country: 'CA' }, 'full', true)).toEqual({ taxId: 'required' });
+  });
+
   it('asks for the country right after the name, as an address starts with it', () => {
     expect(buyerFields('full', false).map((field) => field.name)).toEqual([
       'email',

@@ -157,6 +157,11 @@ export type NovaPaymentsLabels = {
     chooseCountry: string;
     /** Tax ID (default: `VAT or tax ID`) */
     taxId: string;
+    /**
+     * Under the tax ID of a company in the United States, which may leave it empty (default: `Your EIN, if you have
+     * one. Never enter a Social Security number.`)
+     */
+    taxIdHintUs: string;
     /** Company registration number (default: `Company number`) */
     registrationNumber: string;
     /** Marks an optional field (default: `optional`) */

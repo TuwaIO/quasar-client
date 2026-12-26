@@ -87,6 +87,7 @@ export const deLabels: NovaPaymentsLabels = {
     country: 'Land',
     chooseCountry: 'Land wählen',
     taxId: 'USt-IdNr. oder Steuernummer',
+    taxIdHintUs: 'Ihre EIN, falls vorhanden. Geben Sie nie eine Sozialversicherungsnummer (SSN) ein.',
     registrationNumber: 'Registernummer',
     optional: 'optional',
     companyInvoice: 'Ich benötige eine Rechnung für mein Unternehmen',

@@ -82,6 +82,7 @@ export const defaultLabels: NovaPaymentsLabels = {
     country: 'Country',
     chooseCountry: 'Choose a country',
     taxId: 'VAT or tax ID',
+    taxIdHintUs: 'Your EIN, if you have one. Never enter a Social Security number.',
     registrationNumber: 'Company number',
     optional: 'optional',
     companyInvoice: 'I need an invoice for my company',

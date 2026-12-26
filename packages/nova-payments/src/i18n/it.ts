@@ -85,6 +85,7 @@ export const itLabels: NovaPaymentsLabels = {
     country: 'Paese',
     chooseCountry: 'Scegli un paese',
     taxId: 'Partita IVA o codice fiscale',
+    taxIdHintUs: 'Il tuo EIN, se ne hai uno. Non inserire mai un numero di previdenza sociale (SSN).',
     registrationNumber: 'Numero di registrazione',
     optional: 'facoltativo',
     companyInvoice: 'Mi serve una fattura intestata alla mia azienda',
