@@ -474,7 +474,9 @@ export function isWebhookTestEvent(event: unknown): event is WebhookTestEvent {
  * the raw body keyed with the endpoint's signing secret) in constant time, parses the body and refuses a delivery
  * whose send time (`sentAt`, falling back to `timestamp` for older transaction webhooks) is further from now than
  * `toleranceSeconds` (a replay of an old delivery). Uses Web Crypto, so it runs in Node.js 20+, edge runtimes and
- * Workers. Payment events are delivered at least once: deduplicate them by `id`.
+ * Workers. Payment events are delivered at least once: deduplicate them by `id`. A verified event says that Quasar sent
+ * it, not that it is about your order: before you ship, compare the total, the currency and the environment with what
+ * you saved of the invoice as you issued it.
  *
  * @param params - The raw body, the signature header, the secret and the tolerance.
  * @returns The body: a {@link PaymentWebhookEvent} or a {@link TransactionWebhookEvent}, or the test event of the
@@ -487,6 +489,8 @@ export function isWebhookTestEvent(event: unknown): event is WebhookTestEvent {
  * ```ts
  * import { isPaymentWebhookEvent, isWebhookTestEvent, verifyWebhook } from '@tuwaio/quasar-sdk';
  *
+ * import { findOrder, shipOrder } from '@/lib/orders'; // your own code
+ *
  * export async function POST(request: Request) {
  *   try {
  *     const event = await verifyWebhook({
@@ -497,7 +501,19 @@ export function isWebhookTestEvent(event: unknown): event is WebhookTestEvent {
  *     // Send test event of the dashboard: answered, and nothing else
  *     if (isWebhookTestEvent(event)) return new Response(null, { status: 204 });
  *     if (isPaymentWebhookEvent(event) && event.type === 'invoice.paid') {
- *       await fulfil(event.data.invoice?.metadata?.orderId);
+ *       const { invoice } = event.data;
+ *       const order = await findOrder(invoice?.metadata?.orderId);
+ *       // An order ID says nothing of the amount: another invoice can carry the same ID, with another amount
+ *       if (
+ *         order &&
+ *         invoice?.total === order.total && // '49.00'
+ *         invoice.currency === order.currency && // 'EUR'
+ *         event.environment === order.environment // 'live' or 'test'
+ *       ) {
+ *         await shipOrder(order.id); // once: the same event can come again
+ *       } else {
+ *         console.warn('No order was shipped, look at the invoice', invoice?.number);
+ *       }
  *     }
  *     return new Response(null, { status: 204 });
  *   } catch {

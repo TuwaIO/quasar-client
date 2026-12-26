@@ -60,3 +60,41 @@ describe('what the SDK says of Quasar and the money', () => {
     }
   });
 });
+
+/** The examples of a text: the code between its fences, without the asterisks of a JSDoc. */
+const examplesOf = (text: string) =>
+  [...text.replace(/^ \* ?/gm, '').matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(([, code]) => code);
+
+// Shops copy the example as it is. A paid invoice says which order it was issued for, and nothing of what that order
+// costs: the shop knows it
+describe('an example that ships an order', () => {
+  const texts = [...sources(SRC), fileURLToPath(new URL('../../README.md', import.meta.url))].map((file) => ({
+    file: relative(SRC, file),
+    text: readFileSync(file, 'utf8'),
+  }));
+
+  it('compares the invoice with it first: the total, the currency, live or test', () => {
+    const shipping = texts.flatMap(({ file, text }) =>
+      examplesOf(text).flatMap((code) => (code.includes("event.type === 'invoice.paid'") ? [{ file, code }] : [])),
+    );
+    expect(shipping.map(({ file }) => file)).toEqual(['webhooks.ts', '../README.md']);
+    for (const { file, code } of shipping) {
+      expect(code.match(/shipOrder\(/g), file).toHaveLength(1);
+      const before = code.slice(code.indexOf('findOrder('), code.indexOf('shipOrder('));
+      for (const compared of [
+        'invoice?.total === order.total',
+        'invoice.currency === order.currency',
+        'event.environment === order.environment',
+      ]) {
+        expect(before, `${file}: ${compared}`).toContain(compared);
+      }
+    }
+  });
+
+  it('is given what the shop saved of the invoice as it was issued, not the price it asked for', () => {
+    const issuing = texts.flatMap(({ text }) => examplesOf(text).filter((code) => code.includes('saveOrder(')));
+    expect(issuing).toHaveLength(1);
+    for (const field of ['total', 'currency', 'environment'])
+      expect(issuing[0]).toContain(`${field}: invoice.${field},`);
+  });
+});
