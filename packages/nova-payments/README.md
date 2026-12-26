@@ -14,6 +14,12 @@
 
 ```bash
 pnpm add @tuwaio/nova-payments @tuwaio/quasar-sdk @tuwaio/nova-core @tuwaio/nova-connect @tuwaio/nova-transactions @tuwaio/satellite-react @tuwaio/satellite-core @tuwaio/pulsar-core @tuwaio/orbit-core zustand react framer-motion @radix-ui/react-dialog clsx tailwind-merge
+
+# Payments from an EVM wallet in the browser
+pnpm add @wagmi/core viem @tuwaio/orbit-evm @tuwaio/satellite-evm
+
+# Payments from a Solana wallet in the browser
+pnpm add @solana/kit @solana-program/system @solana-program/token @tuwaio/orbit-solana @tuwaio/satellite-solana @wallet-standard/react @wallet-standard/app @wallet-standard/base @wallet-standard/features @wallet-standard/ui @wallet-standard/ui-core @wallet-standard/ui-registry
 ```
 
 The checkout connects wallets through Nova Connect (`NovaConnectProvider` of `@tuwaio/nova-connect`, with its own peers): the app's, or Nova's own when the app has no wallet connection (see "Wallet connection" below). Apps that connect wallets differently pass `onConnectWallet`, and without either the buyer pays with a QR code.

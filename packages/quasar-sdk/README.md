@@ -26,7 +26,9 @@
 ```bash
 pnpm add @tuwaio/quasar-sdk
 # To sync Pulsar transactions:
-pnpm add @tuwaio/pulsar-core
+pnpm add @tuwaio/pulsar-core @tuwaio/orbit-core zustand immer dayjs
+# For the headless checkout:
+pnpm add zustand
 ```
 
 | Import path                   | Provides                                                                                                        | Peer dependencies                                                   |
@@ -70,6 +72,10 @@ A batch of calls sent with `wallet_sendCalls` (`TransactionTracker.EIP5792`) is 
 ```ts
 'use server';
 
+import { Quasar } from '@tuwaio/quasar-sdk';
+
+const quasar = new Quasar({ secretKey: process.env.QUASAR_SECRET_KEY ?? '' });
+
 export async function syncBatchHash(txKey: string, hash: `0x${string}`) {
   await quasar.pulsar.syncHash(txKey, hash);
 }
@@ -77,6 +83,9 @@ export async function syncBatchHash(txKey: string, hash: `0x${string}`) {
 
 ```ts
 import { watchBatchHashes } from '@tuwaio/quasar-sdk/pulsar';
+
+import { syncBatchHash } from '@/app/actions'; // the Server Action above
+import { pulsarStore } from '@/hooks/pulsarStore'; // your own store
 
 // In the browser, next to the Pulsar store
 const stop = watchBatchHashes(pulsarStore, (tx) => syncBatchHash(tx.txKey, tx.hash));
@@ -120,6 +129,8 @@ export async function checkout(orderId: string, email: string) {
 The wallet of each receiving address signs its payout record once, in the dashboard: until it does, Quasar neither offers nor quotes the methods paid to it. The signature shows that the receiving wallet agreed to receive the app's payments, not that it is yours: a swap in Quasar's database could carry a record its own wallet signed. Pin your own receiving addresses, from your own configuration, to stop that: the client puts them in every payment link it returns, in the `#payout=` fragment, which browsers send to no server, and the payment page refuses a payment to any other address.
 
 ```ts
+import { Quasar } from '@tuwaio/quasar-sdk';
+
 const pinned = new Quasar({
   secretKey: process.env.QUASAR_SECRET_KEY ?? '',
   payoutAddresses: ['0x52908400098527886E0F7030069857D2E4169EE7', '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU'],
@@ -147,7 +158,7 @@ export async function POST(request: Request) {
     if (isWebhookTestEvent(event)) return new Response(null, { status: 204 }); // Send test event of the dashboard
     if (isPaymentWebhookEvent(event) && event.type === 'invoice.paid') {
       const { invoice } = event.data;
-      const order = await findOrder(invoice?.metadata?.orderId);
+      const order = await findOrder(String(invoice?.metadata?.orderId));
       // An order ID says nothing of the amount: another invoice can carry the same ID, with another amount
       if (
         order &&
@@ -183,25 +194,33 @@ Payment events are delivered at least once and in no order of their own: dedupli
 The payment page of an invoice is its `payUrl`; to embed the checkout in your own page instead, pass its `checkoutToken` to the checkout store. The store keeps where the payment stands; the wallet sends the transaction (with Pulsar, or `@tuwaio/nova-payments`, which renders the store).
 
 ```ts
-import { checkQuotePayee, createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
+import { checkQuotePayee, createCheckoutStore, type PayeeVerifier } from '@tuwaio/quasar-sdk/checkout';
 
-// `verify` checks that the receiving address signed the merchant's payout record (see below)
-const checkout = createCheckoutStore({ token: checkoutToken, payee: { verify } });
-await checkout.getState().load();
-checkout.subscribe(({ phase }) => console.log(phase)); // confirming, then paid
+export async function pay(
+  checkoutToken: string,
+  // Checks that the receiving address signed the merchant's payout record (see below). With `@tuwaio/nova-payments`:
+  // (params) => verifyPayeeWith([paymentsEVMAdapter(wagmiConfig)], params)
+  verify: PayeeVerifier,
+  signMessage: (message: string) => Promise<string>, // by the buyer's wallet
+) {
+  const checkout = createCheckoutStore({ token: checkoutToken, payee: { verify } });
+  await checkout.getState().load();
+  checkout.subscribe(({ phase }) => console.log(phase)); // confirming, then paid
 
-const payer = 'eip155:8453:0x1111111111111111111111111111111111111111';
-checkout.getState().selectMethod(checkout.getState().checkout?.methods[0]?.id ?? '');
-checkout.getState().setPayer(payer);
-// An EVM payment the buyer's wallet sends and pays the gas of: the wallet first confirms the invoice with a free signature
-if (['required', 'unless_relayed'].includes(checkout.getState().payerProof)) {
-  await checkout.getState().confirmPayer((message) => wallet.signMessage({ message }));
-}
-const quote = await checkout.getState().requestQuote();
-// Pay only an address that passed the check
-if (quote && (await checkQuotePayee(quote, { verify })).status === 'verified') {
-  // Send quote.instructions (the amount in base units to `to`) with the wallet, then hand over its hash and the wallet:
-  await checkout.getState().submit({ txKey: '0x…', from: payer });
+  const payer = 'eip155:8453:0x1111111111111111111111111111111111111111';
+  checkout.getState().selectMethod(checkout.getState().checkout?.methods[0]?.id ?? '');
+  checkout.getState().setPayer(payer);
+  // An EVM payment the buyer's wallet sends and pays the gas of: the wallet first confirms the invoice with a free
+  // signature
+  if (['required', 'unless_relayed'].includes(checkout.getState().payerProof)) {
+    await checkout.getState().confirmPayer((message) => signMessage(message));
+  }
+  const quote = await checkout.getState().requestQuote();
+  // Pay only an address that passed the check
+  if (quote && (await checkQuotePayee(quote, { verify })).status === 'verified') {
+    // Send quote.instructions (the amount in base units to `to`) with the wallet, then hand over its hash and the wallet:
+    await checkout.getState().submit({ txKey: '0x…', from: payer });
+  }
 }
 ```
 
