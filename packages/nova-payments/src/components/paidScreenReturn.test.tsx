@@ -35,12 +35,13 @@ const SUCCESS = 'https://shop.example/billing';
 function paid(
   display: CheckoutContextValue['display'],
   autoReturnSeconds: number,
-  options: { openedPaid?: boolean } = {},
+  options: { openedPaid?: boolean; successUrl?: string | null } = {},
 ) {
   autoReturn.seconds = [];
+  const target = options.successUrl === undefined ? SUCCESS : options.successUrl;
   const checkout = {
     ...fixture.checkout,
-    invoice: { ...fixture.checkout.invoice, status: 'paid', successUrl: SUCCESS },
+    invoice: { ...fixture.checkout.invoice, status: 'paid', successUrl: target },
   } as typeof fixture.checkout;
   const close = vi.fn();
   ctx = fixture.checkoutContextValue(
@@ -55,15 +56,14 @@ function paid(
     },
   );
   const tree = render(PaidScreen, {});
-  const links = fixture.elements(tree).filter((element) => element.type === 'a' && element.props.href === SUCCESS);
+  const links = fixture.elements(tree).filter((element) => element.type === 'a' && element.props.href === target);
   return { tree, close, links };
 }
 
 afterEach(() => unmount());
 
-// After paying for quota in the dashboard, the checkout counted down and loaded the billing page again
-// (its successUrl), closing everything at once. A checkout opened as a modal belongs to the page under it
-// Found on the stand: a receipt opened from its link hours after the payment said it came just now
+// A receipt opened from its link hours after the payment said it came just now: it shows when the invoice was paid,
+// whenever it is opened
 describe('the time of a paid invoice', () => {
   const textOf = (tree: unknown) =>
     fixture
@@ -170,8 +170,8 @@ describe('the transfers of a paid invoice', () => {
     ]);
   });
 
-  // The owner's pass of the stand, an invoice paid in two transfers: each amount stood at the right edge, the link of
-  // its transaction under it at the left (the link is a block of its own), unlike the sender's link at the right
+  // An invoice paid in two transfers: each amount stood at the right edge, the link of its transaction under it at the
+  // left (the link is a block of its own), unlike the sender's link at the right
   it('keeps the transaction of each transfer at the right edge, under its amount, as the sender', () => {
     paid('page', 0);
     const checkout = {
@@ -209,6 +209,8 @@ describe('the transfers of a paid invoice', () => {
   });
 });
 
+// After paying for quota in the dashboard, the checkout counted down and loaded the billing page again
+// (its successUrl), closing everything at once. A checkout opened as a modal belongs to the page under it
 describe('the way back after paying', () => {
   it('in a modal: Close, no countdown and no link that loads the page again', () => {
     const { tree, close, links } = paid('modal', 0);
@@ -240,4 +242,12 @@ describe('the way back after paying', () => {
     expect(links).toHaveLength(1);
     expect(autoReturn.seconds).toContain(5);
   });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', '//evil.com'])(
+    'omits the return link when successUrl uses a disallowed scheme (%s)',
+    (badUrl) => {
+      const { links } = paid('page', 5, { successUrl: badUrl });
+      expect(links).toHaveLength(0);
+    },
+  );
 });

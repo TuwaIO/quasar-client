@@ -44,9 +44,10 @@ export const chipTone = {
 /**
  * The heading of a screen or a question: bold mono, its lines balanced when it wraps. `novapay-title` gives a wrapped
  * heading room between its lines (`styles/app.css`): the `font-mono` rule of `@tuwaio/nova-core` sets a line height of
- * 1. @internal
+ * 1. A word longer than the line (the domain of a seller on a phone) breaks, with `anywhere`: in the centered column of a
+ * status screen a heading stays as wide as its longest word otherwise. @internal
  */
-export const screenTitle = `novapay-title ${mono} novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:outline-none`;
+export const screenTitle = `novapay-title ${mono} novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:[overflow-wrap:anywhere] novapay:outline-none`;
 
 /**
  * Props of the heading of a screen: it takes the focus when the screen changes (`tabIndex` -1, out of the Tab order),
@@ -56,10 +57,12 @@ export const screenHeading = { tabIndex: -1, 'data-novapay-heading': '' } as con
 
 /**
  * What the two actions of a screen footer share: one size, square, a label in capitals. A label that does not fit on one
- * line (a long language, the name of a seller, a phone) takes a second one and the button grows with it: nothing is cut.
- * @internal
+ * line (a long language, the name of a seller, a phone) takes a second one and the button grows with it: nothing is cut. A
+ * name that is one word longer than the line breaks, and stays inside the button (`CapsLabel` lets it). `break-words`, not
+ * `overflow-wrap: anywhere`: with that a word may become as narrow as one letter, and a table squeezes the refund button,
+ * which is as wide as its word, into a column of letters. @internal
  */
-const action = `${caps} novapay:box-border novapay:inline-flex novapay:min-h-11 novapay:w-full novapay:min-w-0 novapay:cursor-pointer novapay:items-center novapay:justify-center novapay:gap-2 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:px-3 novapay:py-2 novapay:text-center novapay:text-xs novapay:leading-4 novapay:no-underline novapay:transition-colors novapay:disabled:cursor-not-allowed novapay:disabled:opacity-70 ${focusRing}`;
+const action = `${caps} novapay:box-border novapay:inline-flex novapay:min-h-11 novapay:w-full novapay:min-w-0 novapay:cursor-pointer novapay:items-center novapay:justify-center novapay:gap-2 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:px-3 novapay:py-2 novapay:text-center novapay:text-xs novapay:leading-4 novapay:break-words novapay:no-underline novapay:transition-colors novapay:disabled:cursor-not-allowed novapay:disabled:opacity-70 ${focusRing}`;
 
 /**
  * The main action of a screen: a full-width solid button (or link) in the accent, as the main button of Nova

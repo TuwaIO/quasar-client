@@ -269,3 +269,8 @@
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* A heading an address leads to stands clear of the edge of the page (.storybook/anchor.ts) */
+#storybook-docs :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: 20px;
+}

@@ -68,7 +68,7 @@ exports[`the classes of the inline checkout > frame 1`] = `
   "novapay:relative novapay:flex novapay:min-h-0 novapay:min-w-0 novapay:flex-1 novapay:flex-col",
   "novapay:sm:hidden",
   "novapay:@container novapay:flex novapay:min-h-0 novapay:flex-1 novapay:flex-col novapay:overflow-y-auto",
-  "novapay:px-4 novapay:pt-2 novapay:pb-3 novapay:sm:hidden",
+  "novapay:px-4 novapay:pt-2 novapay:pb-3",
   "novapay:sr-only",
 ]
 `;
@@ -143,7 +143,7 @@ exports[`the classes of the inline checkout > paid 1`] = `
 exports[`the classes of the inline checkout > prompt 1`] = `
 [
   "tuwa-scanlines novapay:flex novapay:flex-1 novapay:flex-col novapay:items-center novapay:justify-center-safe novapay:gap-3 novapay:bg-[var(--tuwa-bg-primary)] novapay:px-6 novapay:py-5 novapay:text-center novapay:max-sm:min-h-[var(--novapay-step-height)]",
-  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:outline-none",
+  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:[overflow-wrap:anywhere] novapay:outline-none",
   "novapay:max-w-xs",
 ]
 `;
@@ -161,7 +161,7 @@ exports[`the classes of the inline checkout > row 1`] = `
 exports[`the classes of the inline checkout > screen 1`] = `
 [
   "novapay:flex novapay:flex-1 novapay:flex-col novapay:gap-2.5 novapay:px-5 novapay:py-4",
-  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:outline-none",
+  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:[overflow-wrap:anywhere] novapay:outline-none",
   "novapay:m-0 novapay:mt-1 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]",
 ]
 `;
@@ -251,7 +251,7 @@ exports[`the classes of the modal checkout > frame 1`] = `
   "novapay:relative novapay:flex novapay:min-h-0 novapay:min-w-0 novapay:flex-1 novapay:flex-col",
   "novapay:sm:hidden",
   "novapay:@container novapay:flex novapay:min-h-0 novapay:flex-1 novapay:flex-col novapay:overflow-y-auto",
-  "novapay:px-4 novapay:pt-2 novapay:pb-3 novapay:sm:hidden",
+  "novapay:px-4 novapay:pt-2 novapay:pb-3",
   "novapay:sr-only",
 ]
 `;
@@ -326,7 +326,7 @@ exports[`the classes of the modal checkout > paid 1`] = `
 exports[`the classes of the modal checkout > prompt 1`] = `
 [
   "tuwa-scanlines novapay:flex novapay:flex-1 novapay:flex-col novapay:items-center novapay:justify-center-safe novapay:gap-3 novapay:bg-[var(--tuwa-bg-primary)] novapay:px-6 novapay:py-5 novapay:text-center novapay:max-sm:min-h-[var(--novapay-step-height)]",
-  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:outline-none",
+  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:[overflow-wrap:anywhere] novapay:outline-none",
   "novapay:max-w-xs",
 ]
 `;
@@ -344,7 +344,7 @@ exports[`the classes of the modal checkout > row 1`] = `
 exports[`the classes of the modal checkout > screen 1`] = `
 [
   "novapay:flex novapay:flex-1 novapay:flex-col novapay:gap-2.5 novapay:px-5 novapay:py-4",
-  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:outline-none",
+  "novapay-title novapay:font-mono novapay:tabular-nums novapay:m-0 novapay:text-base novapay:font-bold novapay:text-balance novapay:[overflow-wrap:anywhere] novapay:outline-none",
   "novapay:m-0 novapay:mt-1 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]",
 ]
 `;

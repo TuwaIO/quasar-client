@@ -90,7 +90,7 @@ export function CheckoutStepper({ steps, labels, className, stepClassName }: Che
                   // Square, as the marks of Nova that were circles (`--tuwa-rounded-full`); one frame of 1 px in every state
                   'novapay:box-border novapay:flex novapay:h-5 novapay:w-5 novapay:shrink-0 novapay:items-center novapay:justify-center novapay:rounded-[var(--tuwa-rounded-full)] novapay:border novapay:text-[10px] novapay:font-bold',
                   step.state === 'done' &&
-                    'novapay:border-[var(--tuwa-success-icon)] novapay:bg-[var(--tuwa-success-icon)] novapay:text-white',
+                    'novapay:border-[var(--tuwa-success-icon)] novapay:bg-[var(--tuwa-success-icon)] novapay:text-[#101014]',
                   step.state === 'current' &&
                     'novapay:border-[var(--tuwa-text-accent)] novapay:text-[var(--tuwa-text-accent)]',
                   step.state === 'upcoming' &&

@@ -18,6 +18,18 @@ export interface NativeFee {
   symbol: string;
 }
 
+/**
+ * A transfer of a payment that ran out of gas on the network: its wallet gave it a gas limit below what it takes, and
+ * it reverted, spending the whole limit, for {@link PaymentsAdapter.outOfGas}.
+ */
+export interface OutOfGas {
+  /**
+   * The gas limit this page asks for the same transfer (the app RPC's estimate with headroom), or `null` when it
+   * cannot be estimated now.
+   */
+  needed: bigint | null;
+}
+
 /** A payment the wallet sent, with the texts of its transaction, for {@link PaymentsAdapter.pulsarTransaction}. */
 export interface PulsarTransactionParams {
   /** The transaction hash (EVM) or signature (Solana). */
@@ -60,6 +72,18 @@ export interface PaymentsAdapter {
    */
   estimateFee?: (params: { instructions: PaymentInstructions; account: string }) => Promise<NativeFee | null>;
   /**
+   * Whether a payment that reverted on the network ran out of gas, read from the network in the browser: a transfer
+   * of the payment (the coin to its recipient, or the token's `transfer` to it) sent by the buyer's wallet that spent
+   * its whole gas limit. Some wallets set a limit of their own below what a recipient with an EIP-7702 delegation takes
+   * on receipt, whatever the page asks for. A transaction of a relay or a bundler, whose gas no wallet of the buyer
+   * set, is not one. The checkout then says what limit to set in the wallet before paying again.
+   *
+   * @param params - What the payment sends (its network is the transaction's) and the transaction hash.
+   * @returns The gas the transfer needs, or `null` when it did not run out of gas, is no transfer of the payment, or
+   *   cannot be read.
+   */
+  outOfGas?: (params: { instructions: PaymentInstructions; txKey: string }) => Promise<OutOfGas | null>;
+  /**
    * Whether the wallet sends `wallet_sendCalls` with the `paymasterService` capability on the chain (EIP-5792,
    * ERC-7677).
    *
@@ -79,6 +103,9 @@ export interface PaymentsAdapter {
    * @param params - The quote's instructions, the sender, and the Satellite Connect connection of the wallet (the
    *   Solana adapter signs with its Wallet Standard account).
    * @returns The transaction hash (EVM) or signature (Solana).
+   * @throws PaymentWalletError when it knows why nothing was sent, also for what fails before the wallet is asked. After
+   *   any other error the wallet may have sent the transfer: the refund window has the merchant look there before it asks
+   *   again.
    */
   sendTransfer: (params: {
     instructions: PaymentInstructions;
@@ -89,7 +116,7 @@ export interface PaymentsAdapter {
    * Signs the EIP-3009 authorization of a gasless quote (`eth_signTypedData_v4`), with the wallet's prompt.
    *
    * @param params - The typed data and the signer.
-   * @returns The 65-byte signature.
+   * @returns The signature: 65 bytes from a wallet's own key, longer from a smart wallet.
    */
   signTransferAuthorization?: (params: {
     typedData: TransferAuthorizationTypedData;
@@ -123,7 +150,8 @@ export interface PaymentsAdapter {
    * Checks an invoice's own address (`quote.invoiceAddress`, ERC-5564), without the wallet: the address of the quote's
    * instructions must come from the meta-address of the payout wallet's signed record and the address's one-time key,
    * and the record must be signed by its wallet, an ordinary wallet whose signature is recovered in the page. The
-   * checkout shows the address and asks the wallet to pay only then. EVM only.
+   * checkout shows the address and asks the wallet to pay only then. EVM only. Without it the checkout checks the
+   * address in the page itself, the same way.
    *
    * @param params - The invoice's address as Quasar sent it, the address of the quote's instructions and the network
    *   (CAIP-2) of the quote.
@@ -188,7 +216,9 @@ export interface PaymentsAdapter {
    * buyer's wallet is not asked again; the key is never stored or sent anywhere.
    *
    * @param params - The chain (CAIP-2), the call and the checkout's paymaster URL.
-   * @returns The hash of the user operation.
+   * @returns The hash of the user operation, also when nobody answered the send (the network, a failing server): the
+   *   operation may be on its way, so the page follows it and offers no second payment.
+   * @throws When nothing was sent: the paymaster or the bundler refused the operation, or it was never put together.
    */
   sendOneTimeRelay?: (params: {
     chainId: string;

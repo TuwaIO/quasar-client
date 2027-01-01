@@ -41,10 +41,18 @@ const flow: PayerProofFlow = {
   dismiss: vi.fn(),
 };
 vi.mock('../hooks/usePayerProof', () => ({ usePayerProof: () => flow }));
+// What the chain adapter tells of a transaction that reverted, and what the step asked of it
+const gas = vi.hoisted(() => ({ told: null as unknown, asked: [] as unknown[][] }));
+vi.mock('../hooks/useOutOfGas', () => ({
+  useOutOfGas: (...args: unknown[]) => {
+    gas.asked.push(args);
+    return gas.told;
+  },
+}));
 
 const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
-const { defaultLabels } = await import('../i18n');
+const { CHECKOUT_LOCALES, defaultLabels, loadLabels } = await import('../i18n');
 const { PayScreen } = await import('./PayScreen');
 const { OutcomeScreen } = await import('./OutcomeScreen');
 const { MethodScreen } = await import('./MethodScreen');
@@ -133,6 +141,8 @@ afterEach(() => {
   asyncValue.balances = null;
   flow.step = 'idle';
   flow.request = null;
+  gas.told = null;
+  gas.asked = [];
 });
 
 // The page said that a payment failed and left the same "Pay 89.54 USDC": nothing to look at, and no word that the next
@@ -160,6 +170,24 @@ describe('the pay step after a payment that ended without paying the invoice', (
     const { button, errors } = ended({ code: 'payment_failed', message: 'raw', reason: 'expired' });
     expect(errors).toEqual([defaultLabels.pay.failedExpired]);
     expect(fixture.text(button.props.children)).toBe(defaultLabels.pay.payAgain);
+  });
+
+  // "Pay again" opens this step, where the buyer pays with the wallet's limit again unless the step says what to set
+  it('says what gas limit to set when the transaction ran out of gas', () => {
+    const error = { code: 'payment_failed', message: 'raw', reason: 'reverted', txKey: '0xfeed' };
+    gas.told = { needed: 30_492n };
+    expect(ended(error).errors).toEqual([
+      'The payment failed on Base. Only the network fee was spent; the invoice is still open. The transaction ran out of gas: the wallet set its gas limit too low. Before you pay again, set the gas limit in the wallet to at least 31000.',
+    ]);
+    expect(gas.asked.at(-1)).toEqual([error, '0xfeed']);
+  });
+
+  it('says what the wallet did to the new request, with no word about gas', () => {
+    gas.told = { needed: 30_492n };
+    paymentProblem.current = 'declined';
+    const { errors } = ended({ code: 'payment_failed', message: 'raw', reason: 'reverted', txKey: '0xfeed' });
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0])).not.toMatch(/gas/i);
   });
 
   it('keeps the usual button while nothing has ended', () => {
@@ -284,6 +312,36 @@ describe('the pay step of a method the gasless relay may pay', () => {
     );
   });
 
+  // A check that did not pass is no matter of the wallet used: the buyer learns whom to write to and is offered no
+  // other one
+  it('offers another wallet only where the seller asked for one, never past a check that did not pass', () => {
+    const buttons = (code: string) => {
+      show('blocked', { phase: 'blocked', payer: `${BASE}:${PAYER}`, error: { code, message: '' } });
+      const tree = render(OutcomeScreen, { kind: 'blocked' });
+      const shown = fixture.ofType(tree, PrimaryButton).map((button) => fixture.text(button.props.children));
+      unmount();
+      return { shown, text: JSON.stringify(tree) };
+    };
+    expect(buttons('payer_not_expected').shown).toEqual([defaultLabels.outcome.useAnotherWallet]);
+    const refused = buttons('payer_blocked');
+    expect(refused.shown).toEqual([]);
+    // What the seller is told to look at: the wallet, under the sentence that says whom to write to
+    expect(refused.text).toContain('ask for a person to look at it');
+    expect(refused.text).toContain(PAYER);
+  });
+
+  it('names a person to turn to in every language, and no other wallet', async () => {
+    const ANOTHER = /another wallet|інший гаманець|anderes wallet|otra billetera|altro wallet|其他钱包/i;
+    const said = new Set<string>();
+    for (const { code } of CHECKOUT_LOCALES) {
+      const { outcome } = await loadLabels(code);
+      expect(outcome.blockedText, code).toContain('{merchant}');
+      expect(outcome.blockedText, code).not.toMatch(ANOTHER);
+      said.add(outcome.blockedText);
+    }
+    expect(said.size).toBe(CHECKOUT_LOCALES.length);
+  });
+
   it('does not go back while a new price is on its way', () => {
     show('pay', { phase: 'quoting', quote: quoteOf(null), payerProof: 'confirmed' });
     const back = fixture.ofType(render(PayScreen, {}), SecondaryButton)[0] as ReactElement<Props>;
@@ -375,27 +433,56 @@ describe('the rest of an underpaid invoice', () => {
     expect(ctx.lockPrice).toHaveBeenCalledOnce();
   });
 
-  it('offers no rest once it cannot be paid, and says when the merchant can refund what arrived', () => {
+  describe('that cannot be paid', () => {
     const received = { status: 'underpaid', amountPaid: '80000000' } as const;
-    const expectClosed = () => {
+    /** The outcome with what arrived and nothing to press, whatever it says of the rest. */
+    const withoutRest = () => {
       const tree = OutcomeScreen({ kind: 'underpaid' });
-      expect(textOf(tree)).toContain('The rest of this invoice can no longer be paid here.');
-      expect(textOf(tree)).toMatch(/After .*2026.*, Cosmos can refund what arrived\./);
       expect(textOf(tree)).toContain('80.00 USDC of 89.54 USDC received.');
       expect(textOf(tree)).not.toContain('Send the rest');
       expect(textOf(tree)).not.toContain('It stays payable');
       expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(0);
+      return textOf(tree);
     };
-    // As the checkout reads it
-    show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable: false });
-    expectClosed();
-    // Refused meanwhile, on a page read while the method was on
-    show(
-      'underpaid',
-      { phase: 'underpaid', quote: quoteOf(null), error: { code: 'method_not_found', message: '', status: 404 } },
-      { ...received, restPayable: true },
+
+    it('says so once its time is over, and from when to ask the merchant for what arrived', () => {
+      show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable: false });
+      const text = withoutRest();
+      expect(text).toContain('The rest of this invoice can no longer be paid here.');
+      expect(text).toMatch(
+        /To get back what arrived, contact Cosmos after .*2026.*, with the transaction hash from your wallet\./,
+      );
+    });
+
+    // The merchant can change what its one method lacks at any time, or close the invoice and return what arrived: told
+    // "no longer" and "after the due date", the buyer gave the invoice up and waited for nothing
+    const expectNotNow = () => {
+      const text = withoutRest();
+      expect(text).toContain(
+        "The rest of this invoice can't be paid here right now. To pay it later or to get back what arrived, contact Cosmos with the transaction hash from your wallet.",
+      );
+      expect(text).not.toContain('no longer');
+      expect(text).not.toContain('2026');
+    };
+
+    it.each(['method_not_found', 'no_rpc', 'payee_unsigned'])(
+      'leads to the merchant at once while its method is not offered: refused with %s',
+      (code) => {
+        show(
+          'underpaid',
+          { phase: 'underpaid', quote: quoteOf(null), error: { code, message: '', status: 409 } },
+          { ...received, restPayable: true },
+        );
+        expectNotNow();
+      },
     );
-    expectClosed();
+
+    // An older engine calls the rest payable while it lists no method for it: "Pay the rest" then did nothing at all
+    it.each([false, true])('does so on a page opened again, which lists no method (restPayable %s)', (restPayable) => {
+      show('underpaid', { phase: 'underpaid', quote: quoteOf(null) }, { ...received, restPayable });
+      ctx = { ...ctx, checkout: { ...ctx.checkout, methods: [] } as never };
+      expectNotNow();
+    });
   });
 
   it('keeps the rest open while the checkout on the page is the read from before the part arrived', () => {
@@ -476,17 +563,19 @@ describe('the rest of an underpaid invoice', () => {
     const received = { status: 'underpaid', amountPaid: '80000000', restPayable: true } as const;
     show('underpaid', { phase: 'underpaid', quote: rest }, received);
     expect(textOf(OutcomeScreen({ kind: 'underpaid' }))).toMatch(
-      /This rate holds until .+\. A payment after that waits for Cosmos to accept it\./,
+      /This rate applies until .+\. A payment after that is recorded and waits for Cosmos to decide what happens to it\./,
     );
     show('pay', { phase: 'awaitingPayment', invoiceStatus: 'underpaid', quote: rest }, received);
-    expect(textOf(render(PayScreen, {}))).toContain('A payment after that waits for Cosmos to accept it.');
+    expect(textOf(render(PayScreen, {}))).toContain(
+      'A payment after that is recorded and waits for Cosmos to decide what happens to it.',
+    );
     unmount();
 
     // Past that time the buyer can still pay, and knows the merchant decides
     const ended = { ...rest, rateHeldUntil: new Date(Date.now() - 60_000).toISOString() };
     show('pay', { phase: 'awaitingPayment', invoiceStatus: 'underpaid', quote: ended }, received);
     expect(textOf(render(PayScreen, {}))).toContain(
-      'This rate was locked earlier, so this payment waits for Cosmos to accept it.',
+      'This rate was locked earlier, so this payment is recorded and waits for Cosmos to decide what happens to it.',
     );
   });
 
@@ -556,8 +645,10 @@ describe('the rest of an underpaid invoice', () => {
       { status: 'underpaid', amountPaid: '80000000', restPayable: true },
     );
     const text = textOf(OutcomeScreen({ kind: 'underpaid' }));
-    expect(text).toContain('The rate of this invoice has ended, so a rest paid now waits for Cosmos to accept it.');
-    expect(text).not.toContain('this payment waits');
+    expect(text).toContain(
+      'The rate of this invoice has ended, so a rest paid now is recorded and waits for Cosmos to decide what happens to it.',
+    );
+    expect(text).not.toContain('this payment is recorded');
   });
 
   it('promises no locked price on a rest in a moving asset: it counts the time to send and says what the rate does', () => {

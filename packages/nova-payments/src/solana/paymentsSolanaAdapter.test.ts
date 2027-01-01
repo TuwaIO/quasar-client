@@ -182,6 +182,23 @@ describe('paymentsSolanaAdapter', () => {
     expect(transfer.accounts.map(({ address: key }) => key)).toEqual([PAYER, MERCHANT]);
   });
 
+  // Nobody can say so of an error of the wallet itself: it may have sent the transfer all the same
+  it('says that nothing was sent when the network does not answer before the wallet is asked', async () => {
+    const adapter = paymentsSolanaAdapter();
+    const silent = () => vi.fn(() => ({ send: () => Promise.reject(new Error('Failed to fetch')) }));
+    solana.rpc.getLatestBlockhash = silent();
+    const nothingSent = { name: 'PaymentWalletError', kind: 'failed' };
+    await expect(adapter.sendTransfer({ instructions: sol, account: PAYER, connection })).rejects.toMatchObject(
+      nothingSent,
+    );
+    solana.rpc.getAccountInfo = silent();
+    const unread = { ...usdc, token: PYUSD };
+    await expect(adapter.sendTransfer({ instructions: unread, account: PAYER, connection })).rejects.toMatchObject(
+      nothingSent,
+    );
+    expect(solana.signAndSend).not.toHaveBeenCalled();
+  });
+
   it('tells when the wallet sent on another Solana network: the blockhash of the payment is unknown there', async () => {
     const adapter = paymentsSolanaAdapter();
     // How wallets report it: the RPC error of their network, directly or as the cause
@@ -302,6 +319,37 @@ describe('paymentsSolanaAdapter', () => {
     expect(paymentsSolanaAdapter().explorerUrl!({ chainId: DEVNET, txKey: SIGNATURE })).toBe(
       `https://explorer.solana.com/tx/${SIGNATURE}?cluster=devnet`,
     );
+    expect(paymentsSolanaAdapter().explorerUrl!({ chainId: DEVNET, txKey: '../evil?x=1#y' })).toBe(
+      'https://explorer.solana.com/tx/..%2Fevil%3Fx%3D1%23y?cluster=devnet',
+    );
+    expect(paymentsSolanaAdapter().explorerAddressUrl!({ chainId: DEVNET, address: '../evil?x=1#y' })).toBe(
+      'https://explorer.solana.com/address/..%2Fevil%3Fx%3D1%23y?cluster=devnet',
+    );
+  });
+
+  it('normalizes array rpcUrls in pulsarTransaction by filtering blanks, unwrapping single entries, and omitting empty lists', () => {
+    const baseParams = {
+      txKey: SIGNATURE,
+      instructions: usdc,
+      account: PAYER,
+      connectorType: 'solana:phantom',
+      title: 'Payment',
+      description: 'desc',
+      payload: { quasarInvoice: 'inv_1' },
+    };
+
+    const single = paymentsSolanaAdapter({
+      rpcUrls: { devnet: ['', 'https://only.devnet.example', '  '] },
+    }).pulsarTransaction!(baseParams);
+    expect(single).toMatchObject({ rpcUrl: 'https://only.devnet.example' });
+
+    const multi = paymentsSolanaAdapter({
+      rpcUrls: { devnet: ['https://primary.devnet.example', '', 'https://fallback.devnet.example'] },
+    }).pulsarTransaction!(baseParams);
+    expect(multi).toMatchObject({ rpcUrl: ['https://primary.devnet.example', 'https://fallback.devnet.example'] });
+
+    const empty = paymentsSolanaAdapter({ rpcUrls: { devnet: ['', '  '] } }).pulsarTransaction!(baseParams);
+    expect('rpcUrl' in empty).toBe(false);
   });
 
   it('refuses a chain that is not Solana', async () => {

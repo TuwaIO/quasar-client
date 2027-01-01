@@ -86,8 +86,8 @@ const setup = (initial: Partial<State> = {}) => {
 
 afterEach(unmount);
 
-// Owner test 2026-11-09, finding 3: no Pulsar toast for any crypto payment. A payment went to Pulsar only when the
-// checkout closed before Quasar settled it, and a QR payment never did
+// No Pulsar toast came for any crypto payment while a payment went to Pulsar only when the checkout closed before
+// Quasar settled it, and a QR payment never did
 describe('usePaymentHandOver', () => {
   it('hands a payment to Pulsar as soon as the wallet sends it, with the checkout open', async () => {
     const { renderHook, injected } = setup();
@@ -100,7 +100,7 @@ describe('usePaymentHandOver', () => {
         // The transfer in each state of its toast, not "Payment to": it may go through and pay nothing
         title: [
           'Sending a transfer to Acme Labs',
-          'Transfer to Acme Labs confirmed',
+          'Transfer to Acme Labs sent',
           'Transfer to Acme Labs failed',
           'Transfer to Acme Labs replaced',
         ],
@@ -225,5 +225,138 @@ describe('usePaymentHandOver', () => {
         checkout: { ...checkout, invoice: { ...checkout.invoice, payments: [{ txKey: '0xhash', at: '' }] } },
       }),
     ).not.toThrow();
+  });
+
+  it('auto-submits a mined Pulsar speed-up replacement to Quasar with replaces linkage and deduplicates repeats', async () => {
+    const submit = vi.fn(async () => true);
+    let finishedListener: ((tx: Transaction) => void) | null = null;
+    const { store, pulsar, renderHook } = setup();
+    store.setState({ submit, methodId: 'usdc-base' } as never);
+    (pulsar as unknown as { subscribeTxFinished: (fn: (tx: Transaction) => void) => () => void }).subscribeTxFinished =
+      vi.fn((listener) => {
+        finishedListener = listener;
+        return () => {
+          finishedListener = null;
+        };
+      });
+
+    renderHook();
+    expect(finishedListener).toBeTypeOf('function');
+
+    const replaced = {
+      txKey: '0xorig',
+      pending: false,
+      status: 'Replaced',
+      replacedReason: 'repriced',
+      replacedTxHash: '0xspedup',
+      from: PAYER,
+      connectorType: 'evm:rabby',
+      payload: { quasarInvoice: 'inv_1' },
+    } as unknown as Transaction;
+
+    // Pending replacement must not be submitted
+    finishedListener!({ ...replaced, pending: true } as unknown as Transaction);
+    expect(submit).not.toHaveBeenCalled();
+
+    // Another invoice's transaction must not be submitted
+    finishedListener!({ ...replaced, payload: { quasarInvoice: 'inv_other' } } as unknown as Transaction);
+    expect(submit).not.toHaveBeenCalled();
+
+    // Mined speed-up replacement for this invoice submits once with replaces linkage
+    finishedListener!(replaced);
+    finishedListener!(replaced);
+    await flush();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith({
+      txKey: '0xspedup',
+      from: PAYER,
+      connectorType: 'evm:rabby',
+      methodId: 'usdc-base',
+      replaces: '0xorig',
+    });
+  });
+
+  it('auto-submits a mined Pulsar wallet cancellation transaction with replaces linkage for on-chain verification', async () => {
+    const submit = vi.fn(async () => true);
+    let finishedListener: ((tx: Transaction) => void) | null = null;
+    const { store, pulsar, renderHook } = setup();
+    store.setState({ submit, methodId: 'usdc-base' } as never);
+    (pulsar as unknown as { subscribeTxFinished: (fn: (tx: Transaction) => void) => () => void }).subscribeTxFinished =
+      vi.fn((listener) => {
+        finishedListener = listener;
+        return () => {
+          finishedListener = null;
+        };
+      });
+
+    renderHook();
+    finishedListener!({
+      txKey: '0xorig',
+      pending: false,
+      status: 'Replaced',
+      replacedReason: 'cancelled',
+      replacedTxHash: '0xcancel',
+      from: PAYER,
+      connectorType: 'evm:metamask',
+      payload: { quasarInvoice: 'inv_1' },
+    } as unknown as Transaction);
+    await flush();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith({
+      txKey: '0xcancel',
+      from: PAYER,
+      connectorType: 'evm:metamask',
+      methodId: 'usdc-base',
+      replaces: '0xorig',
+    });
+  });
+
+  it('scans transactionsPool on mount, strips watcher connector types, and skips hashes already on the invoice', async () => {
+    const submit = vi.fn(async () => true);
+    const { store, pulsar, renderHook } = setup();
+    const checkout = store.getState().checkout!;
+    store.setState({
+      submit,
+      methodId: 'usdc-base',
+      checkout: {
+        ...checkout,
+        invoice: {
+          ...checkout.invoice,
+          payments: [{ txKey: '0xalready', at: '2026-10-08T12:00:00.000Z' }],
+        },
+      },
+    } as never);
+    (pulsar as unknown as { transactionsPool: Record<string, Transaction> }).transactionsPool = {
+      '0xorig1': {
+        txKey: '0xorig1',
+        pending: false,
+        status: 'Replaced',
+        replacedReason: 'repriced',
+        replacedTxHash: '0xalready',
+        from: PAYER,
+        connectorType: 'evm:metamask',
+        payload: { quasarInvoice: 'inv_1' },
+      } as unknown as Transaction,
+      '0xorig2': {
+        txKey: '0xorig2',
+        pending: false,
+        status: 'Replaced',
+        replacedReason: 'repriced',
+        replacedTxHash: '0xfrompool',
+        from: PAYER,
+        connectorType: 'invoice_address',
+        payload: { quasarInvoice: 'inv_1' },
+      } as unknown as Transaction,
+    };
+
+    renderHook();
+    await flush();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith({
+      txKey: '0xfrompool',
+      from: PAYER,
+      methodId: 'usdc-base',
+      replaces: '0xorig2',
+    });
   });
 });

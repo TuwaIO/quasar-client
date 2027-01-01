@@ -21,7 +21,7 @@ describe('formatCountLabel', () => {
   });
 });
 
-// Showcase review, 2026-10-29: the compact order on a phone read "1 items"
+// The compact order on a phone read "1 items"
 describe('the number of lines of the compact order in every language', () => {
   it.each([
     ['en', 1, '1 item · incl. VAT 0.20'],

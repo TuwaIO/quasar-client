@@ -23,8 +23,9 @@ export function TxLabels({
   const context = useOptionalCheckoutContext();
   const labels = (given ?? context?.labels) as NovaPaymentsLabels;
   const base = useLabels();
-  const merged = useMemo(
-    () => ({
+  const merged = useMemo(() => {
+    const copy = address ? labels.pay.copyAddress : labels.confirm.copyHash;
+    return {
       ...base,
       trackingModal: {
         ...base.trackingModal,
@@ -38,11 +39,12 @@ export function TxLabels({
       actions: {
         ...base.actions,
         viewOnExplorer: labels.confirm.viewOnExplorer,
-        copy: address ? labels.pay.copyAddress : labels.confirm.copyHash,
-      },
+        copy,
+        // Newer @tuwaio/nova-transactions HashLink reads `actions.copyHash` in place of `actions.copy`
+        copyHash: copy,
+      } as typeof base.actions,
       txError: { ...base.txError, copied: labels.pay.copied },
-    }),
-    [base, labels, address],
-  );
+    };
+  }, [base, labels, address]);
   return <NovaTransactionsLabelsProvider labels={merged}>{children}</NovaTransactionsLabelsProvider>;
 }

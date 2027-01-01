@@ -38,11 +38,14 @@ export class PulsarModule {
    * Sending a transaction with a `txKey` that Quasar already has does not create a second record: the response has
    * `duplicate: true`.
    *
-   * @param tx - The transaction created by Pulsar, as passed to `onRemoteCreate` of `createPulsarStore`.
+   * @param tx - The transaction created by Pulsar, as passed to `onRemoteCreate` of `createPulsarStore`; its `txKey` is at
+   *   most 256 characters.
    * @param appName - Application name saved with the transaction; filter the history by it with `appName`.
-   * @returns `txKey` of the transaction and the tracking `mode`: `fast` (tracked right away) or `lazy` (queued, for
-   *   example when the quota of the organization is used up).
-   * @throws {QuasarSDKError} On an invalid transaction (400), an invalid key (401, 403), a timeout or a network error.
+   * @returns `txKey` of the transaction and the `mode`: `fast` when the organization had quota for the sync, `lazy` when
+   *   the sync was taken past the quota. The transaction is tracked the same way in both.
+   * @throws {QuasarSDKError} On an invalid transaction (400), an invalid key (401, 403), `address_blocked` (403: the app
+   *   erased this wallet's data at the request of its owner and records nothing of it any more), a timeout or a network
+   *   error.
    */
   async syncCreate(
     tx: Transaction,
@@ -84,13 +87,16 @@ export class PulsarModule {
   }
 
   /**
-   * Reads the transactions of your app, newest first (`GET /v1/engine/pulsar/history`).
+   * Reads the transactions of your app, newest first (`GET /v1/engine/pulsar/history`). A `Failed` one with
+   * `mightHaveLanded: true` may have gone through, or still may: Quasar stopped following it without an answer of the
+   * network, so look it up in a block explorer before it is sent again.
    *
    * @param query - Filters and pagination. `walletAddress` matches EVM addresses in any letter case and Solana
    *   addresses exactly; a Solana `chainId` matches its cluster under both chain ID forms. The API returns at most 100
    *   transactions per page.
    * @returns One page of transactions.
-   * @throws {QuasarSDKError} On an invalid key (401, 403), a timeout or a network error.
+   * @throws {QuasarSDKError} `invalid_filter` (400: a list or a value too long), `invalid_status` (400),
+   *   `page_too_deep` (400: narrow the filters instead), an invalid key (401, 403), a timeout or a network error.
    *
    * @example
    * ```ts

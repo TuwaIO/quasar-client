@@ -1,4 +1,4 @@
-import type { CheckoutView } from '@tuwaio/quasar-sdk/checkout';
+import type { CheckoutInvoice, CheckoutView } from '@tuwaio/quasar-sdk/checkout';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CheckoutContextValue } from './checkoutContext';
@@ -25,7 +25,7 @@ const { PayScreen } = await import('./PayScreen');
 const { OutcomeScreen } = await import('./OutcomeScreen');
 const { StatusHead } = await import('./StatusHead');
 const { NameTransaction } = await import('./NameTransaction');
-const { PrimaryButton, SecondaryButton } = await import('./ScreenParts');
+const { DetailRow, PrimaryButton, SecondaryButton } = await import('./ScreenParts');
 
 const BASE = 'eip155:8453';
 const PAYER = '0x1111111111111111111111111111111111111111';
@@ -39,17 +39,17 @@ const showsHash = (node: unknown, hash: string) =>
 const CONTACT =
   'Quasar does not check this payment again. If it left your wallet, contact Cosmos with the transaction hash.';
 const NOT_RECEIVED =
-  'Quasar did not receive this payment. If it left your wallet, contact Cosmos with the transaction hash.';
+  'Quasar has no record of this payment. If it left your wallet, contact Cosmos with the transaction hash.';
 const CLOSED =
   'Quasar did not find this payment on the network within 24 hours and no longer checks it. If it left your wallet, contact Cosmos with the transaction hash.';
 
-/** A transaction another invoice handed over first, while Quasar decides (M3). */
+/** A transaction another invoice handed over first, while Quasar decides. */
 const TAKEN_ELSEWHERE =
   'This transaction was handed over for another invoice first. Quasar credits it to the invoice the wallet that sent it confirmed, and this page shows the result while it follows the payment. Do not pay again; if your payment does not show here, contact Cosmos with the transaction hash.';
-/** A transaction Quasar credited to another invoice (M3). */
+/** A transaction Quasar credited to another invoice. */
 const PAYS_ANOTHER =
   'This transaction pays another invoice. If it was your payment for this one, contact Cosmos with the transaction hash.';
-/** A confirmed payment Quasar has not recorded, without promising retries (M1). */
+/** A confirmed payment Quasar has not recorded, without promising retries. */
 const SETTLEMENT_FAILED =
   'The network confirmed your payment, but Quasar has not recorded it. Do not pay again; contact Cosmos with the transaction hash.';
 /** The errors of a payment that left the wallet and may still pay the invoice, with what the checkout says. */
@@ -127,6 +127,23 @@ function show(
 
 afterEach(() => unmount());
 
+// A name of two words is no matter: these two hold the name of the seller, and a percent after words that are long in Italian
+describe('the amounts of a token that keeps a fee on transfers', () => {
+  it('have two names that may be longer than the card, and wrap', () => {
+    const fee = { bps: 20, maxFee: null, source: 'contract' };
+    show('pay', {}, {}, { ...quote, amountToSend: '89720000', transferFee: fee as never });
+    const rows = fixture.ofType(render(PayScreen, {}), DetailRow).map(({ props }) => [props.name, props.longName]);
+    expect(rows).toEqual([
+      ['Invoice total', undefined],
+      ['Token transfer fee 0.2%', true],
+      ['Cosmos receives', true],
+      ['Rate', undefined],
+      ['Network fee', undefined],
+      ['To', undefined],
+    ]);
+  });
+});
+
 describe('the note under the pay button', () => {
   it("says that paying wallets are checked when the merchant screens them, in the merchant's name", () => {
     show('pay', {}, { amlScreening: true });
@@ -171,13 +188,13 @@ describe('a payment the seller reviews', () => {
       review: { reason: 'quote_expired' } as never,
     });
     expect(textOf(OutcomeScreen({ kind: 'needs_review' }))).toContain(
-      'The payment arrived after the price lock ran out. Cosmos accepts it or returns it.',
+      'The payment arrived after the price lock ran out. It is recorded and waits for Cosmos to decide what happens to it.',
     );
   });
 
   // Coin a contract moved to the invoice's own address waits for the seller: the page said "after the invoice closed"
   // of an invoice that was open
-  it('says that the money reached the invoice address, which cannot be confirmed automatically, and the seller checks it', () => {
+  it('says that the money reached the invoice address, cannot be confirmed automatically and waits for the seller', () => {
     show('needs_review', {
       status: 'needs_review',
       amountPaid: '89540000',
@@ -185,7 +202,7 @@ describe('a payment the seller reviews', () => {
     });
     const text = textOf(OutcomeScreen({ kind: 'needs_review' }));
     expect(text).toContain(
-      'The money reached the address of this invoice, but it cannot be confirmed automatically. Cosmos checks it and credits it.',
+      'The money reached the address of this invoice, but it cannot be confirmed automatically. It is recorded and waits for Cosmos to check it.',
     );
     expect(text).not.toContain('after the invoice closed');
   });
@@ -198,11 +215,11 @@ describe('an expired invoice', () => {
     expect(text).toContain('Ask Cosmos for a new one; nothing was charged.');
   });
 
-  it('says what arrived before it expired, and that the seller can refund it, instead of "nothing was charged"', () => {
+  it('says what arrived before it expired, and to ask the seller to get it back, instead of "nothing was charged"', () => {
     show('expired', { status: 'expired', amountPaid: '80000000' });
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
     expect(text).toContain('Part of the payment arrived: 80.00 USDC.');
-    expect(text).toContain('Cosmos can refund it to the wallet that paid; contact Cosmos.');
+    expect(text).toContain('To get it back, contact Cosmos with the transaction hash from your wallet.');
     expect(text).not.toContain('nothing was charged');
   });
 
@@ -216,7 +233,7 @@ describe('an expired invoice', () => {
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
     expect(text).toMatch(/It was payable until .+\. Part of the payment arrived\./);
     expect(text).not.toContain('80000000');
-    expect(text).toContain('Cosmos can refund it to the wallet that paid; contact Cosmos.');
+    expect(text).toContain('To get it back, contact Cosmos with the transaction hash from your wallet.');
     expect(text).not.toContain('nothing was charged');
   });
 });
@@ -231,12 +248,12 @@ describe('an invoice that expired while the payment of this page was confirming'
     ctx = { ...ctx, state: { ...ctx.state, phase: 'expired', txKey: '0xabc' } as never };
   };
 
-  it('says that the payment, if it arrives, is accepted or returned by the seller', () => {
+  it('says that the payment, if it arrives, is recorded for the seller, who decides what happens to it', () => {
     expiredAfterSending(null);
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
     // F2: Quasar records a payment that lands late, and the merchant sees it
     expect(text).toContain(
-      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to Cosmos, who accepts it or returns it.',
+      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
     );
     expect(text).not.toContain('nothing was charged');
     expect(text).not.toContain('Ask Cosmos for a new one');
@@ -293,7 +310,7 @@ describe('an invoice that expired while the payment of this page was confirming'
     };
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
     expect(text).toContain(
-      'Your payment could not be confirmed yet. Check your wallet: if the payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and shown to Cosmos, who accepts it or returns it.',
+      'Your payment could not be confirmed yet. Check your wallet: if the payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
     );
     expect(text).not.toContain('nothing was charged');
   });
@@ -400,8 +417,8 @@ describe('an invoice that expired while the payment of this page was confirming'
     expect(showsHash(tree, '0xabc')).toBe(true);
   });
 
-  // N7a: the store gave up handing the transaction over, so Quasar never received it
-  it('says that Quasar did not receive a payment the store gave up handing over', () => {
+  // N7a: the store gave up handing the transaction over, so Quasar never recorded it
+  it('says that Quasar has no record of a payment the store gave up sending it', () => {
     show('expired', { status: 'expired', amountPaid: null });
     const unconfirmed = { code: 'payment_unconfirmed', message: '', reason: 'submit_failed' };
     ctx = {
@@ -415,7 +432,7 @@ describe('an invoice that expired while the payment of this page was confirming'
     expect(text).not.toContain('nothing was charged');
   });
 
-  it('asks to keep the page open while the store hands the payment over again', () => {
+  it('asks to keep the page open while the store sends the transaction again', () => {
     show('expired', { status: 'expired', amountPaid: null });
     const unconfirmed = { code: 'payment_unconfirmed', message: '', reason: 'submit_retrying' };
     ctx = {
@@ -424,7 +441,7 @@ describe('an invoice that expired while the payment of this page was confirming'
       state: { ...ctx.state, phase: 'expired', txKey: '0xabc', paymentOnTheWay: false, error: unconfirmed } as never,
     };
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
-    expect(text).toContain('This page keeps handing your payment over to Quasar.');
+    expect(text).toContain('This page keeps sending the transaction of your payment to Quasar.');
     expect(text).not.toContain('24 hours');
     expect(text).not.toContain('nothing was charged');
   });
@@ -519,7 +536,7 @@ describe('a cancelled invoice', () => {
       };
       const text = textOf(OutcomeScreen({ kind: 'cancelled' }));
       expect(text).toContain(
-        'Cosmos cancelled it. If your payment arrives, it is recorded and shown to Cosmos, who accepts it or returns it.',
+        'Cosmos cancelled it. If your payment arrives, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
       );
       expect(text).not.toContain('nothing was charged');
     }
@@ -577,7 +594,7 @@ describe('a cancelled invoice', () => {
     ctx = { ...ctx, qrShown: true, state: { ...ctx.state, phase: 'cancelled' } as never };
     const text = textOf(OutcomeScreen({ kind: 'cancelled' }));
     expect(text).toContain(
-      'Cosmos cancelled it. If you paid with the QR code, Cosmos accepts the payment when it arrives or returns it.',
+      'Cosmos cancelled it. If you paid with the QR code, the money went to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
     );
     expect(text).not.toContain('nothing was charged');
   });
@@ -587,7 +604,7 @@ describe('a cancelled invoice', () => {
     ctx = { ...ctx, qrShown: true, state: { ...ctx.state, phase: 'cancelled', paymentOnTheWay: true } as never };
     const text = textOf(OutcomeScreen({ kind: 'cancelled' }));
     expect(text).toContain(
-      'Cosmos cancelled it. If your payment arrives, it is recorded and shown to Cosmos, who accepts it or returns it.',
+      'Cosmos cancelled it. If your payment arrives, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
     );
     expect(text).not.toContain('nothing was charged');
   });
@@ -599,6 +616,196 @@ describe('a cancelled invoice', () => {
     const text = textOf(OutcomeScreen({ kind: 'cancelled' }));
     expect(text).toContain('This transaction does not pay the invoice. If money left your wallet, contact Cosmos.');
     expect(text).not.toContain('nothing was charged');
+  });
+});
+
+// "Nothing was charged" stood on the page while the wallet still showed the request: confirmed there, it paid an invoice
+// that can be paid no more
+describe('a request that waits in the wallet as the invoice ends', () => {
+  it.each(['expired', 'cancelled'] as const)('is to be rejected there: %s', (kind) => {
+    const REJECT = 'Your wallet still asks for the payment of this invoice. Reject that request.';
+    const saidWith = (walletRequest: CheckoutContextValue['walletRequest']) => {
+      show(kind, { status: kind, amountPaid: null });
+      ctx = { ...ctx, walletRequest, state: { ...ctx.state, phase: kind } as never };
+      return textOf(OutcomeScreen({ kind }));
+    };
+    expect(saidWith('waiting')).toContain(REJECT);
+    expect(saidWith('taken')).not.toContain(REJECT);
+    expect(saidWith(null)).not.toContain(REJECT);
+  });
+});
+
+// Corrected before anybody paid it: a payment of the buyer who still had its page open stays on it for the seller to
+// decide, while the new invoice asks for the whole amount
+describe('an invoice corrected while it was open', () => {
+  const PAID =
+    'Already paid? The payment did not move to INV-2: Cosmos sees it and decides what happens to it. Contact Cosmos before you pay again.';
+  /** The outcome of the corrected invoice, with what this page knows of a payment. */
+  const corrected = (
+    state: object = {},
+    context: object = {},
+    view: Record<string, unknown> = {},
+    replacedBy: CheckoutInvoice['replacedBy'] = { number: 'INV-2', checkoutToken: 'next' },
+  ) => {
+    show('replaced', { status: 'cancelled', amountPaid: null, replacedBy }, view, null);
+    ctx = { ...ctx, ...context, state: { ...ctx.state, phase: 'cancelled', ...state } as never };
+    return OutcomeScreen({ kind: 'replaced' });
+  };
+
+  it('says that a payment did not move to the new one, and opens that one', () => {
+    const tree = corrected();
+    expect(textOf(tree)).toContain('INV-2 replaces it. This invoice can no longer be paid.');
+    expect(textOf(tree)).toContain(PAID);
+    expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(1);
+    expect(fixture.ofType(tree, SecondaryButton)).toHaveLength(0);
+  });
+
+  it.each<[string, object, object, Record<string, unknown>?]>([
+    ['the wallet sent one from this page', {}, { paymentSent: true }],
+    ['one is on its way', { paymentOnTheWay: true }, {}],
+    ['Quasar knows of one that another page sent', { invoicePaymentOnTheWay: true }, {}],
+    ['a QR code was shown, which a phone may have paid', {}, { qrShown: true }],
+    ['Quasar could not confirm one', { error: { code: 'payment_unconfirmed', message: '', reason: 'not_found' } }, {}],
+    [
+      'Quasar closed one after a day without a result',
+      { error: { code: 'payment_failed', message: '', reason: 'unresolved_after_24h' } },
+      {},
+    ],
+    [
+      'the money left the wallet and paid nothing',
+      { error: { code: 'payment_mismatch', message: '', reason: 'no_matching_transfer' } },
+      {},
+    ],
+  ])('leads nobody who may have paid to pay again: %s', (_, state, context, view) => {
+    const tree = corrected(state, context, view);
+    expect(textOf(tree)).toContain(PAID);
+    expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(0);
+    expect(fixture.ofType(tree, SecondaryButton)).toHaveLength(1);
+  });
+
+  // The link of the first email, opened for the receipt by a buyer who paid the new invoice: told there that a payment did
+  // not move to INV-2, they took it for the one they had made
+  it.each(['paid', 'partially_refunded'] as const)(
+    'says that the new one is paid, and nothing of another payment: %s',
+    (status) => {
+      const tree = corrected({}, {}, {}, { number: 'INV-2', status, checkoutToken: null });
+      expect(textOf(tree)).toContain('INV-2 replaces it. This invoice can no longer be paid.');
+      expect(textOf(tree)).toContain('INV-2 is paid, so there is nothing left to pay.');
+      expect(textOf(tree)).not.toContain('Already paid?');
+      expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(0);
+      expect(fixture.ofType(tree, SecondaryButton)).toHaveLength(0);
+    },
+  );
+
+  // Of a payment that is not final yet, came in part or waits for the seller, it is too early to say that it pays, and one
+  // the seller returned pays nothing any more
+  it.each([
+    ['processing', 'next'],
+    ['underpaid', 'next'],
+    ['needs_review', null],
+    ['refunded', null],
+  ] as const)('says neither where the new one has a payment, or had one: %s', (status, checkoutToken) => {
+    const tree = corrected({}, {}, {}, { number: 'INV-2', status, checkoutToken });
+    expect(textOf(tree)).toContain('INV-2 replaces it.');
+    expect(textOf(tree)).not.toContain('is paid');
+    expect(textOf(tree)).not.toContain('Already paid?');
+    // Its own page says how that payment stands, and what is left to pay
+    expect(fixture.ofType(tree, PrimaryButton)).toHaveLength(checkoutToken ? 1 : 0);
+  });
+
+  it.each(['open', 'expired', 'cancelled'] as const)(
+    'says that a payment did not move where the new one never had any: %s',
+    (status) => {
+      const text = textOf(corrected({}, {}, {}, { number: 'INV-2', status, checkoutToken: null }));
+      expect(text).toContain(PAID);
+      expect(text).not.toContain('is paid');
+    },
+  );
+
+  // It would be the second one, and only the seller can return it
+  it('still says it of a payment this page knows of, also once the new one is paid', () => {
+    const paid = { number: 'INV-2', status: 'paid', checkoutToken: null } as const;
+    expect(textOf(corrected({}, { paymentSent: true }, {}, paid))).toContain(PAID);
+    expect(textOf(corrected({ paymentOnTheWay: true }, {}, {}, paid))).toContain(PAID);
+    expect(textOf(corrected({}, { qrShown: true }, {}, paid))).toContain(PAID);
+    expect(textOf(corrected({}, { walletRequest: 'waiting' }, {}, paid))).toContain(PAID);
+    expect(textOf(corrected({ error: { code: 'payment_mismatch', message: '' } }, {}, {}, paid))).toContain(PAID);
+  });
+
+  // The wallet shows its requests one after another, and this one is first: for the same amount, to the same seller
+  it('asks to reject the request of the old invoice that still waits in the wallet', () => {
+    const REJECT = 'Your wallet still asks for the payment of this invoice. Reject that request before you pay INV-2.';
+    const waiting = corrected({}, { walletRequest: 'waiting' });
+    expect(textOf(waiting)).toContain(REJECT);
+    // After the line that names the new invoice, and before the one for whoever has paid: on a small phone the buttons cover
+    // what stands lower, until the buyer scrolls
+    expect(textOf(waiting).indexOf('INV-2 replaces it.')).toBeLessThan(textOf(waiting).indexOf(REJECT));
+    expect(textOf(waiting).indexOf(REJECT)).toBeLessThan(textOf(waiting).indexOf(PAID));
+    expect(fixture.ofType(waiting, PrimaryButton)).toHaveLength(0);
+    expect(fixture.ofType(waiting, SecondaryButton)).toHaveLength(1);
+    // Taken, it can be rejected no more, and may land
+    const taken = corrected({}, { walletRequest: 'taken' });
+    expect(textOf(taken)).not.toContain(REJECT);
+    expect(fixture.ofType(taken, PrimaryButton)).toHaveLength(0);
+    expect(textOf(corrected())).not.toContain(REJECT);
+  });
+
+  // Paid from a phone meanwhile, or closed by the seller: "before you pay INV-2" stood there with nothing left to pay. The
+  // words go with the button that opens the new invoice
+  it.each([
+    ['open', 'next'],
+    ['underpaid', 'next'],
+    ['paid', null],
+    ['needs_review', null],
+    ['refunded', null],
+    ['expired', null],
+    ['cancelled', null],
+  ] as const)('speaks of paying the new one only while it can be paid: %s', (status, checkoutToken) => {
+    const tree = corrected({}, { walletRequest: 'waiting' }, {}, { number: 'INV-2', status, checkoutToken });
+    const text = textOf(tree);
+    const rejected = text.indexOf('Your wallet still asks for the payment of this invoice. Reject that request');
+    expect(rejected).toBeGreaterThan(text.indexOf('INV-2 replaces it.'));
+    expect(text.indexOf(PAID)).toBeGreaterThan(rejected);
+    expect(text.includes('Reject that request before you pay INV-2.')).toBe(checkoutToken !== null);
+    expect(text.includes('Reject that request.')).toBe(checkoutToken === null);
+    expect(fixture.ofType(tree, SecondaryButton)).toHaveLength(checkoutToken ? 1 : 0);
+  });
+
+  // The payment that came to the old invoice went back, and the new one still asks for the money: the page said only
+  // "Refunded"
+  it('leads to the new invoice once the payment of the old one went back', () => {
+    const refunded = (replacedBy: object | null) => {
+      show('refunded', { status: 'refunded', refundedTotalMinor: '8954', replacedBy } as never, {}, null);
+      return OutcomeScreen({ kind: 'refunded' });
+    };
+    const tree = refunded({ number: 'INV-2', checkoutToken: 'next' });
+    expect(textOf(tree)).toContain('89.54');
+    expect(textOf(tree)).toContain('INV-2 replaces it. This invoice can no longer be paid.');
+    const [button] = fixture.ofType(tree, PrimaryButton);
+    (button.props as { onClick: () => void }).onClick();
+    expect(ctx.openInvoice).toHaveBeenCalledWith('next');
+    // The new one was paid or cancelled since: it is named, and there is nothing to open
+    const closed = refunded({ number: 'INV-2', checkoutToken: null });
+    expect(textOf(closed)).toContain('INV-2 replaces it.');
+    expect(fixture.ofType(closed, PrimaryButton)).toHaveLength(0);
+    // Refunded with no correction, as most are
+    const plain = refunded(null);
+    expect(textOf(plain)).not.toContain('replaces it');
+    expect(fixture.ofType(plain, PrimaryButton)).toHaveLength(0);
+  });
+
+  // While the seller decides, nobody is led to pay again
+  it('opens no new invoice while the payment of the old one waits for the seller', () => {
+    const replacedBy = { number: 'INV-2', checkoutToken: 'next' };
+    show('needs_review', { status: 'needs_review', replacedBy }, {}, null);
+    expect(fixture.ofType(OutcomeScreen({ kind: 'needs_review' }), PrimaryButton)).toHaveLength(0);
+  });
+
+  it('says until when the page follows a payment on its way, and nothing of it without one', () => {
+    const followingUntil = '2026-10-27T12:35:00.000Z';
+    const until = ctx.labels.outcome.followingUntil.split('{time}')[0];
+    expect(textOf(corrected({ paymentOnTheWay: true, followingUntil }))).toContain(until);
+    expect(textOf(corrected({ followingUntil }))).not.toContain(until);
   });
 });
 
@@ -709,12 +916,12 @@ describe('a payment Quasar could not confirm', () => {
     expect(showsHash(tree, '0xnew')).toBe(true);
   });
 
-  // N7a: after an hour of hand-overs without an answer the store gives up; Quasar never received the transaction
-  it('says that Quasar did not receive a payment the store gave up handing over', () => {
+  // N7a: after an hour of hand-overs without an answer the store gives up; Quasar never recorded the transaction
+  it('says that Quasar has no record of a payment the store gave up sending it', () => {
     const tree = unconfirmedScreen(undefined, { reason: 'submit_failed', rechecked: false, txKey: '0xabc' });
     const text = textOf(tree);
     expect(text).toContain(NOT_RECEIVED);
-    expect(text).not.toContain('This page keeps handing your payment over');
+    expect(text).not.toContain('This page keeps sending the transaction of your payment');
     expect(text).not.toContain('24 hours');
     expect(showsHash(tree, '0xabc')).toBe(true);
   });
@@ -736,10 +943,10 @@ describe('a payment Quasar could not confirm', () => {
   });
 
   // F8: the wallet sent the transaction, and the store keeps handing it over to Quasar, which has not received it yet
-  it('asks to keep the page open while the store hands the payment over again', () => {
+  it('asks to keep the page open while the store sends the transaction again', () => {
     const text = textOf(unconfirmedScreen(undefined, { reason: 'submit_retrying', rechecked: false }));
     expect(text).toContain(
-      'This page keeps handing your payment over to Quasar. Keep it open until the payment shows here.',
+      'This page keeps sending the transaction of your payment to Quasar. Keep it open until the payment shows here.',
     );
     expect(text).not.toContain('Quasar checks your payment again for 24 hours');
   });
@@ -845,7 +1052,9 @@ describe('an invoice that expired after the page showed a QR code', () => {
     show('expired', { status: 'expired', amountPaid: null }, {}, null);
     ctx = { ...ctx, qrShown: true, state: { ...ctx.state, phase: 'expired' } as never };
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
-    expect(text).toContain('If you paid with the QR code, Cosmos accepts the payment when it arrives or returns it.');
+    expect(text).toContain(
+      'If you paid with the QR code, the money went to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
+    );
     expect(text).not.toContain('nothing was charged');
     expect(text).not.toContain('A payment sent after the deadline still reaches the seller');
   });
@@ -855,7 +1064,9 @@ describe('an invoice that expired after the page showed a QR code', () => {
     ctx = { ...ctx, qrShown: true, state: { ...ctx.state, phase: 'expired' } as never };
     const text = textOf(OutcomeScreen({ kind: 'expired' }));
     expect(text).toContain('Part of the payment arrived: 80.00 USDC.');
-    expect(text).toContain('If you paid with the QR code, Cosmos accepts the payment when it arrives or returns it.');
+    expect(text).toContain(
+      'If you paid with the QR code, the money went to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
+    );
   });
 });
 

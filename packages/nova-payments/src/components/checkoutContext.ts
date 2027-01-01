@@ -2,6 +2,7 @@ import type { CheckoutMethod, CheckoutState, CheckoutStore, CheckoutView } from 
 import { createContext } from 'react';
 
 import type { PaymentsAdapter } from '../adapters/types';
+import type { EarlierInvoice } from '../hooks/useOpenedInvoice';
 import type { CheckoutLocale, NovaPaymentsLabels } from '../i18n';
 import type { CheckoutScreen } from '../utils/checkout';
 import type { SentPayment } from '../utils/handOver';
@@ -45,6 +46,21 @@ export interface CheckoutContextValue {
    * good: it may still arrive, also after the store stopped following it.
    */
   paymentSent: boolean;
+  /**
+   * What the wallet still has of a payment this page asked it for: `waiting` while the buyer has not answered there,
+   * `taken` once it took the payment and Quasar does not have it yet; `null` without such a request.
+   */
+  walletRequest: 'waiting' | 'taken' | null;
+  /**
+   * What is not over of the invoices this one replaced, when the buyer opened it from there: their payment waits in the wallet, or
+   * left it and did not move to this one. The checkout says so over every step, also over one of the page's own.
+   */
+  earlierInvoices: readonly EarlierInvoice[];
+  /**
+   * The connected wallet still asks for the payment of an invoice this one replaced. It shows that request before any other, and
+   * the buyer may confirm both: the steps ask the wallet for nothing until the buyer answers it, and one of the page's own does not either.
+   */
+  walletBusy: boolean;
   /** Closes the checkout; `undefined` when it cannot be closed (inline without `onClose`). */
   close?: () => void;
   /** The wallet connected through Satellite Connect, if any. */
@@ -73,6 +89,15 @@ export interface CheckoutContextValue {
    * @returns Whether the page can connect a wallet.
    */
   connectFamily: (family: 'eip155' | 'solana') => boolean;
+  /**
+   * Whether a non-generic wallet connector or custom connection handler is available for `family` (for example an
+   * EIP-6963 wallet, Coinbase Smart Wallet, Safe, or an app's `onConnectWallet` handler). Used on mobile browsers
+   * without an injected global so integrators with their own connectors still reach their connect UI.
+   *
+   * @param family - The chain family.
+   * @returns Whether a connector or custom handler can offer a wallet for `family`.
+   */
+  hasWalletConnector?: (family: PaymentFamily) => boolean;
   /** Whether the page opened on an invoice already paid: the buyer reads its receipt, nothing was just paid. */
   openedPaid: boolean;
   /**

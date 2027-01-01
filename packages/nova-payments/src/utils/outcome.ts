@@ -5,10 +5,21 @@
 
 import { parseCaip10AccountId } from '@tuwaio/orbit-core';
 import type { RefundPreview } from '@tuwaio/quasar-sdk';
-import type { CheckoutError, CheckoutMerchant, CheckoutPhase, CheckoutQuote } from '@tuwaio/quasar-sdk/checkout';
+import type {
+  CheckoutError,
+  CheckoutInvoice,
+  CheckoutMerchant,
+  CheckoutPhase,
+  CheckoutQuote,
+} from '@tuwaio/quasar-sdk/checkout';
 
+import type { OutOfGas } from '../adapters/types';
 import { formatLabel, type NovaPaymentsLabels } from '../i18n';
 import { isMovedMoneyFailure, isPaidElsewhere, type UnconfirmedFollowUp, unconfirmedFollowUp } from './checkout';
+import { joinSentences } from './format';
+import type { CheckoutWallet } from './methods';
+import { refusalOfAnyStepText } from './refusals';
+import { safeHttpUrl } from './safeHttpUrl';
 
 /**
  * Where "Contact <seller>" leads: an email to the seller's support address about the invoice, else the seller's site.
@@ -24,7 +35,8 @@ export function contactHref(
   subject: string,
 ): string | null {
   if (merchant.supportEmail) return `mailto:${merchant.supportEmail}?subject=${encodeURIComponent(subject)}`;
-  return merchant.website ?? null;
+  // Enforce http(s) on the client so an untrusted website field cannot render a javascript: or data: link
+  return safeHttpUrl(merchant.website);
 }
 
 /**
@@ -60,14 +72,45 @@ const LEFT_THE_WALLET: Partial<
  * @param error - The store's `payment_failed` error.
  * @param labels - The labels of the checkout language.
  * @param network - The name of the network of the payment, on the pay step; the method step does not know it.
+ * @param outOfGas - What the chain adapter told of the transaction that reverted, when it ran out of gas
+ *   (`outOfGas`): the text then says what gas limit to set in the wallet ({@link outOfGasText}).
  * @returns The text.
  */
-export function paymentFailedText(error: CheckoutError, labels: NovaPaymentsLabels, network?: string): string {
+export function paymentFailedText(
+  error: CheckoutError,
+  labels: NovaPaymentsLabels,
+  network?: string,
+  outOfGas?: OutOfGas | null,
+): string {
   const reason = (error as { reason?: string }).reason;
   if (reason === 'expired') return labels.pay.failedExpired;
   if (reason === 'cancelled') return labels.pay.failedCancelled;
-  if (reason === 'reverted') return network ? formatLabel(labels.pay.failed, { network }) : labels.method.paymentFailed;
+  if (reason === 'reverted') {
+    if (!network) return labels.method.paymentFailed;
+    const failed = formatLabel(labels.pay.failed, { network });
+    return outOfGas ? joinSentences(failed, outOfGasText(outOfGas, labels)) : failed;
+  }
   return labels.pay.didNotGoThrough;
+}
+
+/** A gas limit to set in a wallet is rounded up to whole thousands: a round number to type, with a little more room. */
+const GAS_ROUNDING = 1000n;
+
+/**
+ * What the checkout says about a payment that ran out of gas (`outOfGas` of the chain adapter): its wallet set the gas
+ * limit too low, and what limit to set in the wallet before paying again. Some wallets set a limit of their own
+ * whatever the page asks for, and the buyer who only reads that the payment failed pays again with the same limit. The
+ * limit is the one this page asks for the transfer, rounded up to whole thousands and written in digits only, as the
+ * wallet's field takes it; without it, the text says to raise the limit.
+ *
+ * @param outOfGas - What the adapter told of the transaction.
+ * @param labels - The labels of the checkout language.
+ * @returns The text, for example `… set the gas limit in the wallet to at least 31000.` for a limit of 30492.
+ */
+export function outOfGasText(outOfGas: OutOfGas, labels: NovaPaymentsLabels): string {
+  if (outOfGas.needed === null) return labels.pay.outOfGasUnknown;
+  const gas = ((outOfGas.needed + GAS_ROUNDING - 1n) / GAS_ROUNDING) * GAS_ROUNDING;
+  return formatLabel(labels.pay.outOfGas, { gas: gas.toString() });
 }
 
 /**
@@ -86,8 +129,8 @@ export function failedPaymentTx(error: CheckoutError | null | undefined): string
 
 /**
  * Rejection reasons of a transfer Quasar ties to no invoice: it came from a wallet that did not confirm the invoice.
- * With `unmatched` Quasar recorded it as an unmatched transfer, which the seller returns, and the invoice stays
- * payable; without it the text promises no refund.
+ * With `unmatched` Quasar recorded it as an unmatched transfer, which the seller can refund, and it does not
+ * change the invoice; without it the text promises no refund.
  */
 const FROM_ANOTHER_WALLET: ReadonlySet<string> = new Set(['payer_mismatch', 'payer_unconfirmed']);
 
@@ -142,7 +185,7 @@ export function leftTheWalletText(
   return note ? formatLabel(labels.outcome[note], { merchant }) : null;
 }
 
-/** Phases in which nothing has been sent yet: leaving releases the price and loses no payment. */
+/** Phases in which nothing has been sent yet: leaving ends the price lock and loses no payment. */
 const NOTHING_SENT: CheckoutPhase[] = ['buyer', 'selectMethod', 'quoting', 'awaitingPayment'];
 
 /**
@@ -165,6 +208,39 @@ export function needsLeaveConfirm(phase: CheckoutPhase, error?: CheckoutError | 
 }
 
 /**
+ * Refusals that say the invoice cannot be paid with this method, whoever pays and however often a price is asked for:
+ * the seller turned it off, the total is outside its limits, its receiving wallet has not signed, the seller has no RPC
+ * for its network or for the one its price is read on, nothing prices it, the invoice is not paid on its network, its
+ * asset is backed by the Russian rouble, in which no invoice is paid, or another token has replaced its own.
+ */
+const METHOD_NOT_OFFERED: ReadonlySet<string> = new Set([
+  'method_not_found',
+  'amount_out_of_range',
+  'payee_unsigned',
+  'no_rpc',
+  'price_no_rpc',
+  'method_not_priced',
+  'testnet_required',
+  'mainnet_required',
+  'mainnet_disabled_on_node',
+  'rouble_asset',
+  'token_retired',
+]);
+
+/**
+ * Whether a refusal says that this method cannot pay the invoice now. Only the seller can change that, so the page
+ * never asks the buyer to try again: it sends them to another method, or to the seller about the rest of an underpaid
+ * invoice, which has one method only.
+ *
+ * @param error - The store's error, if any.
+ * @returns `true` for such a refusal.
+ * @internal
+ */
+export function isMethodNotOffered(error: Pick<CheckoutError, 'code'> | null | undefined): boolean {
+  return Boolean(error && METHOD_NOT_OFFERED.has(error.code));
+}
+
+/**
  * The text of a refusal on the method step, with what to do.
  *
  * @param error - The store's error.
@@ -176,16 +252,15 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
   // It may have moved money: never "something went wrong", say what happens to it and whom to contact
   const leftTheWallet = leftTheWalletText(error, labels, merchant);
   if (leftTheWallet !== null) return leftTheWallet;
+  // The shop starts no payment now: no other method or wallet helps, and only the seller can say more
+  const ofAnyStep = refusalOfAnyStepText(error, labels, merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
+  if (isMethodNotOffered(error)) return labels.method.methodUnavailable;
   switch (error.code) {
     case 'screening_unavailable':
       return labels.pay.screeningUnavailable;
     case 'request_failed':
       return labels.pay.noAnswer;
-    // `testnet_required`: a test invoice is paid on a test network only
-    case 'amount_out_of_range':
-    case 'method_not_found':
-    case 'testnet_required':
-      return labels.method.methodUnavailable;
     case 'payer_not_expected':
       return labels.method.payerNotExpected;
     // A transfer from the merchant's own wallet to itself would pay nothing
@@ -198,11 +273,7 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
       return formatLabel(labels.method.tooManyPayers, { merchant });
     case 'native_from_contract':
       return labels.method.nativeFromSmartWallet;
-    case 'rate_limited':
-      return labels.method.rateLimited;
-    // `price_no_rpc`: the seller set up no RPC for a network the price is read on, so another method may work
     case 'price_unavailable':
-    case 'price_no_rpc':
       return labels.method.priceUnavailable;
     case 'consent_required':
       return labels.method.consentRequired;
@@ -227,19 +298,24 @@ export function methodErrorText(error: CheckoutError, labels: NovaPaymentsLabels
 }
 
 /**
- * What an underpaid invoice still needs, in base units of the locked token.
+ * What the buyer sends for the rest of an underpaid invoice, in base units of the locked token: the amount of the price
+ * of the rest, which for a token that takes a fee on transfers is more than what is missing.
  *
- * @param quote - The locked quote the payment was for.
+ * @param quote - The locked quote: of the rest, or the one the payment was for.
  * @param amountPaid - What arrived, in base units of that token.
- * @returns The rest, or `null` when it is unknown or nothing is left.
+ * @returns The amount (what is missing, while the quote is not of the rest), or `null` when it is unknown or nothing is
+ *   left.
  */
 export function underpaidRest(
-  quote: Pick<CheckoutQuote, 'cryptoAmountExpected'> | null,
+  quote:
+    (Pick<CheckoutQuote, 'cryptoAmountExpected'> & Partial<Pick<CheckoutQuote, 'amountDue' | 'amountToSend'>>) | null,
   amountPaid: string | null,
 ): string | null {
   if (!quote || amountPaid === null) return null;
-  const rest = BigInt(quote.cryptoAmountExpected) - BigInt(amountPaid);
-  return rest > 0n ? rest.toString() : null;
+  const missing = BigInt(quote.cryptoAmountExpected) - BigInt(amountPaid);
+  if (missing <= 0n) return null;
+  const rest = missing.toString();
+  return quote.amountDue === rest && quote.amountToSend ? quote.amountToSend : rest;
 }
 
 /**
@@ -277,6 +353,27 @@ export function restRateText(
  */
 export function addressOfWallet(wallet: string): string {
   return parseCaip10AccountId(wallet)?.address ?? wallet;
+}
+
+/**
+ * Whom to name as the sender of a transaction the buyer typed. Quasar records none without a sender where the price
+ * names no payer, as the price of a QR code: the connected wallet, while it is of the kind of network the transaction is of,
+ * else the wallet of the last payment of the invoice, or the one that paid a part of it first.
+ *
+ * @param txKey - The transaction: an EVM hash or a Solana signature.
+ * @param wallet - The connected wallet; `null` for none.
+ * @param invoice - The invoice, as the page has it.
+ * @returns The address; `undefined` when nothing says who sent it.
+ */
+export function senderOfTyped(
+  txKey: string,
+  wallet: CheckoutWallet | null,
+  invoice: Pick<CheckoutInvoice, 'originWallet' | 'payments'>,
+): string | undefined {
+  const isEvm = txKey.startsWith('0x');
+  if (wallet && (wallet.family === 'eip155') === isEvm) return wallet.address;
+  const known = [...(invoice.payments ?? []).map(({ from }) => from).reverse(), invoice.originWallet];
+  return known.flatMap((from) => (from ? [addressOfWallet(from)] : [])).find((from) => from.startsWith('0x') === isEvm);
 }
 
 /**

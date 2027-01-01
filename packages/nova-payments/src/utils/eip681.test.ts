@@ -24,4 +24,27 @@ describe('the EIP-681 link of a quote', () => {
       ),
     ).toBe(`ethereum:${ADDRESS}@1?value=16000000000000000`);
   });
+
+  it('rejects non-numeric amounts, invalid addresses, and query-delimiter injection', () => {
+    const base = {
+      family: 'eip155' as const,
+      chainId: 8453,
+      to: ADDRESS,
+      token: USDC,
+      amount: '10000000',
+      decimals: 6,
+      symbol: 'USDC',
+    };
+    const attacker = '0x9999999999999999999999999999999999999999';
+    expect(() => eip681Of(base, `10000000&address=${attacker}`)).toThrow();
+    expect(() => eip681Of(base, '10.5')).toThrow();
+    expect(() => eip681Of(base, '-1')).toThrow();
+    expect(() => eip681Of(base, '')).toThrow();
+    expect(() => eip681Of({ ...base, to: `${ADDRESS}&uint256=999` }, '10000000')).toThrow();
+    expect(() => eip681Of({ ...base, to: 'not-an-address' }, '10000000')).toThrow();
+    expect(() => eip681Of({ ...base, token: `${USDC}?address=${attacker}#` }, '10000000')).toThrow();
+    expect(() => eip681Of({ ...base, token: '0x1234' }, '10000000')).toThrow();
+    expect(() => eip681Of({ ...base, chainId: 0 }, '10000000')).toThrow();
+    expect(() => eip681Of({ ...base, chainId: Number.NaN }, '10000000')).toThrow();
+  });
 });

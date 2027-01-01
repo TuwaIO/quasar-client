@@ -16,6 +16,9 @@ describe('amounts', () => {
     expect(minorToDecimal('5')).toBe('0.05');
     expect(minorToDecimal('-1000')).toBe('-10.00');
     expect(minorToDecimal('123456789012345678901')).toBe('1234567890123456789.01');
+    expect(minorToDecimal('100', 0)).toBe('100');
+    expect(minorToDecimal('-100', 0)).toBe('-100');
+    expect(minorToDecimal('0', 0)).toBe('0');
   });
 
   it('shows a fiat amount with two decimals in the language of the page', () => {
@@ -25,6 +28,11 @@ describe('amounts', () => {
     expect(formatFiat('1234.5', 'it')).toBe('1234,50');
     expect(formatFiat(49, 'es')).toBe('49,00');
     expect(formatFiat('90071992547409.93', 'en')).toBe('90,071,992,547,409.93');
+    expect(formatFiat('1.999', 'en')).toBe('2.00');
+    expect(formatFiat('1.995', 'en')).toBe('2.00');
+    expect(formatFiat('1.994', 'en')).toBe('1.99');
+    expect(formatFiat('-1.999', 'en')).toBe('-2.00');
+    expect(formatFiat('-0.001', 'en')).toBe('0.00');
   });
 
   it('shows a token amount exactly, as many decimals as it has and at least two', () => {

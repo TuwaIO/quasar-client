@@ -59,8 +59,9 @@ export interface CheckoutInvoice {
   /** Base units of the quoted asset received so far: an underpaid invoice asks for the rest. */
   amountPaid: string | null;
   /**
-   * Whether the rest of an underpaid invoice can be quoted now ({@link CheckoutQuote.amountDue}): its method is still on,
-   * something is left and it is not past the due date. `false` for an invoice in any other state.
+   * Whether the rest of an underpaid invoice can be quoted now ({@link CheckoutQuote.amountDue}): something is left, it
+   * is not past the due date, and its method is offered. While it is not, `methods` is empty, and the seller can change
+   * that. `false` for an invoice in any other state.
    */
   restPayable: boolean;
   /** The seller closed the invoice before its due date, with part of its payment received. */
@@ -123,7 +124,9 @@ export interface CheckoutInvoice {
    * Coin that reached the invoice's own address inside a contract's call, which Quasar cannot confirm (an exchange's
    * batch withdrawal, a Safe), the latest first: the money arrived and the merchant checks it. The store says so with
    * `payment_unconfirmed` and `reason` `payment_unverified`, offers no payment and never says that nothing was charged.
-   * Quasar before November 22, 2026 leaves it out.
+   * Quasar before November 22, 2026 leaves it out. Dust, coin under 1% of what the quote asks for, is not listed: it
+   * does not change the invoice, and the page shows the invoice as it would without it (Quasar before December 9, 2026
+   * listed it, and the page then offered no payment).
    */
   unverifiedArrivals?: CheckoutUnverifiedArrival[];
   /**
@@ -134,10 +137,12 @@ export interface CheckoutInvoice {
    */
   onTimeTxKeys?: string[];
   /**
-   * The invoice that replaced this one after the seller corrected it: its number and, while it can be paid, its
-   * checkout token.
+   * The invoice that replaced this one after the seller corrected it: its number, its status and, while it can be paid,
+   * its checkout token. The status is `processing` from the moment Quasar knows of a payment on its way; Quasar versions
+   * before December 31, 2026 leave it out. Once the new invoice is paid, tell a buyer who opens the link of the old one
+   * so, rather than ask whether they paid this one.
    */
-  replacedBy: { number: string | null; checkoutToken: string | null } | null;
+  replacedBy: { number: string | null; status?: InvoiceStatus; checkoutToken: string | null } | null;
 }
 
 /**
@@ -162,7 +167,8 @@ export interface CheckoutPayment {
   /** The transaction: its hash, or its Solana signature. */
   txKey: string;
   /**
-   * The hash the checkout handed the payment over as, when this one replaced it (sped up in the wallet). Quasar versions
+   * The hash under which the checkout handed the transaction of the payment over to Quasar, when this one replaced it
+   * (sped up in the wallet). Quasar versions
    * before November 26, 2026 leave it out.
    */
   original?: string;
@@ -244,11 +250,11 @@ export interface CheckoutRejectedPayment {
    */
   rechecked?: true;
   /**
-   * `true` when Quasar records the transfer as an unmatched transfer, which the merchant returns to the wallet that
-   * sent it: a `payer_mismatch` or `payer_unconfirmed` rejection (the invoice stays payable from the wallet that
-   * confirmed it), a `reference_missing` one (an unmatched transfer on this invoice, which stays payable), or a
-   * `tx_already_used` one whose transfer is an unmatched transfer at another invoice of the merchant (`otherInvoice`;
-   * say that it is tied to another invoice, never that it pays one).
+   * `true` when Quasar records the transfer as an unmatched transfer, which the merchant can refund to the wallet that
+   * sent it: a `payer_mismatch` or `payer_unconfirmed` rejection (it does not change the invoice; while open, it stays
+   * payable from the wallet that confirmed it), a `reference_missing` one (an unmatched transfer on this invoice; it
+   * does not change the invoice), or a `tx_already_used` one whose transfer is an unmatched transfer at another
+   * invoice of the merchant (`otherInvoice`; say that it is tied to another invoice, never that it pays one).
    */
   unmatched?: true;
   /** The invoice of the merchant the transaction is credited to or recorded on, when Quasar names it. */
@@ -276,7 +282,10 @@ export interface CheckoutMerchant {
   } | null;
   /** The merchant's terms, refund policy and privacy notice (http(s) links only). */
   links: { terms: string | null; refundPolicy: string | null; privacy: string | null };
-  /** A page where buyers get the token to pay, shown when the wallet has too little. */
+  /**
+   * A page where buyers get the token to pay, shown when the wallet has too little: the one the seller set, or `null`.
+   * Quasar Cloud links none, so it is always `null` there.
+   */
   fundingUrl: string | null;
 }
 
@@ -344,10 +353,11 @@ export type PayerProofNeed = 'before_quote' | 'unless_relayed' | 'none';
 /**
  * How a wallet confirmed the invoice: `eoa` (an EIP-191 signature of Quasar's message, which counts on every EVM
  * network), `eip1271` and `eip6492` (a smart wallet's signature its contract accepted, deployed or not yet, which
- * counts on that network only), `authorization` (the EIP-3009 authorization of the invoice's gasless relay, on every
- * EVM network).
+ * counts on that network only), `authorization` (the EIP-3009 authorization of the invoice's gasless relay, signed by
+ * the wallet's own key, which counts on every EVM network), `authorization_eip1271` (the same authorization signed by
+ * a deployed smart wallet, which counts on that network only).
  */
-export type PayerProofKind = 'eoa' | 'eip1271' | 'eip6492' | 'authorization';
+export type PayerProofKind = 'eoa' | 'eip1271' | 'eip6492' | 'authorization' | 'authorization_eip1271';
 
 /** A wallet that confirmed the invoice ({@link CheckoutView.payerProofs}). */
 export interface CheckoutPayerProof {
@@ -355,7 +365,10 @@ export interface CheckoutPayerProof {
   payer: string;
   /** How it confirmed. */
   kind: PayerProofKind;
-  /** The CAIP-2 network it confirmed on: the only one where an `eip1271` or `eip6492` confirmation counts. */
+  /**
+   * The CAIP-2 network it confirmed on: the only one where an `eip1271`, `eip6492` or `authorization_eip1271`
+   * confirmation counts.
+   */
   chainId: string;
   /** When. */
   confirmedAt: string;
@@ -365,7 +378,8 @@ export interface CheckoutPayerProof {
  * What `POST payer-proof/message` answers: the exact EIP-4361 (Sign-In with Ethereum) message the wallet signs, for
  * free and without moving funds, to confirm that it pays this invoice. Quasar builds it from the page's site (its
  * `Origin`), the wallet, the invoice number, the seller and the total, the network, a nonce derived from the invoice and
- * the wallet, the invoice's creation (`Issued At`) and due date (`Expiration Time`); asked twice, it is the same.
+ * the wallet, the moment of the request (`Issued At`) and the invoice's due date (`Expiration Time`). Have it signed at
+ * once, and send back the message that was signed: some wallets show no request for one written minutes ago.
  */
 export interface PayerProofMessage {
   /** Always `payer_proof_message`. */
@@ -382,7 +396,7 @@ export interface PayerProofMessage {
   chainId: string;
   /** The nonce of the message. */
   nonce: string;
-  /** When the invoice was created (`Issued At`). */
+  /** When the message was asked for (`Issued At`). */
   issuedAt: string;
   /** The invoice's due date (`Expiration Time`), `null` without one. */
   expiresAt: string | null;
@@ -499,8 +513,13 @@ export interface CheckoutQuote {
   decimals: number;
   /** Token symbol. */
   symbol: string;
-  /** When it was locked. */
+  /** When it was locked. The rest of an underpaid invoice keeps the time of its first price, whose rate it takes. */
   lockedAt: string | null;
+  /**
+   * Quasar's clock when it gave this answer, by which a page can tell how far the clock of its machine is off
+   * (`clockSkewMs` of the store); older engines leave it out.
+   */
+  answeredAt?: string | null;
   /** When it expires; ask for a new quote after that. */
   expiresAt: string | null;
   /** The Solana Pay reference key. */
@@ -524,7 +543,8 @@ export interface CheckoutQuote {
   /**
    * An invoice's own address (ERC-5564): the payout wallet's signed meta-address record and the one-time key the address
    * of the instructions comes from, which the checkout store checks before the address is shown (`payeeCheck`); `payee`
-   * is `null` then. `null` for a quote to the method's wallet; engines older than invoice addresses leave it out.
+   * is `null` then. `null` for a quote to the method's wallet, and once the invoice is closed (paid, refunded, expired or
+   * cancelled), as a page shows no address to pay then; engines older than invoice addresses leave it out.
    */
   invoiceAddress?: CheckoutInvoiceAddress | null;
   /**
@@ -554,11 +574,15 @@ export interface CheckoutView {
   /** The line the buyer ticks before paying; `null` when the merchant asks none. */
   consent: CheckoutConsent | null;
   /**
-   * `true` when the merchant checks paying wallets before payment (its AML mode is `block` or `flag`); the checkout
-   * says so to the buyer only then.
+   * `true` when the merchant checks paying wallets before payment: in Quasar Cloud always, on a self-hosted node while
+   * the AML mode of the app is `block` or `flag`. The checkout says so to the buyer only then.
    */
   amlScreening: boolean;
-  /** The methods that take this invoice. */
+  /**
+   * The methods that take this invoice. Empty when no new payment can start now, for example while the seller takes
+   * none: an interface of your own then says that the invoice cannot be paid now, instead of showing an empty choice. A
+   * buyer who may have paid already still gets the method of their price.
+   */
   methods: CheckoutMethod[];
   /**
    * The wallets that confirmed this invoice ({@link CheckoutState.confirmPayer}), oldest first: a page reopened with
@@ -589,7 +613,7 @@ export interface CheckoutApi {
   /** Sends the signed message, which Quasar checks and records (`POST payer-proof`). Optional like `payerProofMessage`. */
   payerProof?: (body: { payer: string; message: string; signature: string }) => Promise<PayerProofConfirmation>;
   /** Sends the buyer details (`POST buyer`) and answers with the checkout. */
-  buyer: (body: { buyer: Buyer; company?: boolean }) => Promise<CheckoutView>;
+  buyer: (body: { buyer: Omit<Buyer, 'externalId'>; company?: boolean }) => Promise<CheckoutView>;
   /** Sets the language of the page and the documents still to be issued (`POST locale`). */
   locale: (locale: InvoiceLocale) => Promise<{ locale: InvoiceLocale }>;
   /** Hands over the transaction the wallet sent (`POST submit`). */
@@ -598,6 +622,7 @@ export interface CheckoutApi {
     from?: string;
     connectorType?: string;
     methodId?: string;
+    replaces?: string;
   }) => Promise<{ txKey: string; status: string }>;
   /** Relays the signed EIP-3009 authorization (`POST relay`). */
   relay: (signature: string) => Promise<{ status: 'submitted' | 'sending'; userOpHash?: string; txHash?: string }>;

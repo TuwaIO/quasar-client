@@ -67,6 +67,7 @@ export function fakeStore() {
     requestQuote: vi.fn(async () => null),
     releaseQuote: vi.fn(),
     setLocale: vi.fn(async () => true),
+    submit: vi.fn(async () => true),
     load: vi.fn(async () => undefined),
   };
   return { actions, store: { getState: () => actions } as unknown as CheckoutContextValue['store'] };
@@ -100,6 +101,9 @@ export function checkoutContextValue(
     handedOverAt: null,
     qrShown: false,
     paymentSent: false,
+    walletRequest: null,
+    earlierInvoices: [],
+    walletBusy: false,
     wallet: null,
     payWith: 'wallet',
     setPayWith: vi.fn(),

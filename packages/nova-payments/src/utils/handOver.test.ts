@@ -44,7 +44,7 @@ describe('handOverPayment', () => {
     await expect(handOverPayment({ adapter, pulsar, payment, ...context })).resolves.toBe(true);
     const params = {
       ...payment,
-      title: 'Transfer to Acme Labs confirmed',
+      title: 'Transfer to Acme Labs sent',
       description: '89.54 USDC · INV-2026-42',
       payload: { quasarInvoice: 'inv_1' },
     };
@@ -54,7 +54,7 @@ describe('handOverPayment', () => {
         ...params,
         title: [
           'Sending a transfer to Acme Labs',
-          'Transfer to Acme Labs confirmed',
+          'Transfer to Acme Labs sent',
           'Transfer to Acme Labs failed',
           'Transfer to Acme Labs replaced',
         ],
@@ -62,9 +62,9 @@ describe('handOverPayment', () => {
     ]);
   });
 
-  // The owner's pass of the stand: a transfer from a wallet that had not confirmed the invoice went through and paid
-  // nothing, and its toast read "Success · Payment to TUWA" beside the page's "Your payment could not be confirmed". The
-  // toast names the transfer in each of its states; the page tells what it did to the invoice
+  // A transfer from a wallet that had not confirmed the invoice went through and paid nothing, and its toast read
+  // "Success · Payment to TUWA" beside the page's "Your payment could not be confirmed". The toast names the
+  // transfer in each of its states; the page tells what it did to the invoice
   it('names the transfer, not the payment, in each state of its toast, in the language of the checkout', async () => {
     const { ukLabels } = await import('../i18n/uk');
     const { adapter, pulsar } = setup();
@@ -72,7 +72,7 @@ describe('handOverPayment', () => {
     const [[[transaction]]] = vi.mocked(pulsar.injectExternalPendingTxs).mock.calls as unknown as [[[Transaction]]];
     expect(transaction.title).toEqual([
       'Надсилаємо переказ для TUWA',
-      'Переказ для TUWA підтверджено',
+      'Переказ для TUWA надіслано',
       'Переказ для TUWA не пройшов',
       'Переказ для TUWA замінено',
     ]);

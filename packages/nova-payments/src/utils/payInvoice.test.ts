@@ -25,7 +25,34 @@ const instructions = {
   decimals: 6,
   symbol: 'USDC',
 };
-const typedData = { domain: {}, types: {}, primaryType: 'TransferWithAuthorization', message: {} };
+const typedData = {
+  domain: { name: 'USD Coin', version: '2', chainId: 8453, verifyingContract: instructions.token },
+  types: {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    TransferWithAuthorization: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
+    ],
+  },
+  primaryType: 'TransferWithAuthorization',
+  message: {
+    from: ACCOUNT,
+    to: instructions.to,
+    value: instructions.amount,
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'11'.repeat(32)}`,
+  },
+};
 const calls = [{ to: '0x3', value: '0', data: '0x' }];
 const quote = {
   payer: `eip155:8453:${ACCOUNT}`,
@@ -62,10 +89,15 @@ describe('payInvoice', () => {
       account: ACCOUNT,
       connection: wallet.connection,
     });
-    expect(actions.submit).toHaveBeenCalledWith({ txKey: '0xtransfer', connectorType: 'evm:metamask' });
+    // With the sender: a price taken for a QR code meanwhile names no payer, and Quasar refused the hash without one
+    expect(actions.submit).toHaveBeenCalledWith({
+      txKey: '0xtransfer',
+      from: ACCOUNT,
+      connectorType: 'evm:metamask',
+    });
   });
 
-  it('says when the wallet is done, before Quasar takes the payment', async () => {
+  it('says when the wallet is done, before Quasar records the payment', async () => {
     const { actions, store, adapter } = fakes();
     const order: string[] = [];
     actions.submit.mockImplementation(async () => (order.push('submit'), true));
@@ -168,7 +200,11 @@ describe('payInvoice', () => {
       account: ACCOUNT,
       onLate: expect.any(Function),
     });
-    expect(actions.submit).toHaveBeenCalledWith({ txKey: '0xsponsored', connectorType: 'evm:metamask' });
+    expect(actions.submit).toHaveBeenCalledWith({
+      txKey: '0xsponsored',
+      from: ACCOUNT,
+      connectorType: 'evm:metamask',
+    });
   });
 
   // The adapter stopped waiting and told the buyer not to pay again: the batch that lands later still reaches Quasar
@@ -199,10 +235,10 @@ describe('payInvoice', () => {
     await expect(paying).rejects.toThrow('not confirmed yet');
     late!('0xlate');
     expect(onSent).toHaveBeenCalledWith('0xlate');
-    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', connectorType: 'evm:metamask' });
+    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', from: ACCOUNT, connectorType: 'evm:metamask' });
   });
 
-  it('names the transaction the wallet sent before Quasar takes it, and none for a gasless signature', async () => {
+  it('names the transaction the wallet sent before Quasar records it, and none for a gasless signature', async () => {
     const { actions, store, adapter } = fakes();
     const order: string[] = [];
     actions.submit.mockImplementation(async () => (order.push('submit'), true));
@@ -292,5 +328,32 @@ describe('payInvoice', () => {
     expect(adapter.signTransferAuthorization).not.toHaveBeenCalled();
     expect(adapter.sendSponsoredCalls).not.toHaveBeenCalled();
     expect(actions.submit).not.toHaveBeenCalled();
+  });
+
+  // Re-validates the typed data against the quote and connected wallet right before signing, even if payeeCheck was bypassed
+  it('refuses to sign a relay authorization that fails strict EIP-712 validation', async () => {
+    const { actions, adapter } = fakes();
+    const badPayloads = [
+      { ...typedData, primaryType: 'Permit' },
+      { ...typedData, domain: { ...typedData.domain, chainId: 1 } },
+      { ...typedData, domain: { ...typedData.domain, verifyingContract: ACCOUNT } },
+      { ...typedData, message: { ...typedData.message, to: ACCOUNT } },
+      { ...typedData, message: { ...typedData.message, value: '999999999' } },
+      { ...typedData, message: { ...typedData.message, from: instructions.to } },
+    ];
+    for (const bad of badPayloads) {
+      const badQuote = { ...quote, gasless: { relay: { typedData: bad } } } as unknown as CheckoutQuote;
+      await expect(
+        payInvoice({
+          adapter,
+          store: { getState: () => ({ ...actions, ...verified(badQuote) }) },
+          quote: badQuote,
+          wallet,
+          path: 'relay',
+          paymasterUrl: null,
+        }),
+      ).rejects.toEqual(expect.objectContaining({ kind: 'unsupported' }));
+    }
+    expect(adapter.signTransferAuthorization).not.toHaveBeenCalled();
   });
 });

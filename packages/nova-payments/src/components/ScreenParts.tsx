@@ -15,6 +15,7 @@ import type { NovaPaymentsLabels } from '../i18n';
 import { isWalletIconUrl } from '../utils/methods';
 import { failedPaymentTx } from '../utils/outcome';
 import { instructionsChainId } from '../utils/pay';
+import { scrollAreaAround } from '../utils/scrollArea';
 import { CapsLabel } from './CapsLabel';
 import type { CheckoutContextValue } from './checkoutContext';
 import {
@@ -174,7 +175,7 @@ export function ScreenFooter({ children }: { children: ReactNode }) {
   // does not keep in place covers nothing
   useEffect(() => {
     const footer = ref.current;
-    const area = page ? footer?.ownerDocument.documentElement : footer?.closest<HTMLElement>('[data-novapay-scroll]');
+    const area = footer && (page ? footer.ownerDocument.documentElement : scrollAreaAround(footer));
     if (!footer || !area || typeof ResizeObserver === 'undefined') return;
     const update = () =>
       (area.style.scrollPaddingBottom =
@@ -308,8 +309,11 @@ export function DetailsCard({ children, className }: { children: ReactNode; clas
   );
 }
 
-/** A refusal of the engine, announced to screen readers. @internal */
-export function ScreenError({ children }: { children: ReactNode }) {
+/**
+ * A refusal of the engine, announced to screen readers, with what the buyer can do about it (`hint`) on a line of its
+ * own under its words, read with them. @internal
+ */
+export function ScreenError({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   const context = useOptionalCheckoutContext();
   return (
     <p
@@ -320,6 +324,7 @@ export function ScreenError({ children }: { children: ReactNode }) {
       )}
     >
       {children}
+      {hint && <span className="novapay:mt-1 novapay:block">{hint}</span>}
     </p>
   );
 }
@@ -399,19 +404,41 @@ export function CopyButton({
   );
 }
 
-/** A row of a {@link DetailsCard}: its name and its value. @internal */
-export function DetailRow({ name, children }: { name: ReactNode; children: ReactNode }) {
+/**
+ * A row of a {@link DetailsCard}: its name and its value. A name is a word or two and keeps its line, so a long address
+ * wraps beside it. Some fill the row of a phone by themselves (`longName`: the name of a seller in it, or a long
+ * language): a value with no room left beside such a name goes under it, whole.
+ *
+ * @internal
+ */
+export function DetailRow({ name, longName, children }: { name: ReactNode; longName?: boolean; children: ReactNode }) {
   const context = useOptionalCheckoutContext();
   return (
     <div
       className={cn(
         'novapay:flex novapay:items-baseline novapay:justify-between novapay:gap-3 novapay:py-2 novapay:text-xs',
+        longName && 'novapay:flex-wrap novapay:gap-y-0.5',
         context?.display === 'page' && 'novapay-page-row',
         partClass(context, 'detailRow'),
       )}
     >
-      <dt className="novapay:shrink-0 novapay:text-[var(--tuwa-text-secondary)]">{name}</dt>
-      <dd className={cn(mono, 'novapay:m-0 novapay:min-w-0 novapay:text-right novapay:break-words')}>{children}</dd>
+      <dt
+        className={cn(
+          'novapay:shrink-0 novapay:text-[var(--tuwa-text-secondary)]',
+          longName && 'novapay:max-w-full novapay:break-words',
+        )}
+      >
+        {name}
+      </dt>
+      <dd
+        className={cn(
+          mono,
+          'novapay:m-0 novapay:min-w-0 novapay:text-right novapay:break-words',
+          longName && 'novapay:ml-auto',
+        )}
+      >
+        {children}
+      </dd>
     </div>
   );
 }

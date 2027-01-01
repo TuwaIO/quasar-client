@@ -76,4 +76,27 @@ describe('refundTransfer', () => {
     expect(refundTransfer({ ...base, chainId: 'eip155:8453', to: null })).toBeNull();
     expect(refundTransfer({ ...base, chainId: 'cosmos:cosmoshub-4', to: 'cosmos1x' })).toBeNull();
   });
+
+  it('returns null instead of falling back to native when assetId is unrecognized or empty', () => {
+    expect(
+      refundTransfer({
+        chainId: 'eip155:1',
+        assetId: 'not-a-valid-caip19',
+        to: PAYER,
+        amount: '100000000000000000000',
+        decimals: 18,
+        symbol: 'DAI',
+      }),
+    ).toBeNull();
+    expect(
+      refundTransfer({
+        chainId: 'eip155:1',
+        assetId: '',
+        to: PAYER,
+        amount: '100000000000000000000',
+        decimals: 18,
+        symbol: 'DAI',
+      }),
+    ).toBeNull();
+  });
 });

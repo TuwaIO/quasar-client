@@ -17,6 +17,22 @@ type ConnectionState = {
 const NO_SATELLITE: StoreApi<ConnectionState> = createStore<ConnectionState>(() => ({}));
 
 /**
+ * The wallet connector lists of the Satellite store (`getConnectors()`), kept up to date via `watchConnectors`.
+ *
+ * @returns Connectors keyed by adapter, or `undefined` without a Satellite store.
+ * @internal
+ */
+export function useSatelliteConnectors(): Partial<Record<string, unknown[]>> | undefined {
+  const store = (useContext(SatelliteStoreContext) as StoreApi<ConnectionState> | null) ?? NO_SATELLITE;
+  const getConnectors = useStore(store, (state) => state.getConnectors);
+  const watchConnectors = useStore(store, (state) => state.watchConnectors);
+  const [listVersion, setListVersion] = useState(0);
+  useEffect(() => watchConnectors?.(() => setListVersion((version) => version + 1)), [watchConnectors]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => getConnectors?.(), [getConnectors, listVersion]);
+}
+
+/**
  * The wallet connected through Satellite Connect (the active connection of `SatelliteConnectProvider` from
  * `@tuwaio/satellite-react`), in CAIP identifiers, named and shown as the wallet calls itself: the name and icon of
  * its wallet in the wallet lists of the store (`getConnectors()`, the wallet with exactly the connector type of the
@@ -31,18 +47,9 @@ const NO_SATELLITE: StoreApi<ConnectionState> = createStore<ConnectionState>(() 
 export function useConnectedWallet(): CheckoutWallet | null {
   const store = (useContext(SatelliteStoreContext) as StoreApi<ConnectionState> | null) ?? NO_SATELLITE;
   const connection = useStore(store, (state) => state.activeConnection);
-  const getConnectors = useStore(store, (state) => state.getConnectors);
-  const watchConnectors = useStore(store, (state) => state.watchConnectors);
-  // Counts the changes of the wallet lists the store reported
-  const [listVersion, setListVersion] = useState(0);
-  useEffect(() => watchConnectors?.(() => setListVersion((version) => version + 1)), [watchConnectors]);
+  const connectors = useSatelliteConnectors();
   // The wallet as it calls itself; a new wallet object only when its name or icon changed
-  const read = useMemo(
-    () => connectedWallet(connection, getConnectors?.()),
-    // `listVersion` reads the lists again after a change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [connection, getConnectors, listVersion],
-  );
+  const read = useMemo(() => connectedWallet(connection, connectors), [connection, connectors]);
   const name = read?.name;
   const icon = read?.icon;
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,22 +1,138 @@
 import { cn } from '@tuwaio/nova-core';
 import { HashLink } from '@tuwaio/nova-transactions';
-import { useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
 import { useAutoReturn } from '../hooks/useOutcomeEffects';
 import { usePaymentFacts } from '../hooks/usePaymentFacts';
 import { formatLabel } from '../i18n';
 import { formatFiat, minorToDecimal } from '../utils/format';
+import { senderOfTyped } from '../utils/outcome';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { CapsLabel } from './CapsLabel';
-import { primaryAction, smallAction } from './classes';
+import { focusRing, mono, primaryAction, smallAction } from './classes';
 import { checkoutClassName } from './customization';
 import { ArrowDownTrayIcon, DocumentTextIcon } from './icons';
-import { DetailRow, DetailsCard, FooterAction, FooterNote, PrimaryButton, ScreenFooter } from './ScreenParts';
+import {
+  ChainLink,
+  DetailRow,
+  DetailsCard,
+  FooterAction,
+  FooterNote,
+  PrimaryButton,
+  ScreenError,
+  ScreenFooter,
+  SecondaryButton,
+} from './ScreenParts';
 import { ACTION_ARRIVES, useStatusAction } from './statusAction';
 import { StatusHead } from './StatusHead';
 import { StatusReveal } from './StatusReveal';
 import { StatusSteps } from './StatusSteps';
 import { TxLabels } from './TxLabels';
+
+const EVM_TRANSACTION = /^0x[0-9a-fA-F]{64}$/;
+const SOLANA_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+
+/**
+ * Collapsible form on the paid outcome allowing the buyer to record the transaction hash of an extra transfer sent by
+ * mistake to an already-paid invoice. Uses the checkout store's `submit` action without changing the paid receipt or
+ * status, and shows an opaque confirmation attributing any follow-up decision solely to the seller.
+ *
+ * Side effects: hands the transaction hash to Quasar through `submit` of the checkout store.
+ *
+ * @returns The toggle, form, or confirmation note.
+ * @internal
+ */
+export function PaidExtraTransfer() {
+  const { store, state, checkout, labels, wallet } = useCheckoutContext();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [recorded, setRecorded] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  if (!checkout) return null;
+  const merchant = checkout.merchant.name;
+
+  if (recorded) {
+    return (
+      <p
+        role="status"
+        className="novapay:m-0 novapay:max-w-sm novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]"
+      >
+        {formatLabel(labels.paid.extraTransferRecorded, { merchant })}
+      </p>
+    );
+  }
+
+  if (!open) {
+    return <FooterAction onClick={() => setOpen(true)}>{labels.paid.extraTransferToggle}</FooterAction>;
+  }
+
+  const locked = state.quote ?? checkout.quote;
+  const firstChain = checkout.invoice.payments?.[0]?.chainId;
+  const family = locked
+    ? locked.instructions.family
+    : firstChain?.startsWith('solana:')
+      ? 'solana'
+      : firstChain?.startsWith('eip155:')
+        ? 'eip155'
+        : null;
+
+  const isValidKey = (txKey: string) => {
+    if (family === 'solana') return SOLANA_SIGNATURE.test(txKey);
+    if (family === 'eip155') return EVM_TRANSACTION.test(txKey);
+    return EVM_TRANSACTION.test(txKey) || SOLANA_SIGNATURE.test(txKey);
+  };
+
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    const txKey = value.trim();
+    if (!isValidKey(txKey)) return setProblem(labels.outcome.nameHashInvalid);
+    setProblem(null);
+    setBusy(true);
+    const from = senderOfTyped(txKey, wallet, checkout.invoice);
+    const taken = await store.getState().submit({ txKey, ...(from && { from }) });
+    setBusy(false);
+    if (taken) {
+      setValue('');
+      setRecorded(true);
+    } else {
+      setProblem(labels.outcome.nameHashRefused);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(event) => void send(event)}
+      className="novapay:flex novapay:w-full novapay:max-w-sm novapay:flex-col novapay:gap-2 novapay:text-left"
+    >
+      <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+        {formatLabel(labels.paid.extraTransferHint, { merchant })}
+      </p>
+      <label htmlFor={id} className="novapay:text-xs novapay:font-semibold">
+        {labels.outcome.nameHashField}
+      </label>
+      <input
+        id={id}
+        value={value}
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={problem ? true : undefined}
+        onChange={(event) => setValue(event.target.value)}
+        className={cn(
+          mono,
+          'novapay:box-border novapay:h-10 novapay:w-full novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-primary)] novapay:px-3 novapay:text-xs novapay:text-[var(--tuwa-text-primary)]',
+          focusRing,
+        )}
+      />
+      {problem && <ScreenError>{problem}</ScreenError>}
+      <SecondaryButton type="submit" disabled={busy || !value.trim()}>
+        {labels.paid.extraTransferSend}
+      </SecondaryButton>
+    </form>
+  );
+}
 
 /**
  * The paid outcome: the amount, network, time and transaction (every transfer of an invoice paid in parts, each with
@@ -39,7 +155,7 @@ export function PaidScreen() {
   const merchant = checkout?.merchant.name ?? '';
   // A modal belongs to the page under it, the seller's: it closes rather than loads that page again, unless the app
   // asks for the return (autoReturnSeconds)
-  const successUrl = display === 'modal' && autoReturnSeconds === 0 ? null : (checkout?.invoice.successUrl ?? null);
+  const successUrl = display === 'modal' && autoReturnSeconds === 0 ? null : safeHttpUrl(checkout?.invoice.successUrl);
   // The return belongs to the moment of payment, not to a receipt opened from its link long after
   const countdown = useAutoReturn({ url: successUrl, seconds: openedPaid ? 0 : autoReturnSeconds, now });
   // The first action of the footer goes on from "Close" of the confirm step
@@ -127,7 +243,7 @@ export function PaidScreen() {
                 )}
             {facts.fromAddress && (
               <DetailRow name={labels.confirm.from}>
-                <HashLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} variant="compact" {...child?.hashLink} />
+                <ChainLink hash={facts.fromAddress} explorerUrl={facts.fromUrl} address />
               </DetailRow>
             )}
           </DetailsCard>
@@ -162,6 +278,7 @@ export function PaidScreen() {
             </div>
           </StatusReveal>
         )}
+        <PaidExtraTransfer />
       </section>
       <ScreenFooter>
         {successUrl ? (

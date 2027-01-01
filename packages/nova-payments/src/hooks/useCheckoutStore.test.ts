@@ -106,6 +106,37 @@ describe('useCheckoutStore', () => {
     expect(render(Pinned, { addresses: ['0xA'], verify: async () => false })).toBe(pinned);
   });
 
+  // An invoice left for the one that replaced it: what its wallet sends later still has to reach Quasar, and what became of it
+  // the buyer still has to know
+  it('goes on with the store the page leaves when it is to be kept, and destroys it with the page', () => {
+    const apis: Record<string, CheckoutApi> = { t1: apiFor('t1'), t2: apiFor('t2'), t3: apiFor('t3') };
+    const kept: CheckoutStore[] = [];
+    const Keeping = (props: { token: string }) =>
+      useCheckoutStore({
+        token: props.token,
+        api: apis[props.token],
+        EventSource: null,
+        pollMs: 60_000,
+        keep: (store) => kept.includes(store),
+      }) as CheckoutStore;
+    const open = (token: string) => {
+      render(Keeping, { token });
+      const store = render(Keeping, { token }) as CheckoutStore;
+      return { store, destroy: vi.spyOn(store.getState(), 'destroy') };
+    };
+    const first = open('t1');
+    kept.push(first.store);
+    const second = open('t2');
+    expect(second.store).not.toBe(first.store);
+    expect(first.destroy).not.toHaveBeenCalled();
+    // Only the one to be kept
+    open('t3');
+    expect(second.destroy).toHaveBeenCalledTimes(1);
+    expect(first.destroy).not.toHaveBeenCalled();
+    unmount();
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it('destroys the store on unmount', () => {
     const api = apiFor('t1');
     render(Probe, { token: 't1', api });

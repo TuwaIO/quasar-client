@@ -50,28 +50,32 @@ const isBatch = (entry: unknown): entry is KeptBatch =>
   typeof (entry as KeptBatch).batchId === 'string' &&
   typeof (entry as KeptBatch).at === 'number';
 
-const read = (): KeptBatch[] => {
-  try {
-    const kept: unknown = JSON.parse(storage()?.getItem(KEY) ?? '[]');
-    return Array.isArray(kept) ? kept.filter(isBatch) : [];
-  } catch {
-    return [];
-  }
-};
-
-/** Writes the batches that still count: one that no longer does leaves the browser with the next write. */
 const write = (entries: KeptBatch[]) => {
   try {
-    const counting = entries.filter(counts);
-    if (counting.length > 0) storage()?.setItem(KEY, JSON.stringify(counting));
+    if (entries.length > 0) storage()?.setItem(KEY, JSON.stringify(entries));
     else storage()?.removeItem(KEY);
   } catch {
     // A full or blocked storage: only a reload loses it
   }
 };
 
+/** The batches that still count. One that no longer does, and what is no batch, leaves the browser as it is read. */
+const read = (): KeptBatch[] => {
+  let kept: unknown;
+  try {
+    const text = storage()?.getItem(KEY) ?? null;
+    if (text === null) return [];
+    kept = JSON.parse(text);
+  } catch {
+    // No list at all: it goes too
+  }
+  const counting = Array.isArray(kept) ? kept.filter(isBatch).filter(counts) : [];
+  if (!Array.isArray(kept) || counting.length < kept.length) write(counting);
+  return counting;
+};
+
 /**
- * Forgets the batch of an invoice, and every batch that no longer counts.
+ * Forgets the batch of an invoice.
  *
  * Side effects: `localStorage` under `nova-payments:sponsoredBatches`.
  *
@@ -94,9 +98,11 @@ export const keepBatch = (batch: KeptBatch) =>
 /**
  * The batch of an invoice that still counts.
  *
+ * Side effects: `localStorage` under `nova-payments:sponsoredBatches` loses every batch that no longer counts.
+ *
  * @param invoiceId - The invoice.
  * @returns The batch, or `null`.
  * @internal
  */
 export const keptBatchOf = (invoiceId: string): KeptBatch | null =>
-  read().find((entry) => entry.invoiceId === invoiceId && counts(entry)) ?? null;
+  read().find((entry) => entry.invoiceId === invoiceId) ?? null;

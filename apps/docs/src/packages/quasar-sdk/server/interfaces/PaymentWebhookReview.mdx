@@ -4,16 +4,20 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentWebhookReview
 
-Defined in: [webhooks.ts:45](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L45)
+Defined in: [quasar-sdk/src/webhooks.ts:59](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L59)
 
 What a review is about (`data.review` of `invoice.needs_review`): an invoice paid in a way that waits for your
 decision. The money is already in your wallet: the status does not mean that TUWA has it. `reason` (`late`, `aml`,
-`quote_expired`, `unverified_arrival`), its transaction (`txHash`) and network (`chainId`), the wallets that sent it
-(`senders`) and whether it came late (`late`). Accept the payment with [PaymentsModule.acceptPayment](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#acceptpayment) or refund
-it; a refund to a wallet AML blocks now is refused (`sender_blocked`). `unverified_arrival`: a contract sent coin to
-the invoice's own address inside its own call, which Quasar cannot confirm, and nothing tells who sent it; check the
-address in a block explorer and accept it (its transaction, when one names the address, is `txHash`). No refund goes
-back through Quasar without a sender.
+`quote_expired`, `unverified_arrival`), its transaction (`txHash`) and network (`chainId`) and whether it came late
+(`late`). The wallets that sent the money are in `data.payments`, with every transfer credited to the invoice so far
+(`senders`). Accept the payment with [PaymentsModule.acceptPayment](?path=/docs/packages-quasar-sdk-server-classes-paymentsmodule--docs#acceptpayment) or refund it; a refund to a wallet AML blocks now is refused (`sender_blocked`), and while a sanctions list names a wallet that
+sent it, it is neither accepted nor refunded (`sender_sanctioned`; with AML off, by the record of an earlier
+screening of the app). `unverified_arrival`: coin reached the invoice's own address or your payout wallet inside a
+contract call, which Quasar cannot confirm, and nothing tells who sent it; check it in a block explorer and accept it
+(its transaction, when one names the address, is `txHash`). In an AML mode that screens, Quasar screens the
+addresses that transaction shows instead (`transactionAddresses`), and while a sanctions list names one of them, the
+coin is not accepted (`arrival_sanctioned`; with AML off, by the screening made when the coin was held). No refund
+goes back through Quasar without a sender.
 
 ## Properties
 
@@ -21,7 +25,7 @@ back through Quasar without a sender.
 
 > `optional` **chainId?**: `string` \| `null`
 
-Defined in: [webhooks.ts:51](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L51)
+Defined in: [quasar-sdk/src/webhooks.ts:65](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L65)
 
 CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave it out.
 
@@ -31,7 +35,7 @@ CAIP-2 chain of the transaction; Quasar versions before November 10, 2026 leave 
 
 > `optional` **late?**: `true`
 
-Defined in: [webhooks.ts:55](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L55)
+Defined in: [quasar-sdk/src/webhooks.ts:67](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L67)
 
 It arrived after the invoice expired or was cancelled, or was handed over after `dueAt`.
 
@@ -41,19 +45,34 @@ It arrived after the invoice expired or was cancelled, or was handed over after 
 
 > **reason**: `"late"` \| `"quote_expired"` \| `"unverified_arrival"` \| `"aml"` \| `null`
 
-Defined in: [webhooks.ts:47](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L47)
+Defined in: [quasar-sdk/src/webhooks.ts:61](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L61)
 
 Why the payment needs review; `null` when Quasar did not record why.
 
 ***
 
-### senders?
+### screeningIncomplete?
 
-> `optional` **senders?**: `string`[]
+> `optional` **screeningIncomplete?**: [`PaymentScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentscreeningincomplete--docs) \| [`ArrivalScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-arrivalscreeningincomplete--docs)
 
-Defined in: [webhooks.ts:53](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L53)
+Defined in: [quasar-sdk/src/webhooks.ts:80](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L80)
 
-The wallets that sent it.
+`aml`: set when the payment came from more wallets than Quasar screens: the others were not screened, so check them
+yourself (`senders` of `data.payments`) before you accept the payment. `unverified_arrival`: set when the transaction
+holds user operations of more smart accounts than Quasar screens, so the coin is not accepted in an AML mode that
+screens (`arrival_screening_incomplete`).
+
+***
+
+### transactionAddresses?
+
+> `optional` **transactionAddresses?**: [`InvoiceArrivalAddress`](?path=/docs/packages-quasar-sdk-server-interfaces-invoicearrivaladdress--docs)[]
+
+Defined in: [quasar-sdk/src/webhooks.ts:73](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L73)
+
+`unverified_arrival`: the addresses its transaction shows (the address that sent the transaction, the one it was
+sent to, the smart accounts of its user operations), each with its roles and what its screening found when the
+coin was held. Absent when Quasar found no transaction of the coin.
 
 ***
 
@@ -61,6 +80,6 @@ The wallets that sent it.
 
 > **txHash**: `string` \| `null`
 
-Defined in: [webhooks.ts:49](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L49)
+Defined in: [quasar-sdk/src/webhooks.ts:63](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/webhooks.ts#L63)
 
 The transaction of the payment.

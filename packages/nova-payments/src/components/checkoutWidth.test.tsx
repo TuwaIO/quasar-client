@@ -17,8 +17,9 @@ vi.mock('../hooks/useCheckoutContext', () => ({
 const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
 const { CheckoutFrame, CheckoutPageRoot } = await import('./PaymentCheckout');
-const { checkoutWidthClasses } = await import('./classes');
+const { checkoutWidthClasses, primaryAction, screenTitle, secondaryAction } = await import('./classes');
 const { QrScreen } = await import('./QrScreen');
+const { DetailRow } = await import('./ScreenParts');
 
 const classesOf = (element: unknown) =>
   String((element as ReactElement<{ className?: string }>).props.className ?? '').split(' ');
@@ -31,7 +32,7 @@ function frameClasses(display: CheckoutContextValue['display']) {
 
 afterEach(() => unmount());
 
-// Showcase review, 2026-10-29: on a 768 px window with page padding the inline checkout kept 760 px and overflowed
+// On a 768 px window with page padding the inline checkout kept 760 px and overflowed
 describe('the width of the checkout', () => {
   it.each(['inline'] as const)('%s: 760 px, never wider than its place', (display) => {
     const { frame, section } = checkoutWidthClasses(display);
@@ -132,8 +133,7 @@ describe('the Solana Pay step in a narrow screen area', () => {
   });
 });
 
-// Owner test 2026-11-09, finding 2: "SOL · Solana Devnet · kPBj…F1DX" broke inside, the address over two lines and a
-// "·" at the start of the second line
+// "SOL · Solana Devnet · kPBj…F1DX" broke inside, the address over two lines and a "·" at the start of the second line
 describe('the line under the amount of the QR code', () => {
   it('keeps every part in one piece, each with the "·" after it, and wraps only between them', () => {
     const quote = {
@@ -161,14 +161,16 @@ describe('the line under the amount of the QR code', () => {
       .elements(line!.props.children)
       .filter((element) => element.props['data-qr-part'] !== undefined);
     expect(parts).toHaveLength(3);
-    for (const part of parts) expect(classesOf(part)).toContain('novapay:whitespace-nowrap');
-    const text = (part: (typeof parts)[number]) =>
-      ([] as unknown[])
-        .concat(part.props.children)
-        .filter((child) => typeof child === 'string')
-        .join('');
-    expect(text(parts[0])).toMatch(/^SOL\s·$/);
-    expect(text(parts[1])).toMatch(/·$/);
+    // The "·" stands before each part, in the gap to the one before it, and the clip of the line takes the first of each
+    // row: written after a part, it was left hanging at the end of the row whose next part had gone to the row below
+    for (const part of parts) {
+      expect(classesOf(part)).toEqual(
+        expect.arrayContaining(['novapay:whitespace-nowrap', "novapay:before:content-['·']", 'novapay:pl-4']),
+      );
+      expect(JSON.stringify(part.props.children)).not.toContain('·');
+    }
+    expect(classesOf(line)).toContain('novapay:-ml-4');
+    expect(classesOf(line).some((name) => name.startsWith('novapay:[clip-path:inset('))).toBe(true);
   });
 });
 
@@ -185,7 +187,8 @@ describe('the amount and its copy button', () => {
       invoiceAddress: '0xd03a000000000000000000000000000000001ba8',
       instructions: {
         family: 'eip155',
-        chainId: 'eip155:84532',
+        chainId: 84532,
+        token: 'native',
         symbol: 'ETH',
         to: '0xd03a000000000000000000000000000000001ba8',
       },
@@ -213,5 +216,55 @@ describe('the amount and its copy button', () => {
     expect(row).toContain('novapay:flex-wrap');
     expect(row).toContain('novapay:[overflow-wrap:anywhere]');
     expect(row).toContain('novapay:shrink-0');
+  });
+});
+
+// The name of a seller is one long word when it is a domain or a German compound: on a phone of 320 px "Contact <seller>" ran
+// past its frame and the page scrolled sideways
+describe('a word longer than its place', () => {
+  // Never `overflow-wrap: anywhere` there: the refund button of a seller is as wide as its word, and a table would squeeze
+  // it into a column of letters
+  it.each([
+    ['main', primaryAction],
+    ['second', secondaryAction],
+  ])('breaks inside the %s button, which keeps the width of its words', (_button, classes) => {
+    expect(classes.split(' ')).toContain('novapay:break-words');
+    expect(classes).not.toContain('anywhere');
+  });
+
+  // The label on several lines is an item of the row of the button: without this it stays as wide as its longest word
+  it('breaks in the label of a button, which may be narrower than that word', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./CapsLabel.tsx', import.meta.url), 'utf8');
+    const wrapped = source.slice(source.indexOf('if (wraps)'), source.indexOf('novapay-label-fade'));
+    expect(wrapped).toContain('<span ref={host} className="novapay:min-w-0">');
+  });
+
+  // "<seller> pays" and "Let <seller> pay the gas" stand in a box as wide as its longest word, which ran past the card
+  it('breaks in the row of the network fee, beside its name', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./PayScreen.tsx', import.meta.url), 'utf8');
+    const box = source.slice(source.indexOf('labels.pay.networkFee'), source.indexOf('labels.pay.merchantPaysGas'));
+    expect(box).toContain('novapay:inline-flex novapay:flex-col');
+    expect(box).toContain('novapay:[overflow-wrap:anywhere]');
+  });
+
+  // In the centered column of a status screen a heading is as wide as its longest word, unless it may break anywhere
+  it('breaks in a heading', () => {
+    expect(screenTitle.split(' ')).toContain('novapay:[overflow-wrap:anywhere]');
+  });
+});
+
+// "<seller> receives", or the fee of a token in Italian, fills the row of a phone by itself: the amount beside it stood past
+// the card. Any other name is a word or two and keeps its row as it was (`checkoutClasses.test.tsx`)
+describe('a name as long as its row', () => {
+  it('breaks inside the card, and a value with no room beside it goes under it', () => {
+    ctx = fixture.checkoutContextValue({});
+    const row = DetailRow({ name: 'Cosmos receives', longName: true, children: '89.54 USDC' });
+    const [name, value] = (row.props as { children: ReactElement[] }).children.map(classesOf);
+    expect(classesOf(row)).toContain('novapay:flex-wrap');
+    expect(name).toEqual(expect.arrayContaining(['novapay:max-w-full', 'novapay:break-words']));
+    // On a line of its own it stays at the right edge, as the other values
+    expect(value).toContain('novapay:ml-auto');
   });
 });

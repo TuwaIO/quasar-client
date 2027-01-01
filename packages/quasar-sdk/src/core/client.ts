@@ -6,7 +6,25 @@ import { type FetchOptions, ofetch } from 'ofetch';
 
 import { BASE_API_URL } from '../constants';
 import type { QuasarConfig } from '../types';
+import { atOneAddress, callRules } from './callRules';
 import { toQuasarSDKError } from './errors';
+
+/**
+ * Strips path separators and control characters from a `Content-Disposition` filename so callers writing it to disk
+ * with `path.join(dir, filename)` cannot traverse outside `dir`.
+ */
+function sanitizeFilename(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const base = raw
+    .replaceAll('\\', '/')
+    .split('/')
+    .pop()
+    // eslint-disable-next-line no-control-regex
+    ?.replace(/[\x00-\x1f\x7f]/g, '')
+    .trim();
+  if (!base || base === '.' || base === '..') return null;
+  return base;
+}
 
 /**
  * HTTP client shared by the modules of the {@link Quasar} client. Sends every request with the `x-tuwa-secret-key`
@@ -52,14 +70,15 @@ export class QuasarClient {
    * @param path - Endpoint path, for example `/v1/engine/pulsar/sync`.
    * @param options - `ofetch` options (method, body, query, headers). `baseURL` and `timeout` come from the config.
    * @returns The parsed JSON response body.
-   * @throws {QuasarSDKError} On an HTTP error status, a timeout or a network error.
+   * @throws {QuasarSDKError} On an HTTP error status, a redirect, a timeout or a network error.
    */
   public async request<T>(path: string, options: Omit<FetchOptions<'json'>, 'baseURL' | 'timeout'> = {}): Promise<T> {
     try {
       return await ofetch<T>(path, {
         baseURL: this.baseUrl,
-        timeout: this.timeout,
+        ...callRules(this.timeout),
         ...options,
+        ...atOneAddress(options.onResponse),
         headers: {
           'Content-Type': 'application/json',
           'x-tuwa-secret-key': this.secretKey,
@@ -78,7 +97,7 @@ export class QuasarClient {
    *
    * @param path - Endpoint path.
    * @returns The bytes, `Content-Type` and file name (`null` when the response names none).
-   * @throws {QuasarSDKError} On an HTTP error status, a timeout or a network error.
+   * @throws {QuasarSDKError} On an HTTP error status, a redirect, a timeout or a network error.
    */
   public async requestFile(
     path: string,
@@ -86,7 +105,8 @@ export class QuasarClient {
     try {
       const response = await ofetch.raw(path, {
         baseURL: this.baseUrl,
-        timeout: this.timeout,
+        ...callRules(this.timeout),
+        ...atOneAddress(),
         method: 'GET',
         responseType: 'arrayBuffer',
         headers: {
@@ -98,7 +118,7 @@ export class QuasarClient {
       return {
         bytes: new Uint8Array(response._data ?? new ArrayBuffer(0)),
         contentType: response.headers.get('content-type'),
-        filename: /filename="([^"]*)"/.exec(disposition)?.[1] ?? null,
+        filename: sanitizeFilename(/filename="([^"]*)"/.exec(disposition)?.[1]),
       };
     } catch (error) {
       throw toQuasarSDKError(error);

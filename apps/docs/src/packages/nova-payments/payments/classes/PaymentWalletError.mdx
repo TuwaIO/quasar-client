@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentWalletError
 
-Defined in: [nova-payments/src/utils/walletErrors.ts:24](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L24)
+Defined in: [nova-payments/src/utils/walletErrors.ts:25](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L25)
 
 The error a payments adapter throws when it knows why the wallet did not pay.
 
@@ -18,7 +18,7 @@ The error a payments adapter throws when it knows why the wallet did not pay.
 
 > **new PaymentWalletError**(`kind`, `message`, `options?`): `PaymentWalletError`
 
-Defined in: [nova-payments/src/utils/walletErrors.ts:36](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L36)
+Defined in: [nova-payments/src/utils/walletErrors.ts:37](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L37)
 
 #### Parameters
 
@@ -60,7 +60,7 @@ The original error as `cause`, and `step: 'switch'` for a network switch the ada
 
 > `readonly` **kind**: [`PaymentWalletErrorKind`](?path=/docs/packages-nova-payments-payments-type-aliases-paymentwalleterrorkind--docs)
 
-Defined in: [nova-payments/src/utils/walletErrors.ts:37](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L37)
+Defined in: [nova-payments/src/utils/walletErrors.ts:38](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L38)
 
 Why: see [PaymentWalletErrorKind](?path=/docs/packages-nova-payments-payments-type-aliases-paymentwalleterrorkind--docs).
 
@@ -70,7 +70,7 @@ Why: see [PaymentWalletErrorKind](?path=/docs/packages-nova-payments-payments-ty
 
 > `readonly` `optional` **step?**: `"switch"`
 
-Defined in: [nova-payments/src/utils/walletErrors.ts:29](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L29)
+Defined in: [nova-payments/src/utils/walletErrors.ts:30](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/walletErrors.ts#L30)
 
 `switch` when the refusal or failure is of the network switch the adapter asked for before the request: the
 request itself was never shown (a `declined` one is not a refused signature).

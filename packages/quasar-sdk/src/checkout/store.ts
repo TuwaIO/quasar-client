@@ -4,7 +4,6 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { BASE_API_URL } from '../constants';
 import { type QuasarRequestIssue, QuasarSDKError } from '../core/errors';
 import type { Buyer, InvoiceLocale, InvoiceStatus } from '../modules/payments/types';
 import { checkoutApi } from './api';
@@ -90,8 +89,9 @@ export type CheckoutPhase =
  * buyer may pay again once it can never pay the invoice; one that may still pay it keeps `phase` `unconfirmed`, with no
  * plain second payment), `payment_unconfirmed` (Quasar could not confirm the transaction, or has not received it yet,
  * but it may still have gone through: check the wallet before paying again; `rechecked` says whether Quasar reads it
- * again; `reason` `tx_already_used` and `settlement_failed` say more, see {@link CheckoutError.reason}) and
- * `request_failed` (no answer).
+ * again; `reason` `tx_already_used` and `settlement_failed` say more, see {@link CheckoutError.reason}),
+ * `rate_limited` (too many calls in a minute, also where a proxy in front of Quasar says so with a 429 that names no
+ * code: wait a minute) and `request_failed` (no answer, or one that names no code).
  */
 export interface CheckoutError {
   /** Stable code. */
@@ -109,7 +109,7 @@ export interface CheckoutError {
    * `payer_proof_invalid`, `feed_unavailable` of `price_unavailable`…). Why Quasar rejected the payment, for
    * `payment_failed`, `payment_mismatch` and `payment_unconfirmed`: a reason of
    * {@link CheckoutRejectedPayment} (`reverted`, `no_matching_transfer`, `not_found`, `timeout`…), `submit_retrying`
-   * while the store retries handing over a transaction Quasar has not received yet ({@link CheckoutState.submit}), or
+   * while the store retries handing over a transaction Quasar has not recorded yet ({@link CheckoutState.submit}), or
    * `submit_failed` once it gave up after an hour; left out when Quasar did not say. Two reasons of
    * `payment_unconfirmed` are about a payment that left the wallet, and the page offers no payment for them:
    * - `tx_already_used` (with `status` `409`): Quasar tracks the transaction for another invoice whose page handed it
@@ -310,8 +310,9 @@ export interface CheckoutState {
   /** Why the last action failed; cleared by the next one. */
   error: CheckoutError | null;
   /**
-   * How far this machine's clock is ahead of Quasar's, in milliseconds, as measured on the last price locked here; `0` until
-   * then and within a few seconds. Countdowns subtract it: a wrong clock must not end a price at once or keep an ended one live.
+   * How far this machine's clock is ahead of Quasar's, in milliseconds, as measured on the last price locked here or found
+   * by {@link CheckoutState.load}; `0` until then and within a few seconds. Countdowns subtract it: a wrong clock must not
+   * end a price at once or keep an ended one live.
    */
   clockSkewMs: number;
   /** The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before. */
@@ -420,13 +421,15 @@ export interface CheckoutState {
    */
   abandonConfirmation: () => void;
   /**
-   * Sends the buyer details the checkout collects (`POST buyer`); the invoice document is issued with them.
+   * Sends the buyer details the checkout collects (`POST buyer`); the invoice document follows with them within a second
+   * or two.
    *
-   * @param buyer - The details.
-   * @param options - `company: true` for an invoice for a company (name, address line, country and tax ID needed).
+   * @param buyer - The details, without `externalId`: your own ID of the buyer is set by your server only.
+   * @param options - `company: true` for an invoice for a company: it needs a name, an address line and a country, and
+   *   outside the United States and its territories a tax ID (an older Quasar asks for one there too).
    * @returns Whether they were taken.
    */
-  setBuyer: (buyer: Buyer, options?: { company?: boolean }) => Promise<boolean>;
+  setBuyer: (buyer: Omit<Buyer, 'externalId'>, options?: { company?: boolean }) => Promise<boolean>;
   /**
    * Changes the language of the page and of the documents still to be issued (`POST locale`).
    *
@@ -439,13 +442,14 @@ export interface CheckoutState {
    * transaction (from `wallet_getCallsStatus`), not the batch ID.
    *
    * The wallet has already sent the transaction, so a hand-over that gets no answer (the network, HTTP 408, 429 or
-   * 5xx, `too_many_pending`) is not a failed payment: `txKey` keeps the transaction, `phase` is `unconfirmed` with
+   * 5xx, `too_many_pending`, or a 4xx that names no code, which is of a proxy before Quasar) is not a failed payment: `txKey` keeps the transaction, `phase` is `unconfirmed` with
    * `error` `payment_unconfirmed` (`reason` `submit_retrying`), and the store hands it over again after 2, 4, 8, 16
-   * and then every 30 seconds (Quasar takes a transaction once per `txKey`), for up to an hour or until `destroy`;
-   * after the hour `error.reason` is `submit_failed` (Quasar never received it: the buyer contacts the merchant with
-   * the transaction hash if money left the wallet). Once Quasar takes it, the store follows it as below; taken while
-   * the invoice is already `paid`, `needs_review` or `refunded`, it leaves the phase as it is (Quasar records it for
-   * the merchant) and the store reads the checkout once more; taken while it is `expired` or `cancelled`, the phase stays
+   * and then every 30 seconds (Quasar records a transaction once per `txKey`), for up to an hour or until `destroy`;
+   * after the hour `error.reason` is `submit_failed` (Quasar never recorded it: the buyer contacts the merchant with
+   * the transaction hash if money left the wallet). Once Quasar has recorded it, the store follows it as below;
+   * recorded while the invoice is already `paid`, `needs_review` or `refunded`, it leaves the phase as it is (Quasar
+   * records it for the merchant) and the store reads the checkout once more; recorded while it is `expired` or
+   * `cancelled`, the phase stays
    * and the store follows the payment until Quasar records it for review (or pays the expired invoice in its grace).
    *
    * Quasar answers `409 tx_already_used` when it tracks the transaction for another invoice whose page handed it over
@@ -456,25 +460,39 @@ export interface CheckoutState {
    * ({@link CheckoutState.payAgain} does nothing) until Quasar decides. It is not handed over again. Any other refusal
    * (4xx) is not retried either.
    *
-   * Until Quasar takes or refuses it, the hand-over is kept in the browser's `localStorage`
+   * A refusal that says nothing of the transaction (`checkout_not_found`, `origin_not_allowed`, `payments_disabled`,
+   * `sender_required`, `quote_required`) does not drop it: `phase` is `unconfirmed` with `error.reason` `submit_failed`,
+   * no second payment is offered, and the next {@link CheckoutState.load} hands it over again.
+   *
+   * Until Quasar has recorded or refused it, the hand-over is kept in the browser's `localStorage`
    * ({@link CheckoutStoreOptions.handOverStorage}), so a page closed or reloaded meanwhile hands it over again on the
    * next {@link CheckoutState.load} of the same checkout, in any tab of the browser, for 30 days.
    *
-   * @param params - `txKey`: transaction hash or Solana signature; `from`: the sender, for a Solana Pay quote without
-   *   a payer; `connectorType`: the wallet connector, for the record.
-   * @returns Whether Quasar took it; `phase` is then `confirming` (`expired` or `cancelled` when the invoice expired or
-   *   was cancelled meanwhile: Quasar still takes the transaction, and records it as a late payment to review) and
+   * @param params - `txKey`: transaction hash or Solana signature; `from`: the wallet that sent it (CAIP-10). Pass it
+   *   whenever you know it: the price in force may have no payer any more, and Quasar then refuses a transaction that
+   *   names none (`sender_required`); `connectorType`: the wallet connector, for the record; `methodId`: the method the transaction was sent
+   *   with; `replaces`: the earlier `txKey` on this invoice that the wallet replaced (sped up or cancelled).
+   * @returns Whether Quasar recorded it; `phase` is then `confirming` (`expired` or `cancelled` when the invoice expired
+   *   or was cancelled meanwhile: Quasar still records the transaction, as a late payment to review) and
    *   {@link CheckoutState.paymentOnTheWay} `true`. `false` while the hand-over is retried, after a refusal, and for
    *   `tx_already_used` (followed all the same).
    */
-  submit: (params: { txKey: string; from?: string; connectorType?: string; methodId?: string }) => Promise<boolean>;
+  submit: (params: {
+    txKey: string;
+    from?: string;
+    connectorType?: string;
+    methodId?: string;
+    replaces?: string;
+  }) => Promise<boolean>;
   /**
    * Sends the payer's signature of `quote.gasless.relay.typedData` (`POST relay`): Quasar sends the transfer and the
    * merchant pays the gas.
    *
    * @param signature - The 65-byte EIP-712 signature.
    * @returns Whether it was relayed; `phase` is then `confirming` and {@link CheckoutState.paymentOnTheWay} `true`.
-   *   `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`.
+   *   `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`. With no answer,
+   *   or a failure of Quasar's own (5xx), the transfer may have been sent: `phase` is `unconfirmed`. A refusal goes back
+   *   to the payment.
    */
   relay: (signature: string) => Promise<boolean>;
   /**
@@ -485,10 +503,14 @@ export interface CheckoutState {
    * Quasar answers the same call. An engine without the route (a 404 with no Payments code) relays the signature
    * itself ({@link CheckoutState.relay}).
    *
-   * @param signature - The 65-byte EIP-712 signature.
-   * @param send - Sends the call from a one-time account and resolves with the user operation's hash.
-   * @returns Whether it was sent; `phase` is then `confirming`. Quasar's refusals set `error`; an error of `send` is
-   *   thrown, with the phase as it was.
+   * @param signature - The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed smart wallet
+   *   (ERC-1271).
+   * @param send - Sends the call from a one-time account and resolves with the user operation's hash. It throws only when
+   *   nothing was sent: with the answer to the send lost, it resolves with the hash of the operation it sent, or the
+   *   page would offer a second payment while the first is on its way.
+   * @returns Whether it was sent; `phase` is then `confirming`. When Quasar refuses the signature or gives no answer,
+   *   `error` says so and the page is back at the payment: nothing was sent, and the same signature may be handed over
+   *   again. An error of `send` is thrown, with the phase as it was.
    */
   relayFromPage: (signature: string, send: (authorized: RelayAuthorized) => Promise<string>) => Promise<boolean>;
   /**
@@ -522,7 +544,7 @@ export type EventSourceConstructor = new (url: string) => EventSourceLike;
 export interface CheckoutStoreOptions {
   /** The checkout token of the invoice (from its `checkoutToken` or the end of its `payUrl`). */
   token: string;
-  /** The Quasar API. Defaults to {@link BASE_API_URL}. */
+  /** The Quasar API. Defaults to Quasar Cloud (`BASE_API_URL`), also when it is empty. */
   baseUrl?: string;
   /** How often to read the invoice when there is no event stream, in milliseconds. Defaults to `5000`. */
   pollMs?: number;
@@ -537,13 +559,14 @@ export interface CheckoutStoreOptions {
    */
   api?: CheckoutApi;
   /**
-   * Where the store keeps the hand-overs of transactions the wallet sent that Quasar has not taken yet
+   * Where the store keeps the hand-overs of transactions the wallet sent that Quasar has not recorded yet
    * ({@link CheckoutState.submit}), so that the next {@link CheckoutState.load} of the same checkout hands them over
    * again. Defaults to the browser's `localStorage` (every tab of the browser: the link opened again in a new tab still
    * hands over a transaction the closed one sent), or none with your own `api`; `null` keeps nothing. The entry is
-   * `quasar-sdk:checkoutHandOvers:<token>`: a JSON array of `{ txKey, from?, connectorType?, methodId?, at }` (the
+   * `quasar-sdk:checkoutHandOvers:<hash>` ({@link checkoutHandOverKey}, a truncated SHA-256 digest of the token so
+   * enumerating storage never reveals the raw checkout token): a JSON array of `{ txKey, from?, connectorType?, methodId?, at }` (the
    * transaction, the sending wallet, the wallet connector and the payment method as passed to `submit`, and when the
-   * store first got it, in milliseconds since 1970), removed once Quasar takes or refuses it. A hand-over kept for 30
+   * store first got it, in milliseconds since 1970), removed once Quasar has recorded or refused it. A hand-over kept for 30
    * days is dropped on the next `load` without being handed over. Failures of the storage are ignored.
    */
   handOverStorage?: CheckoutHandOverStorage | null;
@@ -634,6 +657,18 @@ const STREAM_SILENCE_MS = 45_000;
 /** A skew up to this is the way of the answer, not the machine's clock. */
 const CLOCK_SKEW_IGNORED_MS = 10_000;
 
+/**
+ * What Quasar's answer tells of this machine's clock.
+ *
+ * @param answeredAt - Quasar's time of the answer (ISO 8601); none from an engine that does not say it.
+ * @returns How far this clock is ahead, `0` within the way of the answer, or `undefined` when the answer does not tell.
+ */
+const clockSkewOf = (answeredAt: string | null | undefined): number | undefined => {
+  const skew = Date.now() - Date.parse(answeredAt ?? '');
+  if (!Number.isFinite(skew)) return undefined;
+  return Math.abs(skew) > CLOCK_SKEW_IGNORED_MS ? skew : 0;
+};
+
 /** Whether two expiries are of one price lock, however they are written. */
 const samePriceLock = (left: string | null, right: string | null) =>
   left === right || Date.parse(left ?? '') === Date.parse(right ?? '');
@@ -641,12 +676,39 @@ const samePriceLock = (left: string | null, right: string | null) =>
 /** Phases that wait for an answer, which end with it. */
 const UNDER_WAY: ReadonlySet<CheckoutPhase> = new Set(['quoting', 'submitting']);
 
+/**
+ * Refusals that say the page asks the buyer by an old copy of the checkout, which is then read again. Of the buyer's
+ * details, or of a price for want of them: the invoice has them or asks for them no longer, or it asks for more. Of a
+ * payment method: the checkout no longer offers it, nor perhaps others that need the same network, so the buyer who is
+ * sent to another one chooses among those it offers now.
+ */
+const ASKED_BY_AN_OLD_COPY: ReadonlySet<string> = new Set([
+  'document_issued',
+  'buyer_not_requested',
+  'buyer_incomplete',
+  'buyer_required',
+  'method_not_found',
+  'amount_out_of_range',
+  'payee_unsigned',
+  'no_rpc',
+  'price_no_rpc',
+  'method_not_priced',
+  'testnet_required',
+  'mainnet_required',
+  'mainnet_disabled_on_node',
+  'rouble_asset',
+  'token_retired',
+]);
+
 /** Refusals that say nothing of the transaction: the link was replaced, the origin or Payments are off. It may have paid. */
 const NOT_ABOUT_THE_TRANSACTION: ReadonlySet<string> = new Set([
   'checkout_not_found',
   'origin_not_allowed',
   'payments_disabled',
 ]);
+
+/** Refusals of a hand-over for want of something beside its hash: the sending wallet, or a price of the invoice. */
+const MORE_THAN_THE_HASH: ReadonlySet<string> = new Set(['sender_required', 'quote_required']);
 
 /**
  * Rejection reasons of a transaction that succeeded on chain without paying the invoice: it may have moved money. Read
@@ -699,21 +761,110 @@ const REFUSED_OFFERED_AGAIN_MS = [60_000, 5 * 60_000, 15 * 60_000];
  */
 const RE_READ_REASONS: ReadonlySet<string> = new Set(['timeout', 'not_found', 'replaced', 'nonce_spent']);
 
-/** The `localStorage` entry of the hand-overs Quasar has not taken yet, by checkout token. */
+/** Prefix of the `localStorage` entry of the hand-overs Quasar has not recorded yet, keyed by a hash of the checkout token. */
 const HAND_OVERS_KEY = 'quasar-sdk:checkoutHandOvers:';
 
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+  0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+  0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+  0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+  0xc67178f2,
+];
+
+/** Synchronous FIPS 180-4 SHA-256 over UTF-8 bytes so storage keys are derived before requests leave in any runtime. */
+function sha256Hex(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+  const w = new Int32Array(64);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getInt32(offset + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+      const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+    for (let i = 0; i < 64; i++) {
+      const s1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + s1 + ch + SHA256_K[i] + w[i]) | 0;
+      const s0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (s0 + maj) | 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + t1) | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) | 0;
+    }
+    h0 = (h0 + a) | 0;
+    h1 = (h1 + b) | 0;
+    h2 = (h2 + c) | 0;
+    h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0;
+    h5 = (h5 + f) | 0;
+    h6 = (h6 + g) | 0;
+    h7 = (h7 + h) | 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((word) => (word >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 /**
- * How long a hand-over stays kept for the next {@link CheckoutState.load}: Quasar takes a transaction whenever it comes,
+ * Derives the `localStorage` key for a checkout's pending hand-overs from a truncated domain-separated SHA-256 hash of
+ * the token so enumerating browser storage never exposes the raw checkout capability token.
+ *
+ * @param token - The checkout token.
+ * @returns The deterministic storage key (`quasar-sdk:checkoutHandOvers:<32 hex chars>`).
+ */
+export function checkoutHandOverKey(token: string): string {
+  return `${HAND_OVERS_KEY}${sha256Hex(`${HAND_OVERS_KEY}${token}`).slice(0, 32)}`;
+}
+
+/**
+ * How long a hand-over stays kept for the next {@link CheckoutState.load}: Quasar records a transaction whenever it comes,
  * but the browser keeps nothing for good of a checkout never opened again.
  */
 const HAND_OVER_KEPT_MS = 30 * 24 * 60 * 60_000;
 
-/** A hand-over kept in the browser until Quasar takes or refuses it ({@link CheckoutStoreOptions.handOverStorage}). */
+/** A hand-over kept in the browser until Quasar has recorded or refused it ({@link CheckoutStoreOptions.handOverStorage}). */
 interface KeptHandOver {
   txKey: string;
   from?: string;
   connectorType?: string;
   methodId?: string;
+  replaces?: string;
   at: number;
 }
 
@@ -783,13 +934,13 @@ function confirmedBy(proofs: readonly KnownProof[], payer: string): boolean {
   });
 }
 
-/** Pauses between the hand-overs of a transaction Quasar has not received yet, in milliseconds; the last repeats. */
+/** Pauses between the hand-overs of a transaction Quasar has not recorded yet, in milliseconds; the last repeats. */
 const SUBMIT_RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000];
 
 /** How long the store retries handing over a transaction the wallet sent. */
 const SUBMIT_RETRY_FOR_MS = 60 * 60_000;
 
-/** Payments refusals that do not refuse the transaction: Quasar may take it on a later hand-over. */
+/** Payments refusals that do not refuse the transaction: Quasar may record it on a later hand-over. */
 const RETRYABLE_REFUSALS: ReadonlySet<string> = new Set(['too_many_pending']);
 
 /** Whether `/submit` refused the transaction because Quasar tracks it for another invoice of the app. */
@@ -799,9 +950,20 @@ const takenElsewhere = (error: unknown) => error instanceof QuasarSDKError && er
 /** Whether a failed hand-over got no answer about the transaction (the network, a busy or failing server). */
 function retryable(error: unknown): boolean {
   if (!(error instanceof QuasarSDKError)) return true;
-  if (error.code && RETRYABLE_REFUSALS.has(error.code)) return true;
+  // Every refusal of Quasar names its code. A bare 404 or 403 is of a proxy before it, which answers by itself while the
+  // engine restarts: taken for a refusal, it dropped the hash of a payment that had left the wallet
+  if (!error.code || RETRYABLE_REFUSALS.has(error.code)) return true;
   const { status } = error;
   return status === undefined || status === 408 || status === 429 || status >= 500;
+}
+
+/**
+ * Whether a failed request leaves open what the server did with it: it gave no answer, or failed by itself. A refusal,
+ * a limit of requests among them, says that it did nothing.
+ */
+function leftOpen(error: unknown): boolean {
+  const status = error instanceof QuasarSDKError ? error.status : undefined;
+  return status === undefined || status === 408 || status >= 500;
 }
 
 /** A payment key as Quasar lists it: EVM hashes in lower case, Solana signatures as they are. */
@@ -849,7 +1011,17 @@ function rejectionsOf(signals: Pick<CheckoutStatusEvent, 'rejectedTxKeys' | 'rej
 
 /** What the check of a quote's payee reads: a quote equal in all of it gets the same verdict. */
 const payeeKeyOf = (quote: CheckoutQuote) =>
-  JSON.stringify([quote.instructions, quote.gasless ?? null, quote.payee === undefined ? 'legacy' : quote.payee]);
+  JSON.stringify([
+    quote.payer ?? null,
+    quote.amountToSend ?? null,
+    quote.decimals ?? null,
+    quote.symbol ?? null,
+    quote.instructions,
+    quote.gasless ?? null,
+    quote.payee === undefined ? 'legacy' : quote.payee,
+    // Include invoiceAddress so adding or changing a stealth-address proof always triggers re-verification
+    quote.invoiceAddress === undefined ? 'legacy' : quote.invoiceAddress,
+  ]);
 
 /** Whether a locked quote can still be paid. */
 const quoteValid = (quote: CheckoutQuote | null, now: number): quote is CheckoutQuote =>
@@ -1041,7 +1213,7 @@ function unconfirmedError(reason?: string, rechecked = false): CheckoutError {
   };
 }
 
-/** The error while the store hands over again a transaction Quasar has not received ({@link CheckoutState.submit}). */
+/** The error while the store hands over again a transaction Quasar has not recorded ({@link CheckoutState.submit}). */
 const retryingError = (): CheckoutError => ({
   code: 'payment_unconfirmed',
   message:
@@ -1060,7 +1232,7 @@ const invoiceFullError = (): CheckoutError => ({
 const submitFailedError = (): CheckoutError => ({
   code: 'payment_unconfirmed',
   message:
-    'Quasar did not receive the payment. If it left your wallet, contact the merchant with the transaction hash.',
+    'Quasar has no record of this payment. If it left your wallet, contact the merchant with the transaction hash.',
   reason: 'submit_failed',
 });
 
@@ -1170,13 +1342,16 @@ const statusOfView = (view: CheckoutView): CheckoutStatusEvent => ({
   paymentCountsUntil: view.invoice.paymentCountsUntil,
   unresolvedPayments: view.invoice.unresolvedPayments,
   onTimeTxKeys: view.invoice.onTimeTxKeys,
+  // Polling reads must forward unverified arrivals so the buyer is warned not to pay twice
+  unverifiedArrivals: view.invoice.unverifiedArrivals,
 });
 
 function errorOf(error: unknown): CheckoutError {
   if (error instanceof QuasarSDKError) {
     const { reason, originWallet } = error.details ?? {};
     return {
-      code: error.code ?? 'request_failed',
+      // A proxy before Quasar counts the calls of a visitor too, and names no code: the page waits a minute all the same
+      code: error.code ?? (error.status === 429 ? 'rate_limited' : 'request_failed'),
       message: error.message,
       status: error.status,
       issues: error.issues,
@@ -1200,32 +1375,37 @@ function errorOf(error: unknown): CheckoutError {
  * the invoice reaches a final state or `destroy` is called (an invoice that expired or was cancelled while a payment
  * confirms is followed on, for a limited time, until that payment ends it as `paid` or `needs_review`), and a `GET` of the
  * checkout when an event brings an outcome. `needs_review` is not final: the store follows the invoice until the merchant
- * accepts or returns the payment. A hand-over Quasar has not taken yet is kept in the browser's `localStorage`
- * under `quasar-sdk:checkoutHandOvers:<token>` ({@link CheckoutStoreOptions.handOverStorage}) until Quasar takes or
- * refuses it, for 30 days at most; nothing else is stored in the browser.
+ * accepts or returns the payment. A hand-over Quasar has not recorded yet is kept in the browser's `localStorage`
+ * under `quasar-sdk:checkoutHandOvers:<hash>` ({@link checkoutHandOverKey}, {@link CheckoutStoreOptions.handOverStorage})
+ * until Quasar has recorded or refused it, for 30 days at most; nothing else is stored in the browser.
  *
  * @param options - The checkout token and optional overrides.
  * @returns The store; call `load()` first.
  *
  * @example
  * ```ts
- * import { createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
+ * import { checkQuotePayee, createCheckoutStore } from '@tuwaio/quasar-sdk/checkout';
  *
- * const checkout = createCheckoutStore({ token });
+ * // `verify` checks the signature of the payout record: the chain adapters of `@tuwaio/nova-payments` have one
+ * const checkout = createCheckoutStore({ token, payee: { verify } });
  * await checkout.getState().load();
  * checkout.getState().selectMethod(checkout.getState().checkout!.methods[0].id);
  * checkout.getState().setPayer(`eip155:8453:${address}`);
- * // An EVM payment the wallet sends: the wallet confirms the invoice first, with a free signature
- * if (checkout.getState().payerProof === 'required') {
+ * // An EVM payment the wallet sends and pays the gas of: the wallet confirms the invoice first, with a free signature
+ * // (`unless_relayed`: only a payment through the gasless relay needs none)
+ * if (['required', 'unless_relayed'].includes(checkout.getState().payerProof)) {
  *   await checkout.getState().confirmPayer((message) => walletClient.signMessage({ account: address, message }));
  * }
  * const quote = await checkout.getState().requestQuote();
- * // Send quote.instructions with the wallet, then:
- * await checkout.getState().submit({ txKey: hash });
+ * // Pay only an address that passed the check of the payee ({@link checkQuotePayee}, {@link CheckoutState.payeeCheck})
+ * if (quote && (await checkQuotePayee(quote, { verify })).status === 'verified') {
+ *   const hash = await send(quote.instructions); // with the wallet
+ *   await checkout.getState().submit({ txKey: hash, from: `eip155:8453:${address}` });
+ * }
  * ```
  */
 export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStore {
-  const api = options.api ?? checkoutApi(options.token, options.baseUrl ?? BASE_API_URL);
+  const api = options.api ?? checkoutApi(options.token, options.baseUrl);
   const pollMs = options.pollMs ?? 5_000;
   const EventSourceClass =
     options.EventSource === undefined
@@ -1261,7 +1441,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
   /** Whether the last `expired` event said a payment is on its way: Quasar then keeps the stream open. */
   let streamFollows = false;
   /**
-   * The next hand-over of each transaction Quasar has not received yet, by `txKey` ({@link CheckoutState.submit}): a
+   * The next hand-over of each transaction Quasar has not recorded yet, by `txKey` ({@link CheckoutState.submit}): a
    * payment made after it never stops it, the wallet sent both.
    */
   const submitRetries = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1276,6 +1456,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
    * prompt the buyer closed may never answer), whose late answer only records the wallet's proof.
    */
   let proofAttempt = 0;
+  /** Monotonic counters so stale async quote or load completions never overwrite newer state. */
+  let quoteAttempt = 0;
+  let loadAttempt = 0;
   /** The wallet the latest attempt asks to sign, while it is under way; `null` otherwise. */
   let signingPayer: string | null = null;
   /** The confirmations this page got ({@link CheckoutState.confirmPayer}), on top of Quasar's `payerProofs`. */
@@ -1286,17 +1469,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
   // again in a new tab offered to pay once more while Quasar never learned of the transfer
   const handOverStorage =
     options.handOverStorage !== undefined ? options.handOverStorage : options.api ? null : browserLocalStorage();
-  const handOversKey = `${HAND_OVERS_KEY}${options.token}`;
+  const handOversKey = checkoutHandOverKey(options.token);
+  const legacyHandOversKey = `${HAND_OVERS_KEY}${options.token}`;
 
-  /**
-   * The hand-overs kept for the checkout, younger than {@link HAND_OVER_KEPT_MS}; none when the entry is missing,
-   * unreadable or malformed.
-   */
-  const keptHandOvers = (): KeptHandOver[] => {
+  const parseHandOverEntries = (raw: string | null | undefined, now: number): KeptHandOver[] => {
     try {
-      const kept: unknown = JSON.parse(handOverStorage?.getItem(handOversKey) ?? '[]');
+      const kept: unknown = JSON.parse(raw ?? '[]');
       if (!Array.isArray(kept)) return [];
-      const now = Date.now();
       return kept.filter(
         (entry): entry is KeptHandOver =>
           typeof entry === 'object' &&
@@ -1309,16 +1488,51 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
       return [];
     }
   };
+
+  /**
+   * The hand-overs kept for the checkout, younger than {@link HAND_OVER_KEPT_MS}; none when the entry is missing,
+   * unreadable or malformed. Migrates and removes any legacy raw-token key so the raw capability token does not linger.
+   */
+  const keptHandOvers = (): KeptHandOver[] => {
+    try {
+      const now = Date.now();
+      const current = parseHandOverEntries(handOverStorage?.getItem(handOversKey), now);
+      if (!handOverStorage || legacyHandOversKey === handOversKey) return current;
+      const legacyRaw = handOverStorage.getItem(legacyHandOversKey);
+      if (legacyRaw === null) return current;
+      const legacy = parseHandOverEntries(legacyRaw, now);
+      const merged = [...current];
+      for (const entry of legacy) {
+        if (!merged.some((item) => item.txKey.toLowerCase() === entry.txKey.toLowerCase())) merged.push(entry);
+      }
+      try {
+        if (merged.length > 0) handOverStorage.setItem(handOversKey, JSON.stringify(merged));
+        handOverStorage.removeItem(legacyHandOversKey);
+      } catch {
+        // Best-effort cleanup when storage is read-only or full
+      }
+      return merged;
+    } catch {
+      return [];
+    }
+  };
   const keepHandOvers = (entries: KeptHandOver[]) => {
     try {
       if (entries.length > 0) handOverStorage?.setItem(handOversKey, JSON.stringify(entries));
       else handOverStorage?.removeItem(handOversKey);
+      if (legacyHandOversKey !== handOversKey) handOverStorage?.removeItem(legacyHandOversKey);
     } catch {
       // A full or blocked storage: the hand-over is retried while the page lives
     }
   };
-  /** Keeps a hand-over until Quasar takes or refuses it: the transaction, its sender and connector, when first kept. */
-  const keepHandOver = (params: { txKey: string; from?: string; connectorType?: string; methodId?: string }) => {
+  /** Keeps a hand-over until Quasar has recorded or refused it: the transaction, its sender and connector, when first kept. */
+  const keepHandOver = (params: {
+    txKey: string;
+    from?: string;
+    connectorType?: string;
+    methodId?: string;
+    replaces?: string;
+  }) => {
     if (!handOverStorage) return;
     const kept = keptHandOvers();
     const before = kept.find(({ txKey }) => txKey === params.txKey);
@@ -1329,6 +1543,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         ...(params.from ? { from: params.from } : {}),
         ...(params.connectorType ? { connectorType: params.connectorType } : {}),
         ...(params.methodId ? { methodId: params.methodId } : {}),
+        ...(params.replaces ? { replaces: params.replaces } : {}),
         at: before?.at ?? Date.now(),
       },
     ]);
@@ -1411,6 +1626,17 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
       update({ error: refusal, phase: PHASE_OF_REFUSAL[refusal.code] ?? fallback });
     };
 
+    /**
+     * The checkout as Quasar gives it now, kept as the page's own, after a refusal that says the page asks the buyer by
+     * an old copy of it ({@link ASKED_BY_AN_OLD_COPY}); `null` after any other, or while it cannot be read.
+     */
+    const askedNow = async (error: unknown) => {
+      if (!ASKED_BY_AN_OLD_COPY.has(errorOf(error).code)) return null;
+      const view = await api.view().catch(() => null);
+      if (view) update({ checkout: view });
+      return view;
+    };
+
     const stopLate = () => {
       if (lateTimer) clearTimeout(lateTimer);
       lateTimer = null;
@@ -1468,16 +1694,22 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         : { phase: 'selectMethod', quote: null };
     };
 
+    /**
+     * Shows the details of the invoice as a read brought them. The buyer's quote stays as the actions left it; on an
+     * underpaid invoice what is left, and the method that paid, are Quasar's.
+     */
+    const showRead = (view: CheckoutView) => {
+      const rest = view.invoice.status === 'underpaid' && view.quote;
+      update({ checkout: view, ...(rest ? { quote: rest, methodId: rest.methodId } : {}) });
+    };
+
     /** Reads the checkout again for the details of an outcome; a failed read leaves the state the event set. */
     const refreshView = () =>
       api
         .view()
         .then((view) => {
-          if (destroyed) return;
-          // The details only: the phase follows the events, and the buyer's quote stays as the actions left it. On an
-          // underpaid invoice what is left, and the method that paid, are Quasar's
-          const rest = view.invoice.status === 'underpaid' && view.quote;
-          update({ checkout: view, ...(rest ? { quote: rest, methodId: rest.methodId } : {}) });
+          // The details only: the phase follows the events
+          if (!destroyed) showRead(view);
         })
         .catch(() => {
           // The outcome stands; its details come with the next load
@@ -1524,10 +1756,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           .view()
           .then((view) => {
             if (destroyed || poll !== timer) return;
-            // As after a stream event: the buyer's quote stays as the actions left it, and on an underpaid invoice what
-            // is left, and the method that paid, are Quasar's
-            const rest = view.invoice.status === 'underpaid' && view.quote;
-            update({ checkout: view, ...(rest ? { quote: rest, methodId: rest.methodId } : {}) });
+            showRead(view);
             onStatus(statusOfView(view), view, startedAt === handOvers);
             priceLockedElsewhere(view.quote);
           })
@@ -1701,7 +1930,14 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           phase: PAYABLE.has(event.status) ? 'unconfirmed' : phaseOfStatus(event.status),
         });
       } else if (event.status === 'open') {
-        if (phase === 'loading') partial.phase = 'selectMethod';
+        // The merchant said that the coin held for the invoice, or seen at its address, is no payment: it is paid as before
+        const lifted =
+          phase === UNDER_REVIEW ||
+          (get().error?.reason === PAYMENT_UNVERIFIED &&
+            event.unverifiedArrivals !== undefined &&
+            !unverifiedOf(event));
+        if (lifted) Object.assign(partial, { error: null }, retryPhase('open'));
+        else if (phase === 'loading') partial.phase = 'selectMethod';
       } else if (
         !restStands ||
         !KEEPS_REST.has(phase) ||
@@ -1794,7 +2030,8 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           startPolling();
         }
       }
-      if (!view && event.status !== previous && OUTCOMES.has(event.status)) void refreshView();
+      const newOutcome = event.status !== previous && (OUTCOMES.has(event.status) || previous === UNDER_REVIEW);
+      if (!view && newOutcome) void refreshView();
       // The event carries the identity of the price Quasar keeps: another one is worth one read
       const shown = get().quote;
       if (
@@ -1835,6 +2072,8 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             .view()
             .then((view) => {
               if (destroyed) return;
+              // With its details: the phase alone said "cancelled, nothing was charged" of an invoice the merchant corrected
+              showRead(view);
               onStatus(statusOfView(view), view);
             })
             .catch(() => {
@@ -1904,7 +2143,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         void api
           .view()
           .then((view) => {
-            if (!destroyed) onStatus(statusOfView(view), view);
+            if (destroyed) return;
+            showRead(view);
+            onStatus(statusOfView(view), view);
           })
           .catch(() => {
             // The outcome stands
@@ -1941,7 +2182,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
      * `before` is the phase a refusal goes back to.
      */
     const sendHandOver = async (
-      params: { txKey: string; from?: string; connectorType?: string; methodId?: string },
+      params: { txKey: string; from?: string; connectorType?: string; methodId?: string; replaces?: string },
       before: CheckoutPhase,
     ): Promise<boolean> => {
       const body = {
@@ -1949,12 +2190,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         ...(params.from ? { from: params.from } : {}),
         ...(params.connectorType ? { connectorType: params.connectorType } : {}),
         ...(params.methodId ? { methodId: params.methodId } : {}),
+        ...(params.replaces ? { replaces: params.replaces } : {}),
       };
       // Kept in the tab first: a page closed before Quasar answers hands it over on the next load
       keepHandOver(body);
       // An invoice already settled keeps its outcome on the page: Quasar records the transaction for the merchant
       const quiet = () => SETTLED.has(get().invoiceStatus ?? '');
-      // An expired or cancelled one keeps it too, and follows the payment once Quasar takes it
+      // An expired or cancelled one keeps it too, and follows the payment once Quasar records it
       const closed = () => CLOSED.has(get().invoiceStatus ?? '');
       // The invoice took all the transactions it follows, and the wallet has sent this one: it may have paid, so no second
       // payment. Quasar keeps its hash for the merchant, and the buyer contacts the merchant. Kept in the tab: Quasar does not
@@ -1983,9 +2225,17 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
         }, pause);
         submitRetries.set(body.txKey, timer);
       };
-      // A hash named on the unconfirmed page changes nothing there until Quasar takes it: the page says what it says about the
+      // A hash named on the unconfirmed page changes nothing there until Quasar has recorded it: the page says what it says about the
       // payment, and the form that named it stays to show a refusal
       const named = before === 'unconfirmed';
+      /**
+       * Whether Quasar refused the hand-over without a word about the transaction. A hash the buyer typed there is no sent
+       * payment: refused for want of its sender, it is not kept.
+       */
+      const saysNothingOfIt = (error: unknown) => {
+        const code = error instanceof QuasarSDKError ? (error.code ?? '') : '';
+        return NOT_ABOUT_THE_TRANSACTION.has(code) || (!named && MORE_THAN_THE_HASH.has(code));
+      };
       if (!quiet() && !closed() && !named) update({ phase: 'submitting', error: null });
       // The same transaction handed over again: this hand-over replaces its retries
       clearTimeout(submitRetries.get(body.txKey));
@@ -2006,7 +2256,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           refusedForGood(body.txKey);
           return false;
         }
-        if (error instanceof QuasarSDKError && NOT_ABOUT_THE_TRANSACTION.has(error.code ?? '')) {
+        if (saysNothingOfIt(error)) {
           // Kept for the next load: it says nothing of the money that left the wallet, so no second payment
           if (!quiet()) {
             update({
@@ -2025,7 +2275,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           else if (!quiet()) fail(error, before === 'submitting' ? 'awaitingPayment' : before);
           return false;
         }
-        // The wallet sent the transaction and Quasar has not received it: never offer to pay again meanwhile
+        // The wallet sent the transaction and Quasar has not recorded it: never offer to pay again meanwhile
         if (!quiet()) {
           update({
             txKey: body.txKey,
@@ -2058,7 +2308,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
               .catch((again: unknown) => {
                 if (destroyed) return;
                 if (retryable(again)) return retry(attempt + 1);
-                if (again instanceof QuasarSDKError && NOT_ABOUT_THE_TRANSACTION.has(again.code ?? '')) {
+                if (saysNothingOfIt(again)) {
                   if (waiting()) update({ error: submitFailedError() });
                   return;
                 }
@@ -2101,9 +2351,9 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
     };
 
     /**
-     * Hands over again, oldest first, the transactions kept for the checkout that Quasar has not taken (the page closed
-     * or reloaded before it answered, in this tab or another); the ones Quasar lists already (rejected, or among the
-     * payments sent in time) are forgotten, and so are the ones kept too long ({@link HAND_OVER_KEPT_MS}).
+     * Hands over again, oldest first, the transactions kept for the checkout that Quasar has not recorded (the page
+     * closed or reloaded before it answered, in this tab or another); the ones Quasar lists already (rejected, or among
+     * the payments sent in time) are forgotten, and so are the ones kept too long ({@link HAND_OVER_KEPT_MS}).
      */
     const resendKept = (view: CheckoutView) => {
       const kept = keptHandOvers();
@@ -2148,9 +2398,12 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
       logoUrl: null,
 
       load: async () => {
+        const attempt = ++loadAttempt;
         update({ phase: 'loading', error: null });
         try {
           const view = await api.view();
+          // Drop stale or post-destroy reads before committing state or starting late tracking / polling
+          if (destroyed || attempt !== loadAttempt) return;
           const { invoice } = view;
           const rejections = rejectionsOf(invoice);
           if (rejections) knownRejected = rejections.flatMap(({ keys }) => keys);
@@ -2206,6 +2459,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             invoiceStatus: invoice.status,
             locale: invoice.locale,
             quote: view.quote,
+            clockSkewMs: clockSkewOf(view.quote?.answeredAt) ?? get().clockSkewMs,
             methodId: view.quote?.methodId ?? get().methodId,
             payer: view.quote?.payer ?? get().payer,
             invoicePaymentOnTheWay: (invoice.pendingPayments ?? 0) > 0,
@@ -2218,6 +2472,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           watch();
           resendKept(view);
         } catch (error) {
+          if (destroyed || attempt !== loadAttempt) return;
           update({ phase: 'error', error: errorOf(error) });
         }
       },
@@ -2291,6 +2546,7 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           });
           return null;
         }
+        const attempt = ++quoteAttempt;
         update({ phase: 'quoting', error: null });
         const settledMeanwhile = () => {
           const status = get().invoiceStatus;
@@ -2302,24 +2558,33 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (status) update({ phase: phaseOfStatus(status), error: null });
           return null;
         };
+        // The buyer changed wallets or the method meanwhile: the answer is about the last ones, whose page is gone. The page
+        // goes back to the choice, as nothing else would take it out of 'quoting'
+        const choiceChanged = () => {
+          if (get().payer === payer && get().methodId === methodId) return false;
+          if (get().phase === 'quoting') update({ phase: rest ? 'underpaid' : 'selectMethod' });
+          return true;
+        };
         try {
           const quote = await api.quote({
             methodId,
             ...(payer ? { payer } : {}),
             ...(checkout?.consent && consentGiven && !rest ? { consentGiven: true } : {}),
           });
+          if (destroyed || attempt !== quoteAttempt) return null;
           // The invoice settled meanwhile: its outcome stands, and nothing follows it any more
           if (settledMeanwhile()) return outcomeStands();
-          // The buyer changed wallets or the method meanwhile: this price is locked for the last ones, whose page is gone
-          if (get().payer !== payer || get().methodId !== methodId) {
-            update({ phase: rest ? 'underpaid' : 'selectMethod' });
-            return null;
-          }
-          const skew = Date.now() - Date.parse(quote.lockedAt ?? '');
+          if (choiceChanged()) return null;
+          // Only advance from 'quoting': concurrent SSE/poll or submission transitions (such as 'unconfirmed',
+          // 'confirming', 'paid', or 'underpaid') must not be clobbered by a late quote response.
+          if (get().phase !== 'quoting') return null;
+          // An engine that does not say when it answered has just locked a first price. The rest of an underpaid invoice
+          // keeps the time of its first price: its age is no skew, and would make every countdown that much longer
+          const answeredAt = quote.answeredAt ?? (rest ? null : quote.lockedAt);
           update({
             quote,
             phase: get().invoicePaymentOnTheWay ? 'confirming' : 'awaitingPayment',
-            clockSkewMs: Number.isFinite(skew) && Math.abs(skew) > CLOCK_SKEW_IGNORED_MS ? skew : 0,
+            clockSkewMs: clockSkewOf(answeredAt) ?? get().clockSkewMs,
           });
           return quote;
         } catch (error) {
@@ -2327,10 +2592,18 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           if (error instanceof QuasarSDKError && error.code === 'payer_proof_required' && payer) {
             proofDemanded.add(payer);
           }
+          if (destroyed || attempt !== quoteAttempt) return null;
           if (settledMeanwhile()) return outcomeStands();
+          if (choiceChanged()) return null;
           const refusal = errorOf(error);
           // Quasar follows a payment of the invoice this page did not hand over: so does the page, and it says how it ended
           if (refusal.code === 'payment_on_its_way') adopt();
+          await askedNow(error);
+          // The same questions again: the invoice may have settled, and the buyer chosen another way, during that read
+          if (destroyed || attempt !== quoteAttempt) return null;
+          if (settledMeanwhile()) return outcomeStands();
+          if (choiceChanged()) return null;
+          if (get().phase !== 'quoting') return null;
           // The rest has no methods to go back to, and its outcome says why, what the payment step has no text for
           if (rest && !LEAVES_REST.has(refusal.code)) update({ error: refusal, phase: 'underpaid' });
           else fail(error, phase === 'quoting' ? 'selectMethod' : phase);
@@ -2384,6 +2657,11 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             end({ payer: request.payer, chainId: request.chainId });
             return true;
           }
+          // Never open a wallet signature prompt after destroy, replacement, or switching away from this payer
+          if (destroyed || attempt !== proofAttempt || get().payer !== payer) {
+            end(null);
+            return false;
+          }
           let signature: string;
           try {
             signature = await sign(request.message, request);
@@ -2415,6 +2693,13 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           update({ checkout: view, phase: phaseOfView(view, Date.now()) });
           return true;
         } catch (error) {
+          // Quasar asks for the details no more: the answer to them was lost on its way, another page of the link sent
+          // them, or the merchant turned the question off. Nothing the buyer could type would be taken: the page goes on
+          const asked = await askedNow(error);
+          if (asked && !asked.buyer.required) {
+            update({ phase: phaseOfView(asked, Date.now()) });
+            return true;
+          }
           fail(error, get().phase);
           return false;
         }
@@ -2444,7 +2729,8 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
           handOver([relayed.userOpHash, relayed.txHash], relayed.txHash ?? null);
           return true;
         } catch (error) {
-          fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
+          // Quasar may have sent the transfer before its answer was lost: the buyer checks before paying again
+          fail(error, leftOpen(error) ? 'unconfirmed' : phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
       },
@@ -2462,15 +2748,24 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
             update({ phase });
             return get().relay(signature);
           }
-          fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
+          // Quasar was only asked to allow the call: nothing left the page, whatever became of the answer, and asked again
+          // Quasar answers the same call. So the page goes back to the payment, unless an event took it further meanwhile:
+          // what that event said (the invoice is paid, coin reached its address) is why nothing is to be paid now
+          if (get().phase === 'submitting') fail(error, phase === 'submitting' ? 'awaitingPayment' : phase);
           return false;
         }
         let userOpHash: string;
         try {
           userOpHash = await send(authorized);
         } catch (error) {
-          // Nothing left the page: the buyer may try again, and Quasar answers the same call
-          update({ phase });
+          // Never roll back a settled, closed, or concurrently transitioned phase if something moved out of 'submitting'
+          const status = get().invoiceStatus;
+          if (status && (SETTLED.has(status) || CLOSED.has(status))) {
+            if (UNDER_WAY.has(get().phase)) update({ phase: phaseOfStatus(status) });
+          } else if (get().phase === 'submitting') {
+            // Nothing left the page: the buyer may try again, and Quasar answers the same call
+            update({ phase: phase === 'submitting' ? 'awaitingPayment' : phase });
+          }
           throw error;
         }
         handOver([userOpHash], null);
@@ -2512,10 +2807,18 @@ export function createCheckoutStore(options: CheckoutStoreOptions): CheckoutStor
     }
     checkedKey = key;
     store.setState({ payeeCheck: { quote, status: 'checking' } });
-    void checkQuotePayee(quote, options.payee).then((result) => {
-      if (destroyed || checkedKey !== key || !checkedQuote) return;
-      store.setState({ payeeCheck: { quote: checkedQuote, ...result } });
-    });
+    void checkQuotePayee(quote, options.payee).then(
+      (result) => {
+        if (destroyed || checkedKey !== key || !checkedQuote) return;
+        store.setState({ payeeCheck: { quote: checkedQuote, ...result } });
+      },
+      () => {
+        // Fail closed on unexpected verification errors so the checkout never stalls in 'checking' or leaks an
+        // unhandled rejection.
+        if (destroyed || checkedKey !== key || !checkedQuote) return;
+        store.setState({ payeeCheck: { quote: checkedQuote, status: 'refused', reason: 'payee_unverified' } });
+      },
+    );
   };
   store.subscribe((state) => {
     if (state.quote !== checkedQuote) checkPayee(state.quote);

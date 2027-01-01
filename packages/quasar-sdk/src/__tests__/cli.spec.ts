@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildListenRequest, DEFAULT_FORWARD_URL, handleSseMessage, parseArgs, parseEnvFile } from '../cli';
+import {
+  buildListenRequest,
+  DEFAULT_FORWARD_URL,
+  handleSseMessage,
+  parseArgs,
+  parseEnvFile,
+  resolveListenSecret,
+  sanitizeForTerminal,
+} from '../cli';
 
 describe('Quasar CLI - Webhook Local Dev Relay', () => {
   beforeEach(() => {
@@ -90,6 +98,7 @@ EMPTY_LINE=
         'Cache-Control': 'no-cache',
         'x-webhook-secret': 'whsec_abc+/=',
       });
+      expect(init.redirect).toBe('error');
     });
   });
 
@@ -139,6 +148,7 @@ EMPTY_LINE=
             txKey: '0xabc',
             status: 'Success',
           }),
+          signal: expect.any(AbortSignal),
         }),
       );
     });
@@ -161,6 +171,69 @@ EMPTY_LINE=
       ).resolves.not.toThrow();
 
       expect(mockFetch).toHaveBeenCalled();
+    });
+
+    it('returns revoked and stops without forwarding when the relay sends a revoked event', async () => {
+      const mockFetch = vi.fn();
+      globalThis.fetch = mockFetch;
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const result = await handleSseMessage('revoked', JSON.stringify({ endpointId: 'ep_1' }), DEFAULT_FORWARD_URL);
+
+      expect(result).toBe('revoked');
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('revoked'));
+    });
+
+    it('strips ANSI escape sequences and control characters before writing untrusted event data to the terminal', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      globalThis.fetch = mockFetch;
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const rawPayload = JSON.stringify({
+        deliveryId: 'del_ansi',
+        event: '\x1b[31mspoofed\x1b[0m\r\nFAKE',
+        timestamp: 1720000000,
+        data: { ok: true },
+        signature: 'sig',
+      });
+
+      await handleSseMessage('payload', rawPayload, 'http://localhost:3000/\x1b]0;evil\x07hook');
+
+      const logged = String(logSpy.mock.calls[0]?.[0] ?? '');
+      expect(logged).toContain('spoofedFAKE');
+      expect(logged).not.toContain('\x1b]0;evil');
+      expect(logged).not.toContain('\r');
+      expect(logged).not.toContain('\n');
+      expect(sanitizeForTerminal('\x1b[31mhi\x1b[0m\t\r\n\x07')).toBe('hi');
+    });
+  });
+
+  describe('resolveListenSecret', () => {
+    // A developer names another endpoint on the command line than the one of the project's file: the relay listened to
+    // the endpoint of the file and forwarded its events, and said nothing of it
+    it('takes the secret of the command line before the environment, and the environment before the file', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const everywhere = { cliSecret: 'whsec_cli', processEnvSecret: 'whsec_env', fileEnvSecret: 'whsec_file' };
+
+      expect(resolveListenSecret(everywhere)).toBe('whsec_cli');
+      expect(resolveListenSecret({ ...everywhere, cliSecret: undefined })).toBe('whsec_env');
+      expect(resolveListenSecret({ fileEnvSecret: 'whsec_file' })).toBe('whsec_file');
+      expect(resolveListenSecret({})).toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns of a secret on the command line, and says when it replaces the one of the environment', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const said = () => String(warnSpy.mock.calls.at(-1)?.[0]);
+
+      resolveListenSecret({ cliSecret: 'whsec_cli' });
+      expect(said()).toContain('process listings');
+      expect(said()).not.toContain('instead of');
+
+      resolveListenSecret({ cliSecret: 'whsec_cli', fileEnvSecret: 'whsec_file' });
+      expect(said()).toContain('instead of');
+      expect(said()).not.toContain('whsec_');
     });
   });
 });

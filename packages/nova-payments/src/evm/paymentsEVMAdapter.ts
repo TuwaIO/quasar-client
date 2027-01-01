@@ -1,6 +1,6 @@
-import { delay, OrbitAdapter, toEvmChainId } from '@tuwaio/orbit-core';
+import { delay, errorChain, OrbitAdapter, toEvmChainId } from '@tuwaio/orbit-core';
 import { type EvmTransaction, TransactionTracker } from '@tuwaio/pulsar-core';
-import { metaAddressRecordText, type PaymentInstructions, payoutRecordText } from '@tuwaio/quasar-sdk/checkout';
+import { isValidTransferAuthorization, type PaymentInstructions, payoutRecordText } from '@tuwaio/quasar-sdk/checkout';
 import {
   type Config,
   estimateFeesPerGas,
@@ -10,6 +10,8 @@ import {
   getConnection,
   getConnectorClient,
   getPublicClient,
+  getTransaction,
+  getTransactionReceipt,
   readContract,
   sendCalls,
   sendTransaction,
@@ -21,21 +23,28 @@ import {
 } from '@wagmi/core';
 import {
   type Address,
+  decodeFunctionData,
   encodeFunctionData,
   erc20Abi,
   type Hex,
   hexToBigInt,
   http,
-  isAddress,
   isAddressEqual,
+  isHash,
   isHex,
   recoverMessageAddress,
 } from 'viem';
-import { createBundlerClient, createPaymasterClient, toSimple7702SmartAccount } from 'viem/account-abstraction';
+import {
+  createBundlerClient,
+  createPaymasterClient,
+  formatUserOperationRequest,
+  getUserOperationHash,
+  toSimple7702SmartAccount,
+} from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 import type { PaymentsAdapter } from '../adapters/types';
-import { invoiceAddressFrom } from '../utils/invoiceAddress';
+import { holdsInvoiceAddress } from '../utils/invoiceAddress';
 import { PaymentWalletError, walletErrorKind } from '../utils/walletErrors';
 
 /** How long a sponsored payment may take to be included, in milliseconds. */
@@ -99,6 +108,29 @@ async function gasLimit(
 }
 
 /**
+ * Whether a transaction is a transfer of the payment as a buyer's wallet sends it: the coin to the recipient, or the
+ * token's `transfer` to it. The amount is not compared, as the price may have changed since. A relay moves the token
+ * with another call (`transferWithAuthorization`, `transferFrom`) and a bundler's transaction goes to the EntryPoint:
+ * neither is one, and its gas is not the wallet's.
+ */
+function isTransferOf(
+  tx: { to: Address | null; value: bigint; input: Hex },
+  instructions: Extract<PaymentInstructions, { family: 'eip155' }>,
+): boolean {
+  if (!tx.to) return false;
+  const recipient = instructions.to as Address;
+  if (instructions.token === 'native') return tx.value > 0n && isAddressEqual(tx.to, recipient);
+  if (!isAddressEqual(tx.to, instructions.token as Address)) return false;
+  try {
+    const call = decodeFunctionData({ abi: erc20Abi, data: tx.input });
+    return call.functionName === 'transfer' && isAddressEqual(call.args[0], recipient);
+  } catch {
+    // Not a call of an ERC-20 function
+    return false;
+  }
+}
+
+/**
  * Whether the wallet behind a WalletConnect session is a Safe. Safe{Wallet} connects with the connector `walletConnect`
  * too, and then only the peer's name tells it apart. `SafePal` is another wallet that sends its own transactions, so the
  * name must be the whole word. A session that cannot be read says nothing about the wallet, which may pay.
@@ -115,6 +147,32 @@ async function isSafeThroughWalletConnect(connector: ReturnType<typeof getConnec
 
 /** How long the page waits for the bundler's price. */
 const GAS_PRICE_TIMEOUT_MS = 10_000;
+
+/**
+ * How long the page waits for a wallet to answer a network switch: the buyer may still be approving it in the wallet,
+ * and a wallet that never answers would hold the payment step for good.
+ */
+const SWITCH_TIMEOUT_MS = 60_000;
+
+/**
+ * How long the page waits for an answer to the operation it sends, in milliseconds: longer than the route itself waits
+ * for the merchant's bundler (15 seconds).
+ */
+const SEND_TIMEOUT_MS = 20_000;
+
+/** JSON-RPC `internal error`: the route did not hear from the bundler, or the bundler itself failed on the way. */
+const INTERNAL_ERROR = -32603;
+
+/**
+ * Whether what ended the sending of an operation says that nothing took it: a JSON-RPC refusal, of Quasar or of the
+ * bundler, or an HTTP 4xx, before either had it. A lost connection, a timeout, a 5xx and an internal error say nothing.
+ */
+const wasRefused = (error: unknown): boolean =>
+  [...errorChain(error)].some((item) => {
+    const { code, status } = item as { code?: unknown; status?: unknown };
+    if (typeof code === 'number') return code <= -32000 && code !== INTERNAL_ERROR;
+    return typeof status === 'number' && status >= 400 && status < 500;
+  });
 
 /** One JSON-RPC request without params to the checkout's paymaster route, which also answers the bundler's price. */
 async function routeRequest(url: string, method: string): Promise<unknown> {
@@ -141,14 +199,17 @@ async function routeRequest(url: string, method: string): Promise<unknown> {
  * one-time account: a key made in memory for the payment, delegated (EIP-7702) to `Simple7702Account` of EntryPoint 0.8,
  * whose user operation makes the one call Quasar authorized, through the checkout's paymaster route (the merchant's
  * paymaster and bundler); the key is never stored or sent. Before each of the four wallet requests, a wallet that reports
- * another network than the request's is asked to switch (wagmi would refuse the request before the wallet saw it); a
- * switch that fails is a `PaymentWalletError` of the kind `switchFailed`, a refused one stays `declined`, both with
- * `step: 'switch'`. A Safe wallet
- * is refused: it returns a Safe transaction hash, not the transaction Quasar follows. Pass it in `adapters` of
- * `NovaPaymentsProvider`.
+ * another network than the request's is asked to switch (wagmi would refuse the request before the wallet saw it), and
+ * its network is read from it again once it answers: a switch that fails, that the wallet answers and does not make, or
+ * that it does not answer within a minute is a `PaymentWalletError` of the kind `switchFailed`, a refused one stays
+ * `declined`, both with `step: 'switch'`, and the request is never made. `switchChain` switches the same way. A Safe
+ * wallet is refused: it returns a Safe transaction hash, not the transaction Quasar follows. After a payment that
+ * reverted, it tells whether its transfer ran out of the gas its wallet gave it, and the limit to set instead
+ * (`outOfGas`). Pass it in `adapters` of `NovaPaymentsProvider`.
  *
  * Side effects: RPC reads through the wagmi transports (`eth_estimateGas` before each transfer; the one-time account's
- * nonce and code); wallet prompts, including a network switch; requests to the checkout's paymaster route.
+ * nonce and code; the transaction, its receipt and an `eth_estimateGas` of a payment that reverted); wallet prompts,
+ * including a network switch; requests to the checkout's paymaster route.
  *
  * @param config - The wagmi config of the app.
  * @returns The EVM adapter.
@@ -173,10 +234,60 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     }
   };
 
-  // wagmi refuses a request bound to a network when the wallet is on another one (`ConnectorChainMismatchError`), before
-  // the wallet sees it, and the page may not know: MetaMask on a phone, through WalletConnect, stayed on another network
-  // and the buyer got an error with nothing in the wallet (owner test 2026-11-05, finding 6). So the wallet is asked to
-  // switch first, and only when the network it reports is another one: a switch to where it is would prompt for nothing
+  // A switch the wallet answered is not always a switch it made: Phantom, asked for a network turned off in its Active
+  // networks, says that it moved there, answers the switch and moves back at once, and wagmi's switch ends at the first
+  // `chainChanged` to that network. So the network is read again from the wallet after the switch, and no request goes
+  // to a wallet on another network than the request's: a confirmation would be signed there, a payment sent there. A
+  // refusal stays a refusal, of the switch and not of the request that never showed; a request already waiting stays
+  // one; anything else, and a switch the wallet never answers, is a switch that did not happen
+  const switchTo = async (chainId: number) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unanswered = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(
+          new PaymentWalletError('switchFailed', `The wallet did not answer the switch to ${chainId}`, {
+            step: 'switch',
+          }),
+        );
+      }, SWITCH_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([switchChain(config, { chainId }), unanswered]);
+    } catch (error) {
+      if (error instanceof PaymentWalletError && error.step === 'switch') throw error;
+      const kind = walletErrorKind(error);
+      if (kind === 'declined') {
+        throw new PaymentWalletError('declined', `The wallet declined the switch to ${chainId}`, {
+          cause: error,
+          step: 'switch',
+        });
+      }
+      if (kind !== 'failed' && kind !== 'switchFailed') throw error;
+      throw new PaymentWalletError('switchFailed', `The wallet did not switch to ${chainId}`, {
+        cause: error,
+        step: 'switch',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    let reported: number | undefined;
+    try {
+      reported = await getConnection(config).connector?.getChainId();
+    } catch {
+      // A wallet that does not tell its network: wagmi's own check decides
+      return;
+    }
+    if (reported !== undefined && reported !== chainId) {
+      throw new PaymentWalletError('switchFailed', `The wallet stayed on ${reported}, not ${chainId}`, {
+        step: 'switch',
+      });
+    }
+  };
+
+  // wagmi refuses a request bound to a network when the wallet is on another one (`ConnectorChainMismatchError`),
+  // before the wallet sees it, and the page may not know: MetaMask on a phone, through WalletConnect, stayed on another
+  // network and the buyer got an error with nothing in the wallet. So the wallet is asked to switch first, and only
+  // when the network it reports is another one: a switch to where it is would prompt for nothing
   const onChain = async (chainId: number) => {
     let current: number | undefined;
     try {
@@ -186,24 +297,7 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
       return;
     }
     if (current === undefined || current === chainId) return;
-    try {
-      await switchChain(config, { chainId });
-    } catch (error) {
-      // A refusal stays a refusal, of the switch and not of the request that never showed; a request already waiting
-      // stays one; anything else is a switch that did not happen
-      const kind = walletErrorKind(error);
-      if (kind === 'declined') {
-        throw new PaymentWalletError('declined', `The wallet declined the switch to ${chainId}`, {
-          cause: error,
-          step: 'switch',
-        });
-      }
-      if (kind !== 'failed') throw error;
-      throw new PaymentWalletError('switchFailed', `The wallet did not switch to ${chainId}`, {
-        cause: error,
-        step: 'switch',
-      });
-    }
+    await switchTo(chainId);
   };
 
   // A batch's transaction still reaches Quasar when it comes. A failed read says nothing about the batch: a dropped session or
@@ -251,6 +345,28 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
       return { amount: gas * price, decimals: native?.decimals ?? 18, symbol: native?.symbol ?? 'ETH' };
     },
 
+    outOfGas: async ({ instructions, txKey }) => {
+      const evm = evmInstructions(instructions);
+      if (!isHash(txKey)) return null;
+      let sent: Awaited<ReturnType<typeof getTransaction>>;
+      let receipt: Awaited<ReturnType<typeof getTransactionReceipt>>;
+      try {
+        [sent, receipt] = await Promise.all([
+          getTransaction(config, { hash: txKey, chainId: evm.chainId }),
+          getTransactionReceipt(config, { hash: txKey, chainId: evm.chainId }),
+        ]);
+      } catch {
+        // A node that does not have it, or does not answer: nothing to tell
+        return null;
+      }
+      // Out of gas, the transaction spent its whole limit; one that reverted with gas left was refused for another
+      // reason, and more gas would not help it
+      if (receipt.status !== 'reverted' || receipt.gasUsed < sent.gas || !isTransferOf(sent, evm)) return null;
+      // The limit this page asks for the transfer, from the wallet that sent it: a QR payment has no wallet on the page
+      const { gas } = await gasLimit(config, sent.from, evm);
+      return { needed: gas ?? null };
+    },
+
     canSponsorCalls: async ({ chainId, account }) => {
       try {
         const capabilities = await getCapabilities(config, {
@@ -265,7 +381,7 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     },
 
     switchChain: async (chainId) => {
-      await switchChain(config, { chainId: evmChainId(chainId) });
+      await switchTo(evmChainId(chainId));
     },
 
     sendTransfer: async ({ instructions, account }) => {
@@ -273,10 +389,10 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
       await refuseSafe();
       await onChain(evm.chainId);
       if (evm.token === 'native') {
-        // The gas limit comes from the app's RPC, not the wallet: OneKey's own limit left a payment to a merchant with an
-        // EIP-7702 delegation out of gas (owner test 2026-11-05, finding 5). A failed estimate leaves it to the wallet.
-        // A token transfer runs no code of the recipient, and its gas stays the wallet's (review 11-10: MetaMask's own
-        // margin covers a balance slot written from zero, which 25% over an earlier estimate may not)
+        // The gas limit comes from the app's RPC, not the wallet: OneKey's own limit left a payment to a merchant with
+        // an EIP-7702 delegation out of gas. A failed estimate leaves it to the wallet. A token transfer runs no code
+        // of the recipient, and its gas stays the wallet's: MetaMask's own margin covers a balance slot written from
+        // zero, which 25% over an earlier estimate may not
         const gas = await gasLimit(config, account as Address, evm);
         return sendTransaction(config, {
           account: account as Address,
@@ -298,6 +414,10 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
 
     signTransferAuthorization: async ({ typedData, account }) => {
       await refuseSafe();
+      // Reject anything other than a canonical EIP-3009 TransferWithAuthorization bound to the signing account
+      if (!isValidTransferAuthorization(typedData, { from: account })) {
+        throw new PaymentWalletError('unsupported', 'The gasless authorization is not valid');
+      }
       // The wallet must be on the chain of the token's domain; the typed data is signed exactly as Quasar issued it
       const chainId = Number(typedData.domain.chainId);
       await onChain(chainId);
@@ -333,19 +453,7 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
       return verifyMessage(config, { address, message, signature, chainId: id });
     },
 
-    verifyInvoiceAddress: async ({ invoiceAddress, address }) => {
-      const { record, signature, ephemeralPrivateKey } = invoiceAddress;
-      if (!isHex(signature) || !isAddress(address) || !isAddress(record.address)) return false;
-      // Only an ordinary wallet makes the keys: its signature recovers in the page, without a request
-      try {
-        const signer = await recoverMessageAddress({ message: metaAddressRecordText(record), signature });
-        if (!isAddressEqual(signer, record.address)) return false;
-      } catch {
-        return false;
-      }
-      const derived = invoiceAddressFrom(record.metaAddress, ephemeralPrivateKey);
-      return derived !== null && isAddressEqual(derived, address);
-    },
+    verifyInvoiceAddress: async ({ invoiceAddress, address }) => holdsInvoiceAddress(invoiceAddress, address),
 
     followSponsoredCalls: ({ batchId, until, onLate }) => {
       void followBatch(batchId, until, onLate).catch(() => undefined);
@@ -383,7 +491,31 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
         contractAddress: account.authorization.address,
         nonce: 0,
       });
-      return bundler.sendUserOperation({ calls: [{ to: call.to as Address, data: call.data as Hex }], authorization });
+      const prepared = await bundler.prepareUserOperation({
+        calls: [{ to: call.to as Address, data: call.data as Hex }],
+        authorization,
+      });
+      const operation = { ...prepared, signature: await account.signUserOperation(prepared) };
+      const { address: entryPointAddress, version: entryPointVersion } = account.entryPoint;
+      try {
+        return await createBundlerClient({ transport: http(paymasterUrl, { timeout: SEND_TIMEOUT_MS }) }).request(
+          {
+            method: 'eth_sendUserOperation',
+            params: [formatUserOperationRequest(operation), entryPointAddress],
+          },
+          { retryCount: 0 },
+        );
+      } catch (error) {
+        if (wasRefused(error)) throw error;
+        // Nobody said what became of it, and the bundler may be sending it: the page follows it by its own hash. Said to be
+        // unsent, the payment was offered again with gas, and the invoice was paid twice
+        return getUserOperationHash({
+          chainId: evmChain,
+          entryPointAddress,
+          entryPointVersion,
+          userOperation: operation,
+        });
+      }
     },
     sendSponsoredCalls: async ({ calls, paymasterUrl, chainId, account, onSent, onAccepted, onLate }) => {
       await refuseSafe();
@@ -414,13 +546,14 @@ export function paymentsEVMAdapter(config: Config): PaymentsAdapter {
     explorerUrl: ({ chainId, txKey }) => {
       const chain = config.chains.find((item) => item.id === toEvmChainId(chainId));
       const url = chain?.blockExplorers?.default.url;
-      return url ? `${url}/tx/${txKey}` : undefined;
+      // Encode path segment so untrusted keys cannot alter the explorer path, query, or fragment
+      return url ? `${url}/tx/${encodeURIComponent(txKey)}` : undefined;
     },
 
     explorerAddressUrl: ({ chainId, address }) => {
       const chain = config.chains.find((item) => item.id === toEvmChainId(chainId));
       const url = chain?.blockExplorers?.default.url;
-      return url ? `${url}/address/${address}` : undefined;
+      return url ? `${url}/address/${encodeURIComponent(address)}` : undefined;
     },
 
     pulsarTransaction: ({ txKey, instructions, account, connectorType, title, description, payload }) => {

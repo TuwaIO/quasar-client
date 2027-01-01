@@ -4,34 +4,57 @@
   "private": false,
   "author": "Oleksandr Tkach",
   "license": "Apache-2.0",
-  "description": "L5 client of Quasar (TUWA): the Quasar API client for Quasar Cloud and self-hosted Quasar nodes (transaction sync and history for Pulsar, Payments invoices and refunds, webhook verification), and the quasar-sdk CLI that relays webhooks to localhost.",
+  "description": "L5 client of TUWA Quasar: the API client for Quasar Cloud and self-hosted Quasar nodes (transaction sync and history for Pulsar, Payments invoices and refunds, webhook verification), and the quasar-sdk CLI that relays webhooks to localhost.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./pulsar": {
-      "types": "./dist/pulsar.d.ts",
-      "import": "./dist/pulsar.js",
-      "require": "./dist/pulsar.cjs"
+      "import": {
+        "types": "./dist/pulsar.d.ts",
+        "default": "./dist/pulsar.js"
+      },
+      "require": {
+        "types": "./dist/pulsar.d.cts",
+        "default": "./dist/pulsar.cjs"
+      }
     },
     "./react": {
-      "types": "./dist/react.d.ts",
-      "import": "./dist/react.js",
-      "require": "./dist/react.cjs"
+      "import": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "require": {
+        "types": "./dist/react.d.cts",
+        "default": "./dist/react.cjs"
+      }
     },
     "./checkout": {
-      "types": "./dist/checkout.d.ts",
-      "import": "./dist/checkout.js",
-      "require": "./dist/checkout.cjs"
+      "import": {
+        "types": "./dist/checkout.d.ts",
+        "default": "./dist/checkout.js"
+      },
+      "require": {
+        "types": "./dist/checkout.d.cts",
+        "default": "./dist/checkout.cjs"
+      }
     }
   },
   "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -85,8 +108,8 @@
     "ofetch": "^1.5.1"
   },
   "peerDependencies": {
-    "@tuwaio/pulsar-core": ">=0.10",
-    "@tuwaio/siwx-react": ">=0.5",
+    "@tuwaio/pulsar-core": "^1.0.0",
+    "@tuwaio/siwx-react": "^1.0.0",
     "zustand": "5.x.x"
   },
   "peerDependenciesMeta": {
@@ -101,8 +124,8 @@
     }
   },
   "devDependencies": {
-    "@tuwaio/pulsar-core": "^0.12.5",
-    "@tuwaio/siwx-react": "^0.6.7",
+    "@tuwaio/pulsar-core": "^1.0.0",
+    "@tuwaio/siwx-react": "^1.0.0",
     "tsup": "^9.0.0",
     "typescript": "6.0.3",
     "zustand": "^5.1.0"

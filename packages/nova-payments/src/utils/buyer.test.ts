@@ -18,6 +18,20 @@ describe('buyer details', () => {
     expect(buyerFields('email', true).map((field) => field.name)).toContain('taxId');
   });
 
+  // A sole owner there may have no number but their Social Security number, which no invoice should carry
+  it('asks a company in the United States or its territories for no tax ID', () => {
+    const taxId = (country?: string) => buyerFields('full', true, country).find((field) => field.name === 'taxId');
+    for (const country of ['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM'])
+      expect(taxId(country)?.required, country).toBe(false);
+    // The British Virgin Islands, beside the American ones
+    expect(taxId('VG')?.required).toBe(true);
+    expect(taxId('CA')?.required).toBe(true);
+    expect(taxId()?.required).toBe(true);
+    const company = { email: 'a@b.co', name: 'Acme LLC', addressLine1: '1 Main St' };
+    expect(buyerIssues({ ...company, country: 'US' }, 'full', true)).toEqual({});
+    expect(buyerIssues({ ...company, country: 'CA' }, 'full', true)).toEqual({ taxId: 'required' });
+  });
+
   it('asks for the country right after the name, as an address starts with it', () => {
     expect(buyerFields('full', false).map((field) => field.name)).toEqual([
       'email',
@@ -49,6 +63,12 @@ describe('buyer details', () => {
       city: 'Madrid',
       country: 'ES',
     });
+  });
+
+  it('leaves out what was typed for a field the form shows no more', () => {
+    const typed = { email: 'a@b.co', name: 'Acme SL', taxId: 'B12345678', registrationNumber: '77' };
+    expect(cleanBuyer(typed, buyerFields('email', false))).toEqual({ email: 'a@b.co' });
+    expect(cleanBuyer(typed, buyerFields('email', true))).toEqual(typed);
   });
 
   it('lists the countries under their names in the language of the page, sorted', () => {
