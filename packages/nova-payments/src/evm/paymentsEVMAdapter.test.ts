@@ -29,6 +29,8 @@ const wagmi = vi.hoisted(() => ({
   waitForCallsStatus: vi.fn(),
   signMessage: vi.fn(),
   verifyMessage: vi.fn(),
+  getTransaction: vi.fn(),
+  getTransactionReceipt: vi.fn(),
 }));
 vi.mock('@wagmi/core', () => wagmi);
 
@@ -130,9 +132,9 @@ describe('paymentsEVMAdapter', () => {
     });
   });
 
-  // Owner test 2026-11-05, finding 5: OneKey sent 0.0033 ETH to a merchant whose address is a MetaMask smart account
-  // (EIP-7702 delegation), with a gas limit of 21 862 it chose itself. Receiving ETH there runs the delegated code and
-  // costs 24 393: the transaction reverted out of gas, and the buyer paid the fee for nothing
+  // OneKey sent 0.0033 ETH to a merchant whose address is a MetaMask smart account (EIP-7702 delegation), with a gas
+  // limit of 21 862 it chose itself. Receiving ETH there runs the delegated code and costs 24 393: the transaction
+  // reverted out of gas, and the buyer paid the fee for nothing
   it("gives the wallet the gas limit the app's RPC estimates, with headroom, so a delegated recipient gets its gas", async () => {
     const adapter = paymentsEVMAdapter(config);
     wagmi.estimateGas.mockResolvedValue(24_393n);
@@ -150,8 +152,8 @@ describe('paymentsEVMAdapter', () => {
     expect(gas).toBeGreaterThan(24_393n);
   });
 
-  // Review 11-10: a token transfer runs no code of the recipient, and the wallet's own margin (MetaMask's 1.5) covers a
-  // balance slot written from zero, which a 25% margin on an estimate made while it held tokens does not
+  // A token transfer runs no code of the recipient, and the wallet's own margin (MetaMask's 1.5) covers a balance slot
+  // written from zero, which a 25% margin on an estimate made while it held tokens does not
   it("leaves the gas of a token transfer to the wallet's own estimate", async () => {
     const adapter = paymentsEVMAdapter(config);
     wagmi.writeContract.mockResolvedValue('0xtoken');
@@ -183,9 +185,31 @@ describe('paymentsEVMAdapter', () => {
     wagmi.getConnectorClient.mockResolvedValue({ request });
     const typedData: TransferAuthorizationTypedData = {
       domain: { name: 'USDC', version: '2', chainId: 84532, verifyingContract: USDC },
-      types: { EIP712Domain: [{ name: 'name', type: 'string' }] },
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        TransferWithAuthorization: [
+          { name: 'from', type: 'address' },
+          { name: 'to', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'validAfter', type: 'uint256' },
+          { name: 'validBefore', type: 'uint256' },
+          { name: 'nonce', type: 'bytes32' },
+        ],
+      },
       primaryType: 'TransferWithAuthorization',
-      message: { from: ACCOUNT, to: MERCHANT, value: '89540000' },
+      message: {
+        from: ACCOUNT,
+        to: MERCHANT,
+        value: '89540000',
+        validAfter: '0',
+        validBefore: '1900000000',
+        nonce: `0x${'22'.repeat(32)}`,
+      },
     };
     await expect(paymentsEVMAdapter(config).signTransferAuthorization!({ typedData, account: ACCOUNT })).resolves.toBe(
       '0xsignature',
@@ -195,6 +219,52 @@ describe('paymentsEVMAdapter', () => {
       method: 'eth_signTypedData_v4',
       params: [ACCOUNT, JSON.stringify(typedData)],
     });
+  });
+
+  it('refuses to sign an invalid or mismatched EIP-712 transfer authorization', async () => {
+    const request = vi.fn(async () => '0xsignature');
+    wagmi.getConnectorClient.mockResolvedValue({ request });
+    const valid: TransferAuthorizationTypedData = {
+      domain: { name: 'USDC', version: '2', chainId: 84532, verifyingContract: USDC },
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        TransferWithAuthorization: [
+          { name: 'from', type: 'address' },
+          { name: 'to', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'validAfter', type: 'uint256' },
+          { name: 'validBefore', type: 'uint256' },
+          { name: 'nonce', type: 'bytes32' },
+        ],
+      },
+      primaryType: 'TransferWithAuthorization',
+      message: {
+        from: ACCOUNT,
+        to: MERCHANT,
+        value: '89540000',
+        validAfter: '0',
+        validBefore: '1900000000',
+        nonce: `0x${'22'.repeat(32)}`,
+      },
+    };
+    const invalidCases: TransferAuthorizationTypedData[] = [
+      { ...valid, primaryType: 'Permit' },
+      { ...valid, types: { ...valid.types, Permit: [{ name: 'spender', type: 'address' }] } },
+      { ...valid, message: { ...valid.message, from: MERCHANT } },
+      { ...valid, message: { ...valid.message, nonce: '0x1234' } },
+      { ...valid, domain: { ...valid.domain, chainId: 0 } },
+    ];
+    for (const typedData of invalidCases) {
+      await expect(
+        paymentsEVMAdapter(config).signTransferAuthorization!({ typedData, account: ACCOUNT }),
+      ).rejects.toMatchObject({ kind: 'unsupported' });
+    }
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('sends the sponsored calls with the paymaster, says when the wallet accepted them, and returns their transaction', async () => {
@@ -562,5 +632,90 @@ describe("paymentsEVMAdapter: an invoice's own address", () => {
     ).resolves.toBe(false);
     // A smart wallet's contract is never asked: only an ordinary wallet makes the keys
     expect(wagmi.verifyMessage).not.toHaveBeenCalled();
+  });
+});
+
+// A wallet set its own gas limit for ETH to a merchant with an EIP-7702 delegation, below what the recipient's code
+// takes on receipt, ignoring the one the page passed: the transaction ran out of gas twice, and the page only said that
+// the payment failed
+describe('paymentsEVMAdapter: a payment that ran out of gas', () => {
+  const HASH = `0x${'c'.repeat(64)}`;
+  const sent = { from: ACCOUNT, to: MERCHANT, value: 37_308_333_333_333_334n, input: '0x', gas: 21_862n };
+  const ranOut = { status: 'reverted', gasUsed: 21_862n };
+  const tokenSent = {
+    from: ACCOUNT,
+    to: USDC,
+    value: 0n,
+    input: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [MERCHANT, 89_540_000n] }),
+    gas: 40_000n,
+  };
+
+  /** What the adapter tells of the transaction `HASH` of a payment of `instructions`, as the network has it. */
+  const told = (instructions: PaymentInstructions, tx: object, receipt: object) => {
+    wagmi.getTransaction.mockResolvedValueOnce(tx);
+    wagmi.getTransactionReceipt.mockResolvedValueOnce(receipt);
+    return paymentsEVMAdapter(config).outOfGas!({ instructions, txKey: HASH });
+  };
+
+  it('tells a transfer that used all the gas its wallet gave it, with the gas this page asks for it', async () => {
+    wagmi.estimateGas.mockResolvedValue(24_393n);
+    await expect(told(eth, sent, ranOut)).resolves.toEqual({ needed: 30_492n });
+    expect(wagmi.getTransaction).toHaveBeenCalledWith(config, { hash: HASH, chainId: 84532 });
+    expect(wagmi.getTransactionReceipt).toHaveBeenCalledWith(config, { hash: HASH, chainId: 84532 });
+    // The same estimate as before a transfer, from the wallet that sent it: a QR payment has no wallet on the page
+    expect(wagmi.estimateGas).toHaveBeenCalledWith(config, {
+      account: ACCOUNT,
+      chainId: 84532,
+      to: MERCHANT,
+      value: 37_308_333_333_333_334n,
+    });
+  });
+
+  it('tells a token transfer that ran out of gas', async () => {
+    wagmi.estimateGas.mockResolvedValue(52_000n);
+    await expect(told(usdc, tokenSent, { status: 'reverted', gasUsed: 40_000n })).resolves.toEqual({
+      needed: 65_000n,
+    });
+  });
+
+  it('names no gas when the transfer cannot be estimated now', async () => {
+    wagmi.estimateGas.mockRejectedValue(new Error('insufficient funds for transfer'));
+    await expect(told(eth, sent, ranOut)).resolves.toEqual({ needed: null });
+  });
+
+  it('says nothing of gas for a payment that failed for another reason, or that its wallet did not send', async () => {
+    // Reverted with gas to spare: the recipient's code refused it; succeeded: nothing ran out
+    expect(await told(eth, sent, { status: 'reverted', gasUsed: 21_500n })).toBeNull();
+    expect(await told(eth, sent, { status: 'success', gasUsed: 21_862n })).toBeNull();
+    // Another recipient, or no coin sent: not a transfer of this payment
+    expect(await told(eth, { ...sent, to: USDC }, ranOut)).toBeNull();
+    expect(await told(eth, { ...sent, value: 0n }, ranOut)).toBeNull();
+    // A relay's or a bundler's transaction moves the token another way, and its gas is not the wallet's
+    const pulled = encodeFunctionData({ abi: erc20Abi, functionName: 'transferFrom', args: [ACCOUNT, MERCHANT, 1n] });
+    expect(await told(usdc, { ...tokenSent, input: pulled }, { status: 'reverted', gasUsed: 40_000n })).toBeNull();
+    expect(
+      await told(usdc, { ...tokenSent, input: '0xe3ee160e' }, { status: 'reverted', gasUsed: 40_000n }),
+    ).toBeNull();
+    const elsewhere = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [ACCOUNT, 1n] });
+    expect(await told(usdc, { ...tokenSent, input: elsewhere }, { status: 'reverted', gasUsed: 40_000n })).toBeNull();
+    expect(wagmi.estimateGas).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when the network does not have the transaction, or for a key that is no hash', async () => {
+    wagmi.getTransaction.mockRejectedValueOnce(new Error('TransactionNotFoundError'));
+    wagmi.getTransactionReceipt.mockRejectedValueOnce(new Error('TransactionReceiptNotFoundError'));
+    await expect(paymentsEVMAdapter(config).outOfGas!({ instructions: eth, txKey: HASH })).resolves.toBeNull();
+    await expect(paymentsEVMAdapter(config).outOfGas!({ instructions: eth, txKey: '0xnative' })).resolves.toBeNull();
+    expect(wagmi.getTransaction).toHaveBeenCalledOnce();
+  });
+
+  it('URL-encodes transaction keys and addresses in explorer links', () => {
+    const adapter = paymentsEVMAdapter(config);
+    expect(adapter.explorerUrl!({ chainId: BASE_SEPOLIA, txKey: '../evil?a=1#frag' })).toBe(
+      `${baseSepolia.blockExplorers.default.url}/tx/..%2Fevil%3Fa%3D1%23frag`,
+    );
+    expect(adapter.explorerAddressUrl!({ chainId: BASE_SEPOLIA, address: '../evil?a=1#frag' })).toBe(
+      `${baseSepolia.blockExplorers.default.url}/address/..%2Fevil%3Fa%3D1%23frag`,
+    );
   });
 });

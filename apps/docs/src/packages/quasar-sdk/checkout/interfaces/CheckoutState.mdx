@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # CheckoutState
 
-Defined in: [checkout/store.ts:207](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L207)
+Defined in: [quasar-sdk/src/checkout/store.ts:207](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L207)
 
 The state and actions of [createCheckoutStore](?path=/docs/packages-quasar-sdk-checkout-functions-createcheckoutstore--docs).
 
@@ -14,7 +14,7 @@ The state and actions of [createCheckoutStore](?path=/docs/packages-quasar-sdk-c
 
 > **abandonConfirmation**: () => `void`
 
-Defined in: [checkout/store.ts:421](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L421)
+Defined in: [quasar-sdk/src/checkout/store.ts:422](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L422)
 
 The buyer closed the wallet's window of the confirmation: the request stays open in the wallet, and a signature it
 gives later still counts, while a refusal it gives later changes nothing on the page, wherever the buyer went.
@@ -29,7 +29,7 @@ gives later still counts, while a refusal it gives later changes nothing on the 
 
 > **checkout**: [`CheckoutView`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutview--docs) \| `null`
 
-Defined in: [checkout/store.ts:211](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L211)
+Defined in: [quasar-sdk/src/checkout/store.ts:211](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L211)
 
 What the checkout token opens; `null` until loaded.
 
@@ -39,7 +39,7 @@ What the checkout token opens; `null` until loaded.
 
 > **clearError**: () => `void`
 
-Defined in: [checkout/store.ts:368](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L368)
+Defined in: [quasar-sdk/src/checkout/store.ts:369](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L369)
 
 Forgets the last error: the buyer left what it was about.
 
@@ -53,10 +53,11 @@ Forgets the last error: the buyer left what it was about.
 
 > **clockSkewMs**: `number`
 
-Defined in: [checkout/store.ts:316](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L316)
+Defined in: [quasar-sdk/src/checkout/store.ts:317](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L317)
 
-How far this machine's clock is ahead of Quasar's, in milliseconds, as measured on the last price locked here; `0` until
-then and within a few seconds. Countdowns subtract it: a wrong clock must not end a price at once or keep an ended one live.
+How far this machine's clock is ahead of Quasar's, in milliseconds, as measured on the last price locked here or found
+by [CheckoutState.load](#load); `0` until then and within a few seconds. Countdowns subtract it: a wrong clock must not
+end a price at once or keep an ended one live.
 
 ***
 
@@ -64,7 +65,7 @@ then and within a few seconds. Countdowns subtract it: a wrong clock must not en
 
 > `readonly` **confirmedWallets**: readonly `string`[]
 
-Defined in: [checkout/store.ts:230](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L230)
+Defined in: [quasar-sdk/src/checkout/store.ts:230](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L230)
 
 The wallets known to have confirmed the invoice in a way that counts for the chosen method, as CAIP-10 accounts: from
 Quasar (`checkout.payerProofs`), this page and the locked quote. Read-only: a buyer who changed wallets can be told
@@ -76,7 +77,7 @@ which one needs no new signature.
 
 > **confirmPayer**: (`sign`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:416](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L416)
+Defined in: [quasar-sdk/src/checkout/store.ts:417](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L417)
 
 Confirms that the connected wallet pays this invoice: asks Quasar for the exact message
 (`POST payer-proof/message`), has `sign` sign it with the wallet (a free signature that moves no funds), and sends
@@ -115,7 +116,7 @@ Whether the wallet confirmed the invoice; [CheckoutState.payerProof](#payerproof
 
 > **consentGiven**: `boolean`
 
-Defined in: [checkout/store.ts:219](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L219)
+Defined in: [quasar-sdk/src/checkout/store.ts:219](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L219)
 
 Whether the buyer ticked the merchant's consent (`checkout.consent`).
 
@@ -125,7 +126,7 @@ Whether the buyer ticked the merchant's consent (`checkout.consent`).
 
 > **destroy**: () => `void`
 
-Defined in: [checkout/store.ts:503](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L503)
+Defined in: [quasar-sdk/src/checkout/store.ts:525](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L525)
 
 Stops following the invoice (closes the event stream or the reads). Call it when the page goes away.
 
@@ -139,7 +140,7 @@ Stops following the invoice (closes the event stream or the reads). Call it when
 
 > **error**: [`CheckoutError`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkouterror--docs) \| `null`
 
-Defined in: [checkout/store.ts:311](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L311)
+Defined in: [quasar-sdk/src/checkout/store.ts:311](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L311)
 
 Why the last action failed; cleared by the next one.
 
@@ -149,7 +150,7 @@ Why the last action failed; cleared by the next one.
 
 > `readonly` **followingUntil**: `string` \| `null`
 
-Defined in: [checkout/store.ts:307](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L307)
+Defined in: [quasar-sdk/src/checkout/store.ts:307](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L307)
 
 Until when this page follows an `expired` or `cancelled` invoice for a payment on its way (ISO 8601), `null` when it
 does not (an invoice that can still be paid is followed with no limit). An expired invoice is followed until 35
@@ -167,7 +168,7 @@ whenever it comes; a reloaded page reads the outcome. Read-only: the store sets 
 
 > `readonly` **invoicePaymentOnTheWay**: `boolean`
 
-Defined in: [checkout/store.ts:273](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L273)
+Defined in: [quasar-sdk/src/checkout/store.ts:273](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L273)
 
 Whether Quasar last reported a payment of the invoice on its way (`pendingPayments` above `0`), whoever handed it
 over: another tab, the page before it was reloaded, a Solana Pay transfer Quasar found, this invoice's claim on a
@@ -182,7 +183,7 @@ stops following an expired or cancelled invoice. Read-only: the store sets it.
 
 > `readonly` **invoicePaymentUnresolved**: `boolean`
 
-Defined in: [checkout/store.ts:287](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L287)
+Defined in: [quasar-sdk/src/checkout/store.ts:287](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L287)
 
 Whether Quasar last reported a payment of the invoice that may still arrive (`unresolvedPayments` above `0`, with
 no time limit: also one stuck past the 25 minutes `pendingPayments` counts, and one whose tracker lost sight of it,
@@ -196,7 +197,7 @@ in `unconfirmed` (or `expired` with `payment_unconfirmed`). Read-only: the store
 
 > **invoiceStatus**: [`InvoiceStatus`](?path=/docs/packages-quasar-sdk-server-type-aliases-invoicestatus--docs) \| `null`
 
-Defined in: [checkout/store.ts:213](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L213)
+Defined in: [quasar-sdk/src/checkout/store.ts:213](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L213)
 
 State of the invoice, as Quasar last reported it.
 
@@ -206,7 +207,7 @@ State of the invoice, as Quasar last reported it.
 
 > **load**: () => `Promise`\<`void`\>
 
-Defined in: [checkout/store.ts:351](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L351)
+Defined in: [quasar-sdk/src/checkout/store.ts:352](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L352)
 
 Reads the checkout (`GET`) and, while the invoice can change, follows it (server-sent events, else a read every
 `pollMs`). An event that brings an outcome (underpaid, needs review, paid, refunded, expired, cancelled) updates
@@ -241,7 +242,7 @@ Resolves when the checkout is read.
 
 > **locale**: [`InvoiceLocale`](?path=/docs/packages-quasar-sdk-server-type-aliases-invoicelocale--docs) \| `null`
 
-Defined in: [checkout/store.ts:242](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L242)
+Defined in: [quasar-sdk/src/checkout/store.ts:242](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L242)
 
 Language of the page and the documents still to be issued.
 
@@ -251,7 +252,7 @@ Language of the page and the documents still to be issued.
 
 > **logoUrl**: `string` \| `null`
 
-Defined in: [checkout/store.ts:326](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L326)
+Defined in: [quasar-sdk/src/checkout/store.ts:327](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L327)
 
 The merchant's logo (PNG or JPEG, a plain `GET` for an `<img>`); `null` when the merchant has none.
 
@@ -261,7 +262,7 @@ The merchant's logo (PNG or JPEG, a plain `GET` for an `<img>`); `null` when the
 
 > **methodId**: `string` \| `null`
 
-Defined in: [checkout/store.ts:215](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L215)
+Defined in: [quasar-sdk/src/checkout/store.ts:215](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L215)
 
 The chosen payment method.
 
@@ -271,7 +272,7 @@ The chosen payment method.
 
 > **payAgain**: () => `void`
 
-Defined in: [checkout/store.ts:501](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L501)
+Defined in: [quasar-sdk/src/checkout/store.ts:523](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L523)
 
 Goes back to the payment from `unconfirmed`, once the buyer checked that the payment did not leave the wallet:
 `awaitingPayment` while the locked quote is valid, `underpaid` for the rest of an underpaid invoice, otherwise
@@ -289,7 +290,7 @@ the wallet and may still pay the invoice.
 
 > `readonly` **payeeCheck**: [`PayeeCheck`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payeecheck--docs) \| `null`
 
-Defined in: [checkout/store.ts:240](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L240)
+Defined in: [quasar-sdk/src/checkout/store.ts:240](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L240)
 
 The check of the locked quote's payee (`checkQuotePayee`), made again for every new quote: `checking` until it
 ends, then `verified` (the address may be shown and paid; `signed` says whether the payout record's signature was
@@ -303,7 +304,7 @@ a quote.
 
 > **payer**: `string` \| `null`
 
-Defined in: [checkout/store.ts:217](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L217)
+Defined in: [quasar-sdk/src/checkout/store.ts:217](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L217)
 
 The connected wallet as a CAIP-10 account on the method's chain.
 
@@ -313,7 +314,7 @@ The connected wallet as a CAIP-10 account on the method's chain.
 
 > `readonly` **payerProof**: [`PayerProofStatus`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payerproofstatus--docs)
 
-Defined in: [checkout/store.ts:224](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L224)
+Defined in: [quasar-sdk/src/checkout/store.ts:224](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L224)
 
 Whether the connected wallet must confirm the invoice before it pays, for the chosen method ([PayerProofStatus](?path=/docs/packages-quasar-sdk-checkout-type-aliases-payerproofstatus--docs)).
 Read-only: the store sets it from the method, the wallet and the confirmations Quasar and this page know of.
@@ -324,7 +325,7 @@ Read-only: the store sets it from the method, the wallet and the confirmations Q
 
 > **paymasterUrl**: `string` \| `null`
 
-Defined in: [checkout/store.ts:324](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L324)
+Defined in: [quasar-sdk/src/checkout/store.ts:325](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L325)
 
 The checkout's ERC-7677 paymaster URL when the quote can be paid without gas: `wallet_sendCalls` sends the sponsored
 calls through it (`gasless.paymaster`), and the page's one-time account the call Quasar authorized
@@ -336,7 +337,7 @@ calls through it (`gasless.paymaster`), and the page's one-time account the call
 
 > `readonly` **paymentCountsUntil**: `string` \| `null`
 
-Defined in: [checkout/store.ts:279](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L279)
+Defined in: [quasar-sdk/src/checkout/store.ts:279](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L279)
 
 Until when the invoice waits for a payment Quasar learned of before `dueAt` (`dueAt` plus 30 minutes), while one is
 on its way; `null` otherwise or with a Quasar that does not report it. The page can say from it, not from the
@@ -348,7 +349,7 @@ browser's clock, that the payment was sent in time. Read-only: the store sets it
 
 > `readonly` **paymentOnTheWay**: `boolean`
 
-Defined in: [checkout/store.ts:264](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L264)
+Defined in: [quasar-sdk/src/checkout/store.ts:264](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L264)
 
 Whether a payment this store handed to Quasar ([CheckoutState.submit](#submit), [CheckoutState.relay](#relay), also a
 relay still `sending`, without a `txKey`) is on its way: `true` from the hand-over until the payment settles
@@ -370,7 +371,7 @@ another invoice handed over first (`error.reason` `tx_already_used`). Read-only:
 
 > `readonly` **paymentSentInTime**: `boolean` \| `null`
 
-Defined in: [checkout/store.ts:295](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L295)
+Defined in: [quasar-sdk/src/checkout/store.ts:295](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L295)
 
 Whether the payment this store handed over counts as sent before `dueAt`, as Quasar says (one of its keys is in
 `onTimeTxKeys`): `true` once Quasar lists it, `false` while Quasar lists the payments sent in time without it (one
@@ -384,7 +385,7 @@ Read-only: the store sets it.
 
 > **phase**: [`CheckoutPhase`](?path=/docs/packages-quasar-sdk-checkout-type-aliases-checkoutphase--docs)
 
-Defined in: [checkout/store.ts:209](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L209)
+Defined in: [quasar-sdk/src/checkout/store.ts:209](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L209)
 
 Where the payment stands.
 
@@ -394,7 +395,7 @@ Where the payment stands.
 
 > **quote**: [`CheckoutQuote`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutquote--docs) \| `null`
 
-Defined in: [checkout/store.ts:232](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L232)
+Defined in: [quasar-sdk/src/checkout/store.ts:232](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L232)
 
 The locked quote.
 
@@ -404,7 +405,7 @@ The locked quote.
 
 > **receiptUrl**: `string` \| `null`
 
-Defined in: [checkout/store.ts:318](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L318)
+Defined in: [quasar-sdk/src/checkout/store.ts:319](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L319)
 
 The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before.
 
@@ -414,7 +415,7 @@ The receipt PDF of a paid invoice (a plain `GET`, for a link); `null` before.
 
 > **relay**: (`signature`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:479](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L479)
+Defined in: [quasar-sdk/src/checkout/store.ts:497](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L497)
 
 Sends the payer's signature of `quote.gasless.relay.typedData` (`POST relay`): Quasar sends the transfer and the
 merchant pays the gas.
@@ -432,7 +433,9 @@ The 65-byte EIP-712 signature.
 `Promise`\<`boolean`\>
 
 Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentOnTheWay](#paymentontheway) `true`.
-  `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`.
+  `txKey` is the transfer's hash when Quasar returns it, `null` while the relay is still `sending`. With no answer,
+  or a failure of Quasar's own (5xx), the transfer may have been sent: `phase` is `unconfirmed`. A refusal goes back
+  to the payment.
 
 ***
 
@@ -440,7 +443,7 @@ Whether it was relayed; `phase` is then `confirming` and [CheckoutState.paymentO
 
 > **relayFromPage**: (`signature`, `send`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:493](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L493)
+Defined in: [quasar-sdk/src/checkout/store.ts:515](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L515)
 
 Pays the quote without gas from the page's one-time account, and Quasar signs nothing for it: Quasar takes the
 payer's signature of `quote.gasless.relay.typedData` (`POST relay/authorize`) and answers the one call to make;
@@ -455,20 +458,24 @@ itself ([CheckoutState.relay](#relay)).
 
 `string`
 
-The 65-byte EIP-712 signature.
+The EIP-712 signature: 65 bytes from a wallet's own key, longer from a deployed smart wallet
+  (ERC-1271).
 
 ##### send
 
 (`authorized`) => `Promise`\<`string`\>
 
-Sends the call from a one-time account and resolves with the user operation's hash.
+Sends the call from a one-time account and resolves with the user operation's hash. It throws only when
+  nothing was sent: with the answer to the send lost, it resolves with the hash of the operation it sent, or the
+  page would offer a second payment while the first is on its way.
 
 #### Returns
 
 `Promise`\<`boolean`\>
 
-Whether it was sent; `phase` is then `confirming`. Quasar's refusals set `error`; an error of `send` is
-  thrown, with the phase as it was.
+Whether it was sent; `phase` is then `confirming`. When Quasar refuses the signature or gives no answer,
+  `error` says so and the page is back at the payment: nothing was sent, and the same signature may be handed over
+  again. An error of `send` is thrown, with the phase as it was.
 
 ***
 
@@ -476,7 +483,7 @@ Whether it was sent; `phase` is then `confirming`. Quasar's refusals set `error`
 
 > **releaseQuote**: () => `void`
 
-Defined in: [checkout/store.ts:382](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L382)
+Defined in: [quasar-sdk/src/checkout/store.ts:383](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L383)
 
 Forgets the locked quote and goes back to choosing a method ("Back to methods"), also for a Solana Pay QR quote
 that no other action drops; from the quote of a rest it goes back to the `underpaid` outcome. Nothing changes once
@@ -493,7 +500,7 @@ old quote that still arrives is credited.
 
 > **requestQuote**: () => `Promise`\<[`CheckoutQuote`](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutquote--docs) \| `null`\>
 
-Defined in: [checkout/store.ts:394](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L394)
+Defined in: [quasar-sdk/src/checkout/store.ts:395](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L395)
 
 Screens the payer and locks the price (`POST quote`).
 
@@ -515,7 +522,7 @@ The quote, or `null` with `error` set (`phase` `blocked` when AML refuses the wa
 
 > **selectMethod**: (`methodId`, `options?`) => `void`
 
-Defined in: [checkout/store.ts:359](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L359)
+Defined in: [quasar-sdk/src/checkout/store.ts:360](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L360)
 
 Chooses a payment method; a quote for another method is dropped.
 
@@ -546,21 +553,23 @@ stays.
 
 > **setBuyer**: (`buyer`, `options?`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:429](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L429)
+Defined in: [quasar-sdk/src/checkout/store.ts:432](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L432)
 
-Sends the buyer details the checkout collects (`POST buyer`); the invoice document is issued with them.
+Sends the buyer details the checkout collects (`POST buyer`); the invoice document follows with them within a second
+or two.
 
 #### Parameters
 
 ##### buyer
 
-[`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs)
+`Omit`\<[`Buyer`](?path=/docs/packages-quasar-sdk-server-interfaces-buyer--docs), `"externalId"`\>
 
-The details.
+The details, without `externalId`: your own ID of the buyer is set by your server only.
 
 ##### options?
 
-`company: true` for an invoice for a company (name, address line, country and tax ID needed).
+`company: true` for an invoice for a company: it needs a name, an address line and a country, and
+  outside the United States and its territories a tax ID (an older Quasar asks for one there too).
 
 ###### company?
 
@@ -578,7 +587,7 @@ Whether they were taken.
 
 > **setConsentGiven**: (`given`) => `void`
 
-Defined in: [checkout/store.ts:375](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L375)
+Defined in: [quasar-sdk/src/checkout/store.ts:376](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L376)
 
 Ticks or clears the merchant's consent (`checkout.consent`): a required one must be ticked before
 [CheckoutState.requestQuote](#requestquote), which sends it with the quote.
@@ -601,7 +610,7 @@ Whether the buyer ticked it.
 
 > **setLocale**: (`locale`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:436](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L436)
+Defined in: [quasar-sdk/src/checkout/store.ts:439](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L439)
 
 Changes the language of the page and of the documents still to be issued (`POST locale`).
 
@@ -625,7 +634,7 @@ Whether it was saved.
 
 > **setPayer**: (`payer`) => `void`
 
-Defined in: [checkout/store.ts:366](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L366)
+Defined in: [quasar-sdk/src/checkout/store.ts:367](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L367)
 
 Sets the connected wallet; a quote locked to another wallet is dropped.
 
@@ -648,19 +657,20 @@ CAIP-10 account (`eip155:8453:0x…`, `solana:<genesis hash>:<address>`), or `nu
 
 > **submit**: (`params`) => `Promise`\<`boolean`\>
 
-Defined in: [checkout/store.ts:470](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L470)
+Defined in: [quasar-sdk/src/checkout/store.ts:480](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L480)
 
 Hands Quasar the transaction the wallet sent (`POST submit`). For an EIP-5792 batch, pass the hash of its
 transaction (from `wallet_getCallsStatus`), not the batch ID.
 
 The wallet has already sent the transaction, so a hand-over that gets no answer (the network, HTTP 408, 429 or
-5xx, `too_many_pending`) is not a failed payment: `txKey` keeps the transaction, `phase` is `unconfirmed` with
+5xx, `too_many_pending`, or a 4xx that names no code, which is of a proxy before Quasar) is not a failed payment: `txKey` keeps the transaction, `phase` is `unconfirmed` with
 `error` `payment_unconfirmed` (`reason` `submit_retrying`), and the store hands it over again after 2, 4, 8, 16
-and then every 30 seconds (Quasar takes a transaction once per `txKey`), for up to an hour or until `destroy`;
-after the hour `error.reason` is `submit_failed` (Quasar never received it: the buyer contacts the merchant with
-the transaction hash if money left the wallet). Once Quasar takes it, the store follows it as below; taken while
-the invoice is already `paid`, `needs_review` or `refunded`, it leaves the phase as it is (Quasar records it for
-the merchant) and the store reads the checkout once more; taken while it is `expired` or `cancelled`, the phase stays
+and then every 30 seconds (Quasar records a transaction once per `txKey`), for up to an hour or until `destroy`;
+after the hour `error.reason` is `submit_failed` (Quasar never recorded it: the buyer contacts the merchant with
+the transaction hash if money left the wallet). Once Quasar has recorded it, the store follows it as below;
+recorded while the invoice is already `paid`, `needs_review` or `refunded`, it leaves the phase as it is (Quasar
+records it for the merchant) and the store reads the checkout once more; recorded while it is `expired` or
+`cancelled`, the phase stays
 and the store follows the payment until Quasar records it for review (or pays the expired invoice in its grace).
 
 Quasar answers `409 tx_already_used` when it tracks the transaction for another invoice whose page handed it over
@@ -671,7 +681,11 @@ cancelled invoice) and `error` `payment_unconfirmed` with `reason` `tx_already_u
 ([CheckoutState.payAgain](#payagain) does nothing) until Quasar decides. It is not handed over again. Any other refusal
 (4xx) is not retried either.
 
-Until Quasar takes or refuses it, the hand-over is kept in the browser's `localStorage`
+A refusal that says nothing of the transaction (`checkout_not_found`, `origin_not_allowed`, `payments_disabled`,
+`sender_required`, `quote_required`) does not drop it: `phase` is `unconfirmed` with `error.reason` `submit_failed`,
+no second payment is offered, and the next [CheckoutState.load](#load) hands it over again.
+
+Until Quasar has recorded or refused it, the hand-over is kept in the browser's `localStorage`
 ([CheckoutStoreOptions.handOverStorage](?path=/docs/packages-quasar-sdk-checkout-interfaces-checkoutstoreoptions--docs#handoverstorage)), so a page closed or reloaded meanwhile hands it over again on the
 next [CheckoutState.load](#load) of the same checkout, in any tab of the browser, for 30 days.
 
@@ -679,8 +693,10 @@ next [CheckoutState.load](#load) of the same checkout, in any tab of the browser
 
 ##### params
 
-`txKey`: transaction hash or Solana signature; `from`: the sender, for a Solana Pay quote without
-  a payer; `connectorType`: the wallet connector, for the record.
+`txKey`: transaction hash or Solana signature; `from`: the wallet that sent it (CAIP-10). Pass it
+  whenever you know it: the price in force may have no payer any more, and Quasar then refuses a transaction that
+  names none (`sender_required`); `connectorType`: the wallet connector, for the record; `methodId`: the method the transaction was sent
+  with; `replaces`: the earlier `txKey` on this invoice that the wallet replaced (sped up or cancelled).
 
 ###### connectorType?
 
@@ -694,6 +710,10 @@ next [CheckoutState.load](#load) of the same checkout, in any tab of the browser
 
 `string`
 
+###### replaces?
+
+`string`
+
 ###### txKey
 
 `string`
@@ -702,8 +722,8 @@ next [CheckoutState.load](#load) of the same checkout, in any tab of the browser
 
 `Promise`\<`boolean`\>
 
-Whether Quasar took it; `phase` is then `confirming` (`expired` or `cancelled` when the invoice expired or
-  was cancelled meanwhile: Quasar still takes the transaction, and records it as a late payment to review) and
+Whether Quasar recorded it; `phase` is then `confirming` (`expired` or `cancelled` when the invoice expired
+  or was cancelled meanwhile: Quasar still records the transaction, as a late payment to review) and
   [CheckoutState.paymentOnTheWay](#paymentontheway) `true`. `false` while the hand-over is retried, after a refusal, and for
   `tx_already_used` (followed all the same).
 
@@ -713,7 +733,7 @@ Whether Quasar took it; `phase` is then `confirming` (`expired` or `cancelled` w
 
 > **txHash**: `string` \| `null`
 
-Defined in: [checkout/store.ts:309](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L309)
+Defined in: [quasar-sdk/src/checkout/store.ts:309](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L309)
 
 The payment's transaction, once Quasar has one.
 
@@ -723,7 +743,7 @@ The payment's transaction, once Quasar has one.
 
 > **txKey**: `string` \| `null`
 
-Defined in: [checkout/store.ts:248](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L248)
+Defined in: [quasar-sdk/src/checkout/store.ts:248](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/store.ts#L248)
 
 The transaction handed to Quasar: the hash or signature passed to [CheckoutState.submit](#submit), or the hash of a
 relayed transfer when Quasar returns it. A relay Quasar answers with `sending` has none yet: read

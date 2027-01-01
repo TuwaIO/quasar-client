@@ -12,7 +12,7 @@ import {
   type PaymentsConnectionMode,
   useCheckoutContext,
 } from '@tuwaio/nova-payments';
-import type { CheckoutQuote } from '@tuwaio/quasar-sdk/checkout';
+import type { CheckoutApi, CheckoutQuote } from '@tuwaio/quasar-sdk/checkout';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { action } from 'storybook/actions';
@@ -188,6 +188,43 @@ export const NotFound: Story = { args: { mode: 'notFound' } };
 
 /** The API is down: the buyer can try again. */
 export const Failure: Story = { args: { mode: 'failure' } };
+
+/**
+ * On the first step, before a wallet is connected, at 320 px wide: under who sells stands how the seller uses the data
+ * of the buyer, with the seller's privacy notice, which opens beside the payment.
+ */
+export const PrivacyNotice: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const notice = await canvas.findByRole('link', { name: 'privacy notice' });
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveAttribute('href', 'https://acme.example/privacy');
+    await expect(notice).toHaveAttribute('target', '_blank');
+    await expect(notice.closest('p')).toHaveTextContent('How Acme Labs B.V. uses your data: privacy notice');
+    await expect(notice.closest('p')!.previousElementSibling).toHaveTextContent(/^Acme Labs B\.V\. is the seller\./);
+    const root = canvasElement.ownerDocument.documentElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  },
+};
+
+/** The seller linked no privacy notice, as on a test invoice: the line is not there, and leaves no empty place. */
+export const WithoutPrivacyNotice: Story = {
+  args: {
+    view: sampleCheckout({
+      merchant: {
+        ...sampleCheckout().merchant,
+        links: { terms: null, refundPolicy: null, privacy: null },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const role = await canvas.findByText(/^Acme Labs B\.V\. is the seller\./);
+    await expect(role.nextElementSibling).toBeNull();
+    await expect(canvas.queryByText(/uses your data/)).toBeNull();
+  },
+};
 
 /** Two minutes before the deadline: the countdown shows seconds and screen readers hear the time left. */
 export const DeadlineSoon: Story = {
@@ -588,6 +625,27 @@ export const PayAgainAfterFailure: Story = {
   },
 };
 
+/**
+ * The payment ran out of gas: the wallet set a gas limit of its own, below what a recipient with an EIP-7702 delegation
+ * takes on receipt. Under the reason, the step says what limit to set in the wallet before paying again (the one the
+ * page asks for the transfer, in whole thousands). Before, the buyer read only that the payment failed and paid again
+ * with the same limit.
+ */
+export const OutOfGas: Story = {
+  args: { ...PendingToFailed.args, walletOptions: { ranOutOfGas: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: 'Payment failed' }, { timeout: 10_000 })).toBeVisible();
+    await waitFor(() =>
+      expect(
+        canvas.getByText(
+          /^The payment failed on Base Sepolia Testnet\. .* set the gas limit in the wallet to at least 31000\.$/,
+        ),
+      ).toBeVisible(),
+    );
+  },
+};
+
 /** A transfer of the sample invoice, as the checkout lists the ones Quasar credited (`invoice.payments`). */
 const creditedTransfer = (fill: string, amount: string, at: string) => ({
   txKey: `0x${fill.repeat(32)}`,
@@ -655,7 +713,7 @@ export const Underpaid: Story = {
 
 /**
  * Part of the payment arrived, and the rest can no longer be paid here: the seller turned the method off. After the due
- * date the seller can refund what arrived.
+ * date the buyer asks the seller to get back what arrived.
  */
 export const UnderpaidRestClosed: Story = {
   args: {
@@ -665,7 +723,7 @@ export const UnderpaidRestClosed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('The rest of this invoice can no longer be paid here.')).toBeVisible();
-    await expect(await canvas.findByText(/can refund what arrived/)).toBeVisible();
+    await expect(await canvas.findByText(/To get back what arrived, contact Acme Labs after/)).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Pay the rest' })).toBeNull();
   },
 };
@@ -684,10 +742,12 @@ export const PayRestMovingAsset: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/This rate holds until/)).toBeVisible();
+    await expect(await canvas.findByText(/This rate applies until/)).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: 'Pay the rest' }));
     await expect(await canvas.findByText('You send the rest', undefined, { timeout: 6000 })).toBeVisible();
-    await expect(await canvas.findByText(/A payment after that waits for Acme Labs to accept it/)).toBeVisible();
+    await expect(
+      await canvas.findByText(/A payment after that is recorded and waits for Acme Labs to decide what happens to it/),
+    ).toBeVisible();
     await expect(await canvas.findByText(/Time left to send/)).toBeVisible();
   },
 };
@@ -705,7 +765,7 @@ export const Expired: Story = {
   args: { view: sampleCheckout({}, { status: 'expired', dueAt: new Date(Date.now() - 3_600_000).toISOString() }) },
 };
 
-/** The deadline passed after part of the payment arrived: what arrived, and that the seller can refund it. */
+/** The deadline passed after part of the payment arrived: what arrived, and to ask the seller to get it back. */
 export const ExpiredPartPaid: Story = {
   args: {
     view: settled({ status: 'expired', amountPaid: '80000000', dueAt: new Date(Date.now() - 3_600_000).toISOString() }),
@@ -713,7 +773,9 @@ export const ExpiredPartPaid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(/Part of the payment arrived: 80\.00 USDC\./);
-    await expect(canvas.getByText('Acme Labs can refund it to the wallet that paid; contact Acme Labs.')).toBeVisible();
+    await expect(
+      canvas.getByText('To get it back, contact Acme Labs with the transaction hash from your wallet.'),
+    ).toBeVisible();
     await expect(canvas.queryByText(/nothing was charged/)).toBeNull();
   },
 };
@@ -726,14 +788,151 @@ export const Replaced: Story = {
   args: {
     view: sampleCheckout(
       {},
-      { status: 'cancelled', replacedBy: { number: 'INV-2026-43', checkoutToken: 'replacement' } },
+      { status: 'cancelled', replacedBy: { number: 'INV-2026-43', status: 'open', checkoutToken: 'replacement' } },
     ),
     afterReplace: sampleCheckout({}, { id: 'inv_replacement', number: 'INV-2026-43' }),
   },
 };
 
-/** The wallet check refused the payer: "Use another wallet". */
-export const Blocked: Story = { args: { wallet: METAMASK_ON_BASE_SEPOLIA, quoteError: 'payer_blocked' } };
+/** An invoice the seller corrects, and the wallet that still shows its payment: each moves when its button is pressed. */
+function CorrectedWhilePaying({ display }: StoryProps) {
+  const [{ api, seller, buyer, answerPayment }] = useState(() => {
+    const old = simulatedCheckoutApi({ view: sampleCheckout(), gasless: false });
+    const next = simulatedCheckoutApi({
+      view: sampleCheckout({}, { id: 'inv_replacement', number: 'INV-2026-43' }),
+      gasless: false,
+    });
+    const replacedBy = { number: 'INV-2026-43', status: 'open' as const, checkoutToken: 'replacement' };
+    // The page reads the old invoice until the correction, that once, and then the new one
+    let step: 'open' | 'corrected' | 'replaced' = 'open';
+    let answer: (confirmed: boolean) => void = () => undefined;
+    return {
+      api: {
+        ...old,
+        view: async () => {
+          if (step !== 'corrected') return (step === 'open' ? old : next).view();
+          step = 'replaced';
+          return sampleCheckout({}, { status: 'cancelled', replacedBy });
+        },
+        quote: (body) => (step === 'open' ? old : next).quote(body),
+      } satisfies CheckoutApi,
+      seller: {
+        correct: () => {
+          step = 'corrected';
+        },
+      },
+      buyer: { answer: (confirmed: boolean) => answer(confirmed) },
+      answerPayment: () => new Promise<boolean>((resolve) => (answer = resolve)),
+    };
+  });
+  const locale = useStorybookLocale();
+  return (
+    <SimulatedWallet connection={METAMASK_ON_BASE_SEPOLIA} options={{ answerPayment }}>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button type="button" onClick={seller.correct} className={primaryButtonClasses}>
+          Seller: correct the invoice
+        </button>
+        <button type="button" onClick={() => buyer.answer(false)} className={primaryButtonClasses}>
+          Wallet: reject
+        </button>
+        <button type="button" onClick={() => buyer.answer(true)} className={primaryButtonClasses}>
+          Wallet: confirm
+        </button>
+      </div>
+      <PaymentCheckout token="story" api={api} EventSource={null} pollMs={300} display={display} locale={locale} />
+    </SimulatedWallet>
+  );
+}
+
+/** Pays, has the invoice corrected while the wallet asks, opens the new one and goes to its payment. */
+async function openWhileTheWalletAsks(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const press = async (name: string | RegExp) =>
+    userEvent.click(await canvas.findByRole('button', { name }, { timeout: 5000 }));
+  await press('Continue');
+  await press(/^Pay 89\.54 USDC/);
+  await canvas.findByRole('heading', { name: 'Confirm in MetaMask' });
+  await press('Seller: correct the invoice');
+  await canvas.findByText(/Reject that request before you pay INV-2026-43\.$/, undefined, { timeout: 5000 });
+  await press('Open INV-2026-43');
+  await expect(
+    await canvas.findByText(
+      'Your wallet still asks for the payment of INV-2026-42, which this invoice replaces. Reject that request.',
+    ),
+  ).toBeVisible();
+  await press('Continue');
+  const pay = await canvas.findByRole('button', { name: /^Pay 89\.54 USDC/ }, { timeout: 5000 });
+  await expect(pay).toBeDisabled();
+  return { canvas, pay, press };
+}
+
+/**
+ * The buyer opens the new invoice while the wallet still asks for the payment of the corrected one: the checkout says so over
+ * every step and asks the wallet for nothing else, or the buyer could confirm both. Rejected there, the new invoice is paid as any other.
+ */
+export const ReplacedWhileTheWalletAsks: Story = {
+  render: (args) => <CorrectedWhilePaying {...args} />,
+  play: async ({ canvasElement }) => {
+    const { canvas, pay, press } = await openWhileTheWalletAsks(canvasElement);
+    await press('Wallet: reject');
+    await waitFor(() => expect(pay).toBeEnabled());
+    await expect(canvas.queryByText(/INV-2026-42/)).toBeNull();
+  },
+};
+
+/** The buyer confirmed it all the same: the payment stays with the corrected invoice, and the new one says whom to ask. */
+export const ReplacedAndPaidMeanwhile: Story = {
+  render: (args) => <CorrectedWhilePaying {...args} />,
+  play: async ({ canvasElement }) => {
+    const { canvas, pay, press } = await openWhileTheWalletAsks(canvasElement);
+    await press('Wallet: confirm');
+    await expect(
+      await canvas.findByText(
+        'Already paid INV-2026-42? The payment did not move to this invoice: Acme Labs sees it and decides what happens to it. Contact Acme Labs before you pay again.',
+      ),
+    ).toBeVisible();
+    await waitFor(() => expect(pay).toBeEnabled());
+  },
+};
+
+/** The old link of a corrected invoice, opened by a buyer who paid the new one: the page says that it is paid. */
+export const ReplacedAndPaid: Story = {
+  args: {
+    view: sampleCheckout(
+      {},
+      { status: 'cancelled', replacedBy: { number: 'INV-2026-43', status: 'paid', checkoutToken: null } },
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('INV-2026-43 is paid, so there is nothing left to pay.');
+    await expect(canvas.queryByText(/Already paid/)).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Open INV-2026-43' })).toBeNull();
+  },
+};
+
+/** The wallet check refused the payer: whom to write to for a person to look at it, and no way round the check. */
+export const Blocked: Story = {
+  args: { wallet: METAMASK_ON_BASE_SEPOLIA, quoteError: 'payer_blocked' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Continue' }));
+    await canvas.findByRole('heading', { name: "This wallet can't pay this invoice" }, { timeout: 5000 });
+    await expect(canvas.getByText(/write to Acme Labs and ask for a person to look at it\.$/)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Use another wallet' })).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Contact Acme Labs' })).toBeVisible();
+  },
+};
+
+/** The seller named the wallet that pays the invoice, and this is another one: "Use another wallet". */
+export const AnotherWalletExpected: Story = {
+  args: { wallet: METAMASK_ON_BASE_SEPOLIA, quoteError: 'payer_not_expected' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Continue' }));
+    await expect(await canvas.findByRole('button', { name: 'Use another wallet' }, { timeout: 5000 })).toBeVisible();
+  },
+};
 
 /** The wallet check is down: the method step says so, in the language of the checkout. */
 export const ScreeningUnavailable: Story = {
@@ -779,7 +978,7 @@ export const ConfirmWallet: Story = {
   args: { wallet: METAMASK_ON_BASE_SEPOLIA, view: proofCheckout() },
   play: async ({ canvasElement }) => {
     const canvas = await continueToConfirmWallet(canvasElement);
-    await expect(canvas.getByText('Confirm this wallet — it is free and moves no money.')).toBeVisible();
+    await expect(canvas.getByText('Confirm this wallet: it is free and moves no money.')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Confirm in MetaMask' })).toBeEnabled();
   },
 };
@@ -901,9 +1100,9 @@ export const ConfirmBeforePayingGas: Story = {
 };
 
 /**
- * A transfer from a wallet that never confirmed the invoice: Quasar ties it to no invoice and records it as an
- * unmatched transfer, which the seller returns to the wallet that sent it. The invoice stays open: the page says so,
- * and that the confirmed wallet can still pay it. Never "the seller checks your payment".
+ * A transfer from a wallet that never confirmed the invoice: Quasar ties it to no invoice and records it for the seller
+ * as an unmatched transfer, which the buyer asks the seller to get back. The invoice stays open: the page says so, and
+ * that the confirmed wallet can still pay it. Never "the seller checks your payment".
  */
 export const UnmatchedTransfer: Story = {
   args: {
@@ -927,7 +1126,9 @@ export const UnmatchedTransfer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByText(/returns it to the wallet that sent it, and you can still pay this invoice/),
+      await canvas.findByText(
+        /to get it back, contact Acme Labs with the transaction hash\. You can still pay this invoice/,
+      ),
     ).toBeVisible();
   },
 };
@@ -1358,5 +1559,5 @@ export const PageUnderpaid: Story = onPage(Underpaid);
 /** The payment page of an invoice that expired. */
 export const PageExpired: Story = onPage(Expired);
 
-/** The payment page after a transfer from another wallet, which the seller returns. */
+/** The payment page after a transfer from another wallet, which Quasar records for the seller. */
 export const PageUnmatchedTransfer: Story = onPage(UnmatchedTransfer);

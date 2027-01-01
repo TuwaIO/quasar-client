@@ -1,0 +1,60 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/checkout/Interfaces/RefundWalletRequest" />
+
+# RefundWalletRequest
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:82](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L82)
+
+What [RefundStoreOptions.askWallet](?path=/docs/packages-quasar-sdk-checkout-interfaces-refundstoreoptions--docs#askwallet) tells Quasar before a wallet is asked to send a refund.
+
+## Properties
+
+### amount
+
+> **amount**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:93](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L93)
+
+What the wallet is asked to send, in base units (`amount` of the instructions).
+
+***
+
+### dismissed?
+
+> `optional` **dismissed?**: `string`[]
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:91](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L91)
+
+The transactions Quasar found for such requests that the merchant says were other payments. Left out where there are
+none. Quasar refuses this request again because of any other it finds, also for one of `seen`.
+
+***
+
+### from
+
+> **from**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:95](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L95)
+
+The wallet.
+
+***
+
+### id
+
+> **id**: `string`
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:84](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L84)
+
+The request. The same ID again is the same request, said once more because the answer to it was lost.
+
+***
+
+### seen
+
+> **seen**: `string`[]
+
+Defined in: [quasar-sdk/src/checkout/refundStore.ts:86](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/checkout/refundStore.ts#L86)
+
+The requests nobody saw answered that the merchant knows of: Quasar refuses this one because of any other.

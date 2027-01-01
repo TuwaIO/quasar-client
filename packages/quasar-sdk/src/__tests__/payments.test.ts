@@ -1,6 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { Quasar, QuasarSDKError } from '../index';
+import {
+  type CorrectInvoiceParams,
+  type Invoice,
+  type InvoiceDetails,
+  type PaymentsCurrency,
+  Quasar,
+  QuasarSDKError,
+  type RefundParams,
+} from '../index';
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
@@ -64,6 +72,20 @@ describe('quasar.payments', () => {
     });
   });
 
+  // An empty key was left out without a word: the call went out, and a retry of it issued a second invoice
+  it('sends an empty idempotency key too, so that Quasar refuses it', async () => {
+    const refusal = { error: { code: 'invalid_idempotency_key', message: 'Idempotency-Key must be 1–255 characters' } };
+    fetchMock.mockImplementation(async () => json(refusal, 400));
+
+    for (const call of [
+      quasar.payments.createInvoice({ amount: '49.00', expiresInMinutes: 60 }, { idempotencyKey: '' }),
+      quasar.payments.refund('inv_1', {}, { idempotencyKey: '' }),
+    ]) {
+      await expect(call).rejects.toMatchObject({ code: 'invalid_idempotency_key', status: 400 });
+    }
+    expect([0, 1].map((call) => sent(call).header('idempotency-key'))).toEqual(['', '']);
+  });
+
   it('lists invoices by status and in pages, and reads one with its newest refunds and its totals', async () => {
     fetchMock
       .mockResolvedValueOnce(json({ object: 'list', data: [INVOICE], nextCursor: 'c_2' }))
@@ -89,7 +111,47 @@ describe('quasar.payments', () => {
     expect(sent(1).url).toBe('https://quasar.example/v1/payments/invoices/inv%2F1');
   });
 
-  // Every refund and correction adds a credit note: an invoice's refunds and documents page
+  it('reads transfersPastCap with listed, unchecked reasons, checks and incomplete on invoice details', async () => {
+    const pastCap = [
+      {
+        source: 'solana_pay' as const,
+        asset: { assetId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501', symbol: 'SOL', decimals: 9 },
+        count: 14,
+        amount: '14000',
+        firstBlock: '299000100',
+        lastBlock: '299000250',
+        txHashes: ['5sigA', '5sigB'],
+        incomplete: true as const,
+        listed: { count: 2, amount: '2000', txHashes: ['5sigA'], lists: ['ofac'] },
+        unchecked: { count: 3, amount: '3000', reasons: ['lists_stale' as const, 'no_sender' as const] },
+        checks: {
+          firstAt: '2026-10-09T00:00:00.000Z',
+          lastAt: '2026-10-09T01:00:00.000Z',
+          ofac: { first: '2026-10-09T00:00:00.000Z', last: '2026-10-09T00:00:00.000Z' },
+          measures: { first: 1, last: 1 },
+        },
+      },
+    ];
+    fetchMock.mockResolvedValueOnce(
+      json({ ...INVOICE, refunds: [], refundsTotal: 0, creditNotesTotal: 0, transfersPastCap: pastCap }),
+    );
+
+    const invoice = await quasar.payments.getInvoice('inv_1');
+    expectTypeOf(invoice.transfersPastCap).toEqualTypeOf<InvoiceDetails['transfersPastCap']>();
+    expect(invoice.transfersPastCap).toEqual(pastCap);
+  });
+
+  // Quasar leaves the field out where it does not know, so a shop cannot take its absence for its own server
+  it('says where an invoice was issued, or nothing', async () => {
+    expectTypeOf<Invoice['issuedBy']>().toEqualTypeOf<'api' | 'dashboard' | undefined>();
+    fetchMock.mockResolvedValueOnce(
+      json({ object: 'list', data: [{ ...INVOICE, issuedBy: 'dashboard' }, INVOICE], nextCursor: null }),
+    );
+    const { data } = await quasar.payments.listInvoices();
+    expect(data.map(({ issuedBy }) => issuedBy)).toEqual(['dashboard', undefined]);
+  });
+
+  // Corrections and confirmed refunds add credit notes without end: an invoice's refunds and documents page
   it("pages an invoice's refunds and documents newest first, with a cursor", async () => {
     const document = {
       kind: 'credit_note',
@@ -175,14 +237,148 @@ describe('quasar.payments', () => {
     expect(await sent(2).body()).toEqual({ to: '0x1111111111111111111111111111111111111111' });
   });
 
-  // A payment that is less than the invoice asks is accepted with its shortfall, said in so many words
-  it('accepts a payment with its shortfall', async () => {
+  // Coin held for review whose sender nobody can tell names the addresses its transaction shows, each with its roles
+  // and what its screening found, and whether the transaction held more smart accounts than Quasar screens
+  it('reads the coin an invoice holds for review with the addresses of its transaction', async () => {
+    const arrival = {
+      id: 'evt_arr_1',
+      chainId: 'eip155:84532',
+      address: '0x4444444444444444444444444444444444444444',
+      amount: '1000000000000000',
+      blockNumber: '100',
+      txHash: '0xfeed',
+      at: '2026-12-09T00:00:00.000Z',
+      transactionAddresses: [
+        {
+          address: '0x1111111111111111111111111111111111111111',
+          roles: ['tx_from'],
+          screening: { status: 'passed', reasons: [], coverage: 'full' },
+        },
+        {
+          address: '0x2222222222222222222222222222222222222222',
+          roles: ['user_operation'],
+          screening: { status: 'flagged', reasons: ['ofac:sanctioned'], coverage: 'full' },
+        },
+      ],
+      screeningIncomplete: { accounts: 13, limit: 10 },
+      held: true as const,
+    };
+    fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'needs_review', unverifiedArrivals: [arrival] }));
+
+    const invoice = await quasar.payments.getInvoice('inv_1');
+    expect(invoice.unverifiedArrivals).toEqual([arrival]);
+    expectTypeOf<NonNullable<InvoiceDetails['unverifiedArrivals']>[number]>().toEqualTypeOf<{
+      id?: string;
+      chainId: string;
+      address: string;
+      amount: string | null;
+      blockNumber: string;
+      txHash: string | null;
+      at: string;
+      transactionAddresses?: {
+        address: string;
+        roles: ('tx_from' | 'tx_to' | 'tx_self' | 'user_operation')[];
+        screening?: { status: string; reasons: string[]; coverage: string | null };
+      }[];
+      screeningIncomplete?: { accounts: number; limit: number };
+      held?: true;
+      excluded?: true;
+      excludedAt?: string;
+      dust?: true;
+      otherAsset?: {
+        assetId: string;
+        symbol?: string;
+        decimals?: number;
+        quoted?: { assetId: string; symbol: string };
+      };
+    }>();
+  });
+
+  // A payment from more wallets than Quasar screens waits for a decision with no reason of a screening: only this tells why
+  it('reads that not every wallet a payment came from was screened', async () => {
+    const aml = {
+      status: 'flagged',
+      reasons: [],
+      coverage: 'full',
+      screeningIncomplete: { accounts: 6, limit: 5 },
+    };
+    fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'needs_review', aml }));
+
+    const invoice = await quasar.payments.getInvoice('inv_1');
+    expect(invoice.aml?.screeningIncomplete).toEqual({ accounts: 6, limit: 5 });
+    expectTypeOf<InvoiceDetails['aml']>().toEqualTypeOf<{
+      status: string;
+      reasons: string[];
+      coverage: string | null;
+      screeningIncomplete?: { accounts: number; limit: number };
+    } | null>();
+  });
+
+  // Accepting a mixed review can leave out held transfers whose transaction shows an address on a sanctions list
+  it('accepts a payment while leaving out selected held arrivals', async () => {
+    fetchMock.mockResolvedValueOnce(json({ ...INVOICE, status: 'paid' }));
+    await quasar.payments.acceptPayment('inv_1', {
+      reason: 'Leave out sanctioned arrival and accept buyer payment',
+      reviewVersion: 'rv_seen',
+      excludeArrivals: ['evt_sanctioned_1'],
+    });
+    expect(new URL(sent().url).pathname).toBe('/v1/payments/invoices/inv_1/accept');
+    expect(await sent().body()).toEqual({
+      reason: 'Leave out sanctioned arrival and accept buyer payment',
+      reviewVersion: 'rv_seen',
+      excludeArrivals: ['evt_sanctioned_1'],
+    });
+  });
+
+  // Closing a short refund without sending the rest keeps status failed with failureReason amount_short_closed
+  it('closes a short refund without sending the rest', async () => {
+    const closed = {
+      id: 'ref_1',
+      object: 'refund' as const,
+      invoiceId: 'inv_1',
+      status: 'failed' as const,
+      amount: '50.00',
+      currency: 'EUR',
+      mode: 'fiat_value' as const,
+      cryptoAmount: '50000000',
+      assetId: 'eip155:8453/erc20:0xusdc',
+      chainId: 'eip155:8453',
+      to: '0x1111111111111111111111111111111111111111',
+      txHash: '0xdead',
+      from: '0x2222222222222222222222222222222222222222',
+      reason: 'Partial refund',
+      failureReason: 'amount_short_closed',
+      deliveredCryptoAmount: '30000000',
+      deliveredAmount: '30.00',
+      creditNoteNumber: 'CN-2026-12',
+      unmatchedTransfer: null,
+      createdAt: '2026-12-10T00:00:00.000Z',
+      confirmedAt: null,
+    };
+    fetchMock.mockResolvedValueOnce(json(closed));
+    const refund = await quasar.payments.closeShortRefund('ref/1');
+    expect(refund).toEqual(closed);
+    expect(sent().method).toBe('POST');
+    expect(new URL(sent().url).pathname).toBe('/v1/payments/refunds/ref%2F1/close-short');
+    expect(await sent().body()).toEqual({});
+    expectTypeOf(refund.deliveredCryptoAmount).toEqualTypeOf<string | undefined>();
+    expectTypeOf(refund.deliveredAmount).toEqualTypeOf<string | undefined>();
+  });
+
+  // A payment that is less than the invoice asks is accepted with its shortfall, said in so many words, and with the
+  // review it was checked on: accepting decides on the transfers currently on review
+  it('accepts a payment with its shortfall and the review read', async () => {
     fetchMock.mockResolvedValueOnce(json(INVOICE));
     await quasar.payments.acceptPayment('inv_1', {
       reason: 'The buyer paid by card for the rest',
+      reviewVersion: 'rv_seen',
       acceptShortfall: true,
     });
-    expect(await sent().body()).toEqual({ reason: 'The buyer paid by card for the rest', acceptShortfall: true });
+    expect(await sent().body()).toEqual({
+      reason: 'The buyer paid by card for the rest',
+      reviewVersion: 'rv_seen',
+      acceptShortfall: true,
+    });
   });
 
   // A refund of the overpaid excess sends it back alone and takes no amount
@@ -195,7 +391,7 @@ describe('quasar.payments', () => {
   it('acts on an invoice: cancel, accept the payment, correct, a new payment link and its ledger with the chain check', async () => {
     fetchMock.mockImplementation(async () => json(INVOICE));
     await quasar.payments.cancelInvoice('inv_1', { reason: 'Duplicate order' });
-    await quasar.payments.acceptPayment('inv_1', { reason: 'Checked the sender' });
+    await quasar.payments.acceptPayment('inv_1', { reason: 'Checked the sender', reviewVersion: 'rv_seen' });
     await quasar.payments.correctInvoice('inv_1', { buyer: { name: 'Acme Labs GmbH', country: 'DE' } });
     await quasar.payments.replacePayLink('inv_1');
     await quasar.payments.getEvents('inv_1', { verify: true });
@@ -210,7 +406,7 @@ describe('quasar.payments', () => {
     );
     expect(calls).toEqual([
       ['POST', '/v1/payments/invoices/inv_1/cancel', { reason: 'Duplicate order' }],
-      ['POST', '/v1/payments/invoices/inv_1/accept', { reason: 'Checked the sender' }],
+      ['POST', '/v1/payments/invoices/inv_1/accept', { reason: 'Checked the sender', reviewVersion: 'rv_seen' }],
       ['POST', '/v1/payments/invoices/inv_1/correct', { buyer: { name: 'Acme Labs GmbH', country: 'DE' } }],
       ['POST', '/v1/payments/invoices/inv_1/checkout', {}],
       ['GET', '/v1/payments/invoices/inv_1/events?verify=true', undefined],
@@ -242,6 +438,80 @@ describe('quasar.payments', () => {
     expect(await sent(3).body()).toEqual({});
   });
 
+  // An invoice address pays the gas of a refund in the coin from what it holds: the refund sends at most what is left
+  // after that gas, and says what the fee took
+  it('previews and asks for a refund in the coin that sends at most what its sender can', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json({ amount: '175.49', cryptoAmount: '583327228261572', networkFee: '231000', exactPossible: true }),
+      )
+      .mockResolvedValueOnce(
+        json(
+          { refund: { id: 'ref_1', status: 'requested', cryptoAmount: '583327228261572', networkFee: '231000' } },
+          201,
+        ),
+      );
+    const params = { mode: 'exact_received' as const, sendAtMost: '583327228261572' };
+    const preview = await quasar.payments.previewRefund('inv_1', params);
+    const { refund } = await quasar.payments.refund('inv_1', params);
+    expect(await sent(0).body()).toEqual(params);
+    expect(await sent(1).body()).toEqual(params);
+    const fees: (string | null | undefined)[] = [preview.networkFee, refund.networkFee];
+    expect(fees).toEqual(['231000', '231000']);
+  });
+
+  // A transfer held for its sender goes back from the invoice address that got it, which pays the gas from it too
+  it('asks for the refund of a held transfer in the coin with the most its sender can send', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(
+        {
+          refund: { id: 'ref_2', unmatchedTransfer: 'ut_1', cryptoAmount: '583327228261572', networkFee: '231000' },
+          instructions: {},
+        },
+        201,
+      ),
+    );
+    const { refund } = await quasar.payments.refundUnmatchedTransfer('ut_1', { sendAtMost: '583327228261572' });
+    expect(await sent(0).body()).toEqual({ sendAtMost: '583327228261572' });
+    expect(refund.networkFee).toBe('231000');
+  });
+
+  // The app's own list, or a special measure, names the address a refund would go to: Quasar asks the merchant, and
+  // sends the refund there once they confirm every reason it named
+  it('asks again for a refused refund with the reasons its refusal names', async () => {
+    const started = () => json({ refund: { id: 'ref_3', status: 'requested' }, instructions: {} }, 201);
+    fetchMock
+      .mockResolvedValueOnce(
+        json(
+          {
+            error: {
+              code: 'refund_destination_required',
+              message: 'The refund address is on the list of addresses the app takes no money from',
+              reason: 'merchant_list',
+              destination: '0x00000000000000000000000000000000000000b1',
+              reasons: ['merchant:listed'],
+              measures: [],
+              listedAt: '2026-12-01T09:00:00.000Z',
+            },
+          },
+          409,
+        ),
+      )
+      .mockResolvedValueOnce(json({ amount: '49.00', exactPossible: true }))
+      .mockResolvedValueOnce(started())
+      .mockResolvedValueOnce(started());
+    const refused = await quasar.payments.refund('inv_1').catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(QuasarSDKError);
+    const { code, details } = refused as QuasarSDKError;
+    expect([code, details?.reason]).toEqual(['refund_destination_required', 'merchant_list']);
+
+    const confirmed: RefundParams = { confirmReasons: details?.reasons as string[] };
+    await quasar.payments.previewRefund('inv_1', confirmed);
+    await quasar.payments.refund('inv_1', confirmed);
+    await quasar.payments.refundUnmatchedTransfer('ut_1', confirmed);
+    for (const call of [1, 2, 3]) expect(await sent(call).body()).toEqual({ confirmReasons: ['merchant:listed'] });
+  });
+
   it('downloads documents byte for byte, with their type and file name', async () => {
     const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
     fetchMock
@@ -268,6 +538,16 @@ describe('quasar.payments', () => {
       '/v1/payments/invoices/inv_1/documents/invoice.xml',
       '/v1/payments/invoices/inv_1/documents/credit-note/ref_1.xml',
     ]);
+  });
+
+  it('rejects dot and empty path segments and unknown document kinds before sending requests', async () => {
+    await expect(quasar.payments.getDocument('inv_1', '../../../../engine/pulsar/history' as never)).rejects.toThrow();
+    await expect(quasar.payments.getDocument('inv_1', '..' as never)).rejects.toThrow();
+    await expect(quasar.payments.listInvoiceRefunds('..')).rejects.toThrow();
+    await expect(quasar.payments.getInvoice('.')).rejects.toThrow();
+    await expect(quasar.payments.getInvoice('')).rejects.toThrow();
+    await expect(quasar.payments.getCreditNote('inv_1', '..')).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('prices an amount in a method and lists the active methods', async () => {
@@ -337,6 +617,55 @@ describe('quasar.payments', () => {
     consoleError.mockRestore();
   });
 
+  it('preserves extra refusal fields (reason, hours, retryAfterSeconds) on flat 429 node_daily_limit JSON responses', async () => {
+    const msg = 'No more requests can be accepted for the rest of the day (UTC): try again in 2 h.';
+    // Flat NestJS body with string `error`
+    fetchMock.mockImplementation(async () =>
+      json(
+        {
+          statusCode: 429,
+          error: 'Too Many Requests',
+          code: 'node_daily_limit',
+          reason: 'node_daily_limit',
+          hours: 2,
+          retryAfterSeconds: 7200,
+          message: msg,
+        },
+        429,
+      ),
+    );
+    const withErrorStr = await quasar.payments.listMethods().catch((e: unknown) => e);
+    expect(withErrorStr).toBeInstanceOf(QuasarSDKError);
+    expect(withErrorStr).toMatchObject({
+      status: 429,
+      code: 'node_daily_limit',
+      message: `[Quasar SDK] Request Failed (429): ${msg}`,
+      details: { reason: 'node_daily_limit', hours: 2, retryAfterSeconds: 7200 },
+    });
+
+    // Flat EngineGuard body without `error` field
+    fetchMock.mockImplementation(async () =>
+      json(
+        {
+          code: 'node_daily_limit',
+          reason: 'node_daily_limit',
+          hours: 3,
+          retryAfterSeconds: 10800,
+          message: msg,
+        },
+        429,
+      ),
+    );
+    const withoutErrorStr = await quasar.payments.listMethods().catch((e: unknown) => e);
+    expect(withoutErrorStr).toBeInstanceOf(QuasarSDKError);
+    expect(withoutErrorStr).toMatchObject({
+      status: 429,
+      code: 'node_daily_limit',
+      message: `[Quasar SDK] Request Failed (429): ${msg}`,
+      details: { reason: 'node_daily_limit', hours: 3, retryAfterSeconds: 10800 },
+    });
+  });
+
   it('reads the refusal of a document download too, and the details a refusal adds', async () => {
     fetchMock.mockResolvedValueOnce(
       json({ error: { code: 'document_not_found', message: 'There is no receipt document', retryAfter: 5 } }, 404),
@@ -379,7 +708,9 @@ describe('quasar.payments', () => {
       expect([corrected.payUrl, corrected.invoice.payUrl, corrected.replaced.payUrl]).toEqual([pinned, pinned, pinned]);
       expect((await client.payments.replacePayLink('inv_1')).payUrl).toBe(pinned);
       expect((await client.payments.cancelInvoice('inv_1')).payUrl).toBe(pinned);
-      expect((await client.payments.acceptPayment('inv_1', { reason: 'Paid by phone' })).payUrl).toBe(pinned);
+      expect(
+        (await client.payments.acceptPayment('inv_1', { reason: 'Paid by phone', reviewVersion: 'rv_1' })).payUrl,
+      ).toBe(pinned);
     });
 
     it('leaves the links as they are without pins', async () => {
@@ -392,5 +723,94 @@ describe('quasar.payments', () => {
         'payoutAddresses: "merchant.eth" is neither an EVM nor a Solana address',
       );
     });
+
+    it('deduplicates EVM payout addresses case-insensitively while keeping Solana case-sensitive', async () => {
+      const client = new Quasar({
+        secretKey: 'sk_test_1',
+        baseUrl: 'https://quasar.example',
+        payoutAddresses: [EVM, EVM.toLowerCase(), SOL],
+      });
+      fetchMock.mockResolvedValueOnce(json(INVOICE));
+      expect((await client.payments.getInvoice('inv_1')).payUrl).toBe(pinned);
+    });
+
+    it('drops non-http(s) payUrl values instead of returning or appending #payout=', async () => {
+      const client = new Quasar({
+        secretKey: 'sk_test_1',
+        baseUrl: 'https://quasar.example',
+        payoutAddresses: [EVM],
+      });
+      for (const unsafe of [
+        `ethereum:${EVM}@8453?value=1000000`,
+        `solana:${SOL}?amount=1`,
+        'javascript:alert(1)',
+        'data:text/html,hi',
+        '//evil.example/pay/tok',
+      ]) {
+        fetchMock.mockResolvedValueOnce(json({ ...INVOICE, payUrl: unsafe }));
+        expect((await client.payments.getInvoice('inv_1')).payUrl).toBeNull();
+        fetchMock.mockResolvedValueOnce(json({ ...INVOICE, payUrl: unsafe }));
+        expect((await quasar.payments.getInvoice('inv_1')).payUrl).toBeNull();
+      }
+    });
+  });
+
+  it('rejects non-string, empty, and dot path segments in PaymentsModule methods', async () => {
+    for (const bad of ['', '.', '..', null, undefined, 123] as unknown as string[]) {
+      await expect(quasar.payments.getInvoice(bad)).rejects.toThrow(/Invalid path segment/);
+    }
+  });
+
+  // Quasar answers `invalid_request` to an invoice of an app in any other currency
+  it('names the currencies an app can invoice in', () => {
+    expectTypeOf<PaymentsCurrency>().toEqualTypeOf<'USD' | 'EUR'>();
+  });
+
+  it('sanitizes path traversal segments and separators in Content-Disposition filenames', async () => {
+    const file = (disposition: string) =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'application/pdf', 'content-disposition': disposition },
+      });
+
+    fetchMock
+      .mockResolvedValueOnce(file('attachment; filename="../../etc/passwd"'))
+      .mockResolvedValueOnce(file('attachment; filename="sub\\..\\invoice-1.pdf"'))
+      .mockResolvedValueOnce(file('attachment; filename=".."'))
+      .mockResolvedValueOnce(file('attachment; filename="../.."'))
+      .mockResolvedValueOnce(file('attachment; filename="dir/"'))
+      .mockResolvedValueOnce(file('attachment; filename="inv\t-1.pdf"'));
+
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('passwd');
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('invoice-1.pdf');
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBeNull();
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBeNull();
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBeNull();
+    expect((await quasar.payments.getDocument('inv_1', 'invoice')).filename).toBe('inv-1.pdf');
+  });
+
+  // Quasar reads `Idempotency-Key` when it issues an invoice and when it opens a refund of one. A key taken for another
+  // call would promise a retry that does nothing, while a second new link leaves the one just sent to the buyer dead
+  it('takes an idempotency key only where Quasar reads one', async () => {
+    const checkout = { invoice: INVOICE, checkoutToken: 'tok_1', payUrl: INVOICE.payUrl };
+    fetchMock
+      .mockResolvedValueOnce(json({ ...checkout, replaced: { ...INVOICE, id: 'inv_0' } }))
+      .mockResolvedValueOnce(json(checkout))
+      .mockResolvedValueOnce(json({ refund: { id: 'rf_1' }, instructions: {} }))
+      .mockResolvedValueOnce(json({ refund: { id: 'rf_2' }, instructions: {} }));
+    type Loose = Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const calls = quasar.payments as unknown as Loose;
+
+    await calls.correctInvoice('inv_0', { reason: 'Typo' }, { idempotencyKey: 'corr_1' });
+    await calls.replacePayLink('inv_1', { idempotencyKey: 'link_1' });
+    await calls.refundUnmatchedTransfer('ut_1', {}, { idempotencyKey: 'ut_ref_1' });
+    await calls.refund('inv_1', {}, { idempotencyKey: 'ref_1' });
+
+    expect([0, 1, 2, 3].map((call) => sent(call).header('idempotency-key'))).toEqual([null, null, null, 'ref_1']);
+    expectTypeOf(quasar.payments.correctInvoice).parameters.toEqualTypeOf<[string, CorrectInvoiceParams]>();
+    expectTypeOf(quasar.payments.replacePayLink).parameters.toEqualTypeOf<[string]>();
+    expectTypeOf(quasar.payments.refundUnmatchedTransfer).parameters.toEqualTypeOf<
+      [string, Pick<RefundParams, 'to' | 'confirmReasons' | 'sendAtMost'>?]
+    >();
   });
 });

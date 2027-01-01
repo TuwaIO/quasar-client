@@ -4,9 +4,9 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # walletOnConfirmStep()
 
-> **walletOnConfirmStep**(`params`): `"follow"` \| `"leave"` \| `"keep"`
+> **walletOnConfirmStep**(`params`): `"follow"` \| `"keep"` \| `"leave"`
 
-Defined in: [nova-payments/src/utils/checkout.ts:361](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/checkout.ts#L361)
+Defined in: [nova-payments/src/utils/checkout.ts:362](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/checkout.ts#L362)
 
 What the active wallet changing does on the step that confirms the wallet, where no new price is locked yet: the step
 asks the wallet connected to sign, never the one the store last had.
@@ -43,7 +43,7 @@ The payer the store holds, which the step would ask to sign for.
 
 ## Returns
 
-`"follow"` \| `"leave"` \| `"keep"`
+`"follow"` \| `"keep"` \| `"leave"`
 
 `keep`: nothing changes; `follow`: this wallet signs, or goes on to the price if it confirmed already; `leave`:
 the step closes, with no wallet to ask.

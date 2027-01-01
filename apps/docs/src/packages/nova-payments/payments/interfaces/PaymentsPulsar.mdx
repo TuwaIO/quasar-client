@@ -4,10 +4,22 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentsPulsar
 
-Defined in: [nova-payments/src/utils/handOver.ts:28](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L28)
+Defined in: [nova-payments/src/utils/handOver.ts:29](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L29)
 
 The part of the app's Pulsar store (`createPulsarStore` of `@tuwaio/pulsar-core`) the checkout uses: pass
-`injectExternalPendingTxs` and `updateTxParams` of the store, as `pulsar` of `NovaPaymentsProvider`.
+`injectExternalPendingTxs`, `updateTxParams`, `subscribeTxFinished` and `transactionsPool` of the store, as `pulsar`
+of `NovaPaymentsProvider`.
+
+## Properties
+
+### transactionsPool?
+
+> `optional` **transactionsPool?**: `Record`\<`string`, `Transaction`\>
+
+Defined in: [nova-payments/src/utils/handOver.ts:58](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L58)
+
+Transactions currently tracked in the Pulsar pool, keyed by `txKey`. Checked when the checkout mounts so a mined
+replacement found before the hook subscribed is still handed over.
 
 ## Methods
 
@@ -15,7 +27,7 @@ The part of the app's Pulsar store (`createPulsarStore` of `@tuwaio/pulsar-core`
 
 > **injectExternalPendingTxs**(`transactions`): `Promise`\<`void`\>
 
-Defined in: [nova-payments/src/utils/handOver.ts:35](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L35)
+Defined in: [nova-payments/src/utils/handOver.ts:36](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L36)
 
 Adds pending transactions to the pool and tracks them.
 
@@ -35,11 +47,36 @@ Resolves when their trackers started.
 
 ***
 
+### subscribeTxFinished()?
+
+> `optional` **subscribeTxFinished**(`listener`): () => `void`
+
+Defined in: [nova-payments/src/utils/handOver.ts:53](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L53)
+
+Subscribes to transactions that finished in Pulsar. When the wallet speeds up or cancels a payment and the
+replacement transaction is mined on chain, the checkout hands the replacement hash over to Quasar automatically.
+
+#### Parameters
+
+##### listener
+
+(`tx`) => `void`
+
+Called with each finished transaction.
+
+#### Returns
+
+Unsubscribe function.
+
+() => `void`
+
+***
+
 ### updateTxParams()?
 
 > `optional` **updateTxParams**(`txKey`, `fields`): `unknown`
 
-Defined in: [nova-payments/src/utils/handOver.ts:44](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L44)
+Defined in: [nova-payments/src/utils/handOver.ts:45](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/utils/handOver.ts#L45)
 
 Writes what became of a transaction of the pool; one it does not hold, or one that ended, it leaves as it is. With it
 the checkout ends the transactions of its payments by what Quasar knows of them, which Pulsar may not learn by itself:

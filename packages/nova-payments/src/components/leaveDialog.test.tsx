@@ -22,8 +22,9 @@ const { LeaveDialog } = await import('./LeaveDialog');
 
 type Props = Record<string, unknown>;
 
-function question() {
-  ctx = fixture.checkoutContextValue({});
+function question(state: Partial<CheckoutContextValue['state']> = {}) {
+  const plain = fixture.checkoutContextValue({});
+  ctx = { ...plain, state: { ...plain.state, ...state } as CheckoutContextValue['state'] };
   const onStay = vi.fn();
   const onLeave = vi.fn();
   const tree = render(LeaveDialog, { onStay, onLeave });
@@ -58,6 +59,15 @@ describe('the question to leave the checkout', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
     (fixture.ofType(tree, PrimaryButton)[0] as ReactElement<{ onClick: () => void }>).props.onClick();
     expect(onStay).toHaveBeenCalledTimes(2);
+  });
+
+  // On the first step no price is locked yet, and the question warned that the locked one is not kept
+  it('speaks of the locked price only while one is locked', () => {
+    const line = (tree: ReturnType<typeof question>['tree']) =>
+      fixture.elements(tree).some((element) => element.props.children === ctx.labels.leave.price);
+    expect(line(question().tree)).toBe(false);
+    unmount();
+    expect(line(question({ quote: { id: 'q_1' } as never }).tree)).toBe(true);
   });
 
   it('gives the focus to its heading when it opens', () => {

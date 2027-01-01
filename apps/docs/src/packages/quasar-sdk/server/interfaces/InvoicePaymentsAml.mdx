@@ -1,0 +1,69 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoicePaymentsAml" />
+
+# InvoicePaymentsAml
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:298](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L298)
+
+The AML screening of the wallets the payments of an invoice came from ([Invoice.aml](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs#aml)).
+
+## Extends
+
+- [`InvoiceAml`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs)
+
+## Properties
+
+### coverage
+
+> **coverage**: `string` \| `null`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:286](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L286)
+
+What screened the wallet, when known.
+
+#### Inherited from
+
+[`InvoiceAml`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs).[`coverage`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs#coverage)
+
+***
+
+### reasons
+
+> **reasons**: `string`[]
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:284](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L284)
+
+Why. On [Invoice.aml](?path=/docs/packages-quasar-sdk-server-interfaces-invoice--docs#aml), the reasons of the screening it shows, then each sanction of another wallet the
+payments came from or of an earlier part.
+
+#### Inherited from
+
+[`InvoiceAml`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs).[`reasons`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs#reasons)
+
+***
+
+### screeningIncomplete?
+
+> `optional` **screeningIncomplete?**: [`PaymentScreeningIncomplete`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentscreeningincomplete--docs)
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:305](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L305)
+
+Set when a payment came from more wallets than Quasar screens, with or without `reasons`: the others were not
+screened, so the `status` is never `passed`. In the AML mode that blocks, the payment waits for your review: check
+the wallets yourself (`senders` of [InvoiceDetails.payments](?path=/docs/packages-quasar-sdk-server-interfaces-invoicedetails--docs#payments)). Absent when every wallet was screened, and
+from an engine that does not send it yet.
+
+***
+
+### status
+
+> **status**: `string`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:279](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L279)
+
+`passed`, `flagged`, `blocked` or `failed`.
+
+#### Inherited from
+
+[`InvoiceAml`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs).[`status`](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceaml--docs#status)

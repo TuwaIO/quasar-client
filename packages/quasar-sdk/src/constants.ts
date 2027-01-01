@@ -17,8 +17,13 @@ export const PULSAR_HISTORY_ENDPOINT = '/v1/engine/pulsar/history';
  * @param txKey - The batch ID, the `txKey` of the transaction.
  * @returns The path, with the batch ID URL-encoded.
  */
-export const pulsarSyncHashEndpoint = (txKey: string): string =>
-  `${PULSAR_SYNC_ENDPOINT}/${encodeURIComponent(txKey)}/hash`;
+export const pulsarSyncHashEndpoint = (txKey: string): string => {
+  // Reject empty, non-string, and dot segments because encodeURIComponent leaves '.' and '..' unencoded.
+  if (typeof txKey !== 'string' || !txKey || txKey === '.' || txKey === '..') {
+    throw new Error(`[Quasar SDK] Invalid transaction key: "${String(txKey)}".`);
+  }
+  return `${PULSAR_SYNC_ENDPOINT}/${encodeURIComponent(txKey)}/hash`;
+};
 
 /** Path prefix of the Payments API, which `PaymentsModule` calls. */
 export const PAYMENTS_ENDPOINT = '/v1/payments';

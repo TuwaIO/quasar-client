@@ -106,7 +106,7 @@ const textOf = (tree: unknown) =>
 
 /** The neutral note of a payment not known to be handed over before the deadline, for Cosmos. */
 const NEUTRAL =
-  'Your payment is being confirmed. If it arrives after the invoice closes, Cosmos accepts it or returns it.';
+  'Your payment is being confirmed. If it arrives after the invoice closes, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.';
 
 /** The text of the status note under the payment. */
 const noteOf = (tree: unknown) =>
@@ -122,8 +122,8 @@ afterEach(() => unmount());
 // of before the deadline while that payment confirms, so the confirm step past the deadline says so instead of leaving
 // the payer to think the payment failed
 describe('the confirm step at the deadline', () => {
-  // Quasar records the payment for the seller; "You can close this window, the seller sends the receipt" is not known yet
-  it('says of an expired invoice that the seller accepts or returns the payment, and until when the page follows it', () => {
+  // A payment that arrives late waits for the seller: the page shows no canClose, which promises a receipt once paid
+  it('says of an expired invoice that the seller decides what happens to the payment, and until when the page follows it', () => {
     confirmingAt('2026-10-29T08:52:03Z', DUE, {
       status: 'expired',
       paymentOnTheWay: true,
@@ -132,7 +132,7 @@ describe('the confirm step at the deadline', () => {
     });
     const tree = render(ConfirmScreen, {});
     expect(noteOf(tree)).toBe(
-      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to Cosmos, who accepts it or returns it.',
+      'The invoice closed before your payment was confirmed. If it arrives, it is recorded and shown to Cosmos, who decides what happens to it. For questions, contact Cosmos with the transaction hash from your wallet.',
     );
     expect(textOf(tree)).toMatch(/This page follows the payment until .+\. Later, reload it to see the outcome\./);
   });
@@ -329,8 +329,8 @@ describe('the minutes left announced to screen readers', () => {
     expect(heardAt('confirm')).toBe('');
   });
 
-  // The owner's pass of the stand: the live region still said "1 minute left to pay" minutes after the invoice expired,
-  // where a screen reader reading the page would find it
+  // The live region still said "1 minute left to pay" minutes after the invoice expired, where a screen reader reading
+  // the page would find it
   it('are left behind once the deadline passed', () => {
     const liveRegion = () =>
       fixture

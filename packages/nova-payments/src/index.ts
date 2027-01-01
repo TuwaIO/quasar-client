@@ -14,6 +14,7 @@ export * from './hooks/useCheckoutStore';
 export * from './hooks/useConnectedWallet';
 export * from './hooks/useNovaPayments';
 export * from './hooks/useNow';
+export type { EarlierInvoice } from './hooks/useOpenedInvoice';
 export * from './hooks/useOutcomeEffects';
 export * from './hooks/usePayerProof';
 export * from './hooks/usePayment';

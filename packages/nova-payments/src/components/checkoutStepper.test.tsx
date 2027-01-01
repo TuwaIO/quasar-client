@@ -69,6 +69,18 @@ describe('the names of the steps', () => {
     vi.unstubAllGlobals();
   });
 
+  // White on the green of the mark was hard to see, and the steps of the payment below have the same mark in ink
+  it('have a check mark in ink once done, as the steps of a payment do', () => {
+    const done = [{ key: 'method', state: 'done' }] as unknown as Steps;
+    const marks = fixture
+      .elements(render(CheckoutStepper, { steps: done, labels: en }))
+      .map((element) => String((element.props as { className?: string }).className ?? ''))
+      .filter((classes) => classes.includes('novapay:bg-[var(--tuwa-success-icon)]') && classes.includes('rounded'));
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toContain('novapay:text-[#101014]');
+    expect(marks[0]).not.toContain('novapay:text-white');
+  });
+
   // Measured against the box with its padding, the last name of a long language ended in three points on a narrow phone
   it('are of the current step alone where the list has no room for all of them', () => {
     expect(hidden(measured({ box: 320, list: 288, names: 174 }))).toEqual([es.steps.pay, es.steps.confirm]);

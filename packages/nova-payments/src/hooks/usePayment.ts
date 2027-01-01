@@ -1,3 +1,4 @@
+import { isSameAddress } from '@tuwaio/orbit-core';
 import type { CheckoutQuote, PaymentInstructions } from '@tuwaio/quasar-sdk/checkout';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
@@ -10,7 +11,10 @@ import { payInvoice, type PayInvoiceParams } from '../utils/payInvoice';
 import { OPEN_REQUEST_MS } from '../utils/settlesWithin';
 import { PaymentWalletError, type PaymentWalletErrorKind, walletErrorKind } from '../utils/walletErrors';
 
-/** Where a payment from the wallet stands: `wallet` while the wallet asks the buyer, `submitting` while Quasar takes it. */
+/**
+ * Where a payment from the wallet stands: `wallet` while the wallet asks the buyer, `submitting` while the page sends
+ * its transaction to Quasar.
+ */
 export type PaymentStatus = 'idle' | 'switching' | 'wallet' | 'submitting';
 
 export { OPEN_REQUEST_MS };
@@ -21,21 +25,28 @@ interface OpenRequest {
   account: string;
   /** How it was asked: a signature can be asked for again, a transaction cannot. */
   path: PayPath;
-  /** Settles when the wallet answers and Quasar took it. */
+  /** Settles when the wallet answers and Quasar has recorded the transaction. */
   paying: Promise<unknown>;
   /** Until when no other request goes to this wallet. */
   until: number;
+  /** Whether the wallet answered: nothing waits in it, while Quasar may not have the payment yet. */
+  answered: boolean;
   /** Whether the wallet took a payment that is not confirmed yet. */
   unconfirmed: boolean;
   /** What the wallet was asked to send: a new price on the page does not change it. */
   instructions: PaymentInstructions;
   /** Whether the wallet took a sponsored batch, whose hash comes later: money may be on its way with no key to show. */
   accepted: boolean;
+  /** EIP-3009 authorization nonce when `path === 'relay'`, so a refreshed quote with a new nonce cannot prompt in parallel. */
+  relayNonce?: string;
 }
 
 // One per checkout store, not per pay step: the step unmounts on every screen change while the wallet keeps its request.
 // A second request next to one that waits could be confirmed too, and the buyer pays twice
 const openRequests = new WeakMap<object, OpenRequest>();
+/** Whoever is told as a request opens or changes ({@link watchWalletRequests}). */
+const watchers = new Set<() => void>();
+const requestsChanged = () => watchers.forEach((watch) => watch());
 
 /**
  * Whether the wallet took a sponsored batch of this checkout that has no hash yet: nothing the store knows of, and still the
@@ -48,6 +59,63 @@ const openRequests = new WeakMap<object, OpenRequest>();
 export function isPaymentAccepted(store: object): boolean {
   const open = openRequests.get(store);
   return Boolean(open?.accepted && Date.now() < open.until);
+}
+
+/**
+ * What the wallet still has of a payment this checkout asked it for, also once the pay step is gone: the wallet goes on
+ * asking, and shows its requests one after another.
+ *
+ * @param store - The checkout store.
+ * @returns `waiting` while nobody answered the request, `taken` once the wallet took it and Quasar does not have the
+ * payment yet, `null` without a request or once it is too old to count.
+ * @internal
+ */
+export function walletRequestOf(store: object): 'waiting' | 'taken' | null {
+  const open = openRequests.get(store);
+  if (!open || Date.now() >= open.until) return null;
+  return open.answered || open.unconfirmed ? 'taken' : 'waiting';
+}
+
+/**
+ * Whether a wallet still asks the buyer for the payment of a checkout. It shows its requests one after another, so another one
+ * waits behind it, and the buyer may confirm both.
+ *
+ * @param store - The checkout store.
+ * @param wallet - The wallet.
+ * @returns `true` while that account of the wallet was asked and nobody answered.
+ * @internal
+ */
+export function isWalletAskedBy(store: object, wallet: Pick<CheckoutWallet, 'family' | 'address'> | null): boolean {
+  const account = openRequests.get(store)?.account;
+  return (
+    walletRequestOf(store) === 'waiting' &&
+    Boolean(wallet && account && isSameAddress(wallet.family, account, wallet.address))
+  );
+}
+
+/**
+ * Tells of every request to a wallet that opens, is taken or is answered ({@link walletRequestOf} then says what is so).
+ *
+ * @param watch - Called with each change.
+ * @returns Stops it.
+ * @internal
+ */
+export function watchWalletRequests(watch: () => void): () => void {
+  watchers.add(watch);
+  return () => void watchers.delete(watch);
+}
+
+/**
+ * {@link walletRequestOf}, read again as the wallet answers.
+ *
+ * @param store - The checkout store.
+ * @returns What the wallet still has of a payment of this checkout.
+ * @internal
+ */
+export function useWalletRequest(store: object): ReturnType<typeof walletRequestOf> {
+  const [, setChanges] = useState(0);
+  useEffect(() => watchWalletRequests(() => setChanges((changes) => changes + 1)), []);
+  return walletRequestOf(store);
 }
 
 /** What {@link usePayment} needs. */
@@ -84,7 +152,7 @@ export interface Payment {
   askedWallet: CheckoutWallet | null;
   /** What the wallet was asked to send, for the window: a request that waits keeps its amount under a new price. */
   askedInstructions: PaymentInstructions | null;
-  /** Pays the quote from the wallet; resolves when Quasar took it or the wallet refused. */
+  /** Pays the quote from the wallet; resolves when Quasar has recorded the transaction or the wallet refused. */
   pay: () => Promise<void>;
   /** Asks the wallet to switch to the quote's chain. */
   switchNetwork: () => Promise<void>;
@@ -116,7 +184,9 @@ export function usePayment({
   const [status, setStatus] = useState<PaymentStatus>('idle');
   const [problem, setProblem] = useState<PaymentWalletErrorKind | null>(() => {
     const kept = openRequests.get(store);
-    const stillKept = kept?.unconfirmed && kept.account === wallet?.address && Date.now() < kept.until;
+    const stillKept =
+      Boolean(kept?.unconfirmed && wallet && isSameAddress(wallet.family, kept.account, wallet.address)) &&
+      Date.now() < (kept?.until ?? 0);
     const fromBeforeReload = invoiceId ? keptBatchOf(invoiceId) : null;
     return stillKept || fromBeforeReload ? 'sentUnconfirmed' : null;
   });
@@ -127,11 +197,7 @@ export function usePayment({
   useEffect(() => {
     if (!invoiceId || openRequests.has(store)) return;
     const kept = keptBatchOf(invoiceId);
-    if (!kept) {
-      // Kept in the browser: a batch that no longer counts leaves it
-      forgetBatch(invoiceId);
-      return;
-    }
+    if (!kept) return;
     const paying = Promise.reject(
       new PaymentWalletError('sentUnconfirmed', 'The sponsored payment is not confirmed yet'),
     );
@@ -142,6 +208,7 @@ export function usePayment({
       path: 'paymaster',
       paying,
       until,
+      answered: true,
       unconfirmed: true,
       instructions: kept.instructions,
       accepted: true,
@@ -157,7 +224,9 @@ export function usePayment({
           account: kept.account,
           connectorType: kept.connectorType,
         });
-        void store.getState().submit({ txKey, connectorType: kept.connectorType, methodId: kept.methodId });
+        void store
+          .getState()
+          .submit({ txKey, from: kept.account, connectorType: kept.connectorType, methodId: kept.methodId });
       },
     });
   }, [invoiceId, adapter, store]);
@@ -189,11 +258,21 @@ export function usePayment({
       run('wallet', async (isCurrent) => {
         if (!adapter || !quote || !wallet) return setProblem('unsupported');
         setAskedWallet(wallet);
-        // Closing our window leaves the request open in the wallet. Only a repeat of a signature (`relay`) may be asked
-        // again: it pays once however often it is signed. Who pays the gas changes nothing about the rest, both move money
+        // Closing our window leaves the request open in the wallet. Only a repeat of the same EIP-3009 nonce (`relay`)
+        // may be asked again: a refreshed quote with a new nonce could settle alongside the first if both are signed.
         const waiting = openRequests.get(store);
-        const repeatsSignature = waiting?.path === 'relay' && path === 'relay';
-        if (waiting?.account === wallet.address && !repeatsSignature && Date.now() < waiting.until) {
+        const relayNonce = path === 'relay' ? quote.gasless?.relay?.typedData?.message?.nonce : undefined;
+        const repeatsSignature =
+          waiting?.path === 'relay' &&
+          path === 'relay' &&
+          relayNonce !== undefined &&
+          waiting.relayNonce === relayNonce;
+        if (
+          waiting &&
+          isSameAddress(wallet.family, waiting.account, wallet.address) &&
+          !repeatsSignature &&
+          Date.now() < waiting.until
+        ) {
           // The window shows again and says that the request waits in the wallet, with what that request sends
           setAskedInstructions(waiting.instructions);
           await waiting.paying;
@@ -205,11 +284,14 @@ export function usePayment({
           path,
           paying: Promise.resolve(),
           until: Date.now() + OPEN_REQUEST_MS,
+          answered: false,
           unconfirmed: false,
           instructions: quote.instructions,
           accepted: false,
+          ...(relayNonce !== undefined && { relayNonce }),
         };
         openRequests.set(store, entry);
+        requestsChanged();
         const paying = payInvoice({
           adapter,
           store,
@@ -218,7 +300,9 @@ export function usePayment({
           path,
           paymasterUrl,
           onWalletDone: () => {
+            entry.answered = true;
             if (path === 'paymaster') entry.accepted = true;
+            requestsChanged();
             if (isCurrent()) setStatus('submitting');
           },
           onBatchAccepted: (batchId) => {
@@ -247,6 +331,7 @@ export function usePayment({
         entry.paying = paying;
         const settled = () => {
           if (openRequests.get(store) === entry) openRequests.delete(store);
+          requestsChanged();
           if (invoiceId) forgetBatch(invoiceId);
         };
         paying.then(settled, (error: unknown) => {
@@ -254,6 +339,7 @@ export function usePayment({
           // The wallet took it and it may still land: "do not pay again" holds after Back and a new price too
           entry.unconfirmed = true;
           entry.until = Date.now() + BATCH_HELD_MS;
+          requestsChanged();
         });
         await paying;
       }),

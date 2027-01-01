@@ -5,6 +5,7 @@
 import { ofetch } from 'ofetch';
 
 import { BASE_API_URL } from '../constants';
+import { callRules } from '../core/callRules';
 import { QuasarSDKError, toQuasarSDKError } from '../core/errors';
 import type { Buyer, InvoiceLocale } from '../modules/payments/types';
 import type {
@@ -23,24 +24,34 @@ const REQUEST_TIMEOUT_MS = 45_000;
 const RELAY_TIMEOUT_MS = 90_000;
 
 /** Path of a checkout route: `/v1/payments/checkout/:token` and below. */
-export const checkoutPath = (token: string, route = '') =>
-  `/v1/payments/checkout/${encodeURIComponent(token)}${route ? `/${route}` : ''}`;
+export const checkoutPath = (token: string, route = '') => {
+  // Reject empty, non-string, and dot segments so callers cannot traverse outside /v1/payments/checkout/:token.
+  if (typeof token !== 'string' || !token || token === '.' || token === '..') {
+    throw new Error(`[Quasar SDK] Invalid checkout token: "${String(token)}".`);
+  }
+  if (route && route.split('/').some((part) => part === '.' || part === '..')) {
+    throw new Error(`[Quasar SDK] Invalid checkout route: "${route}".`);
+  }
+  return `/v1/payments/checkout/${encodeURIComponent(token)}${route ? `/${route}` : ''}`;
+};
 
 /**
  * The checkout routes of one checkout token. Every call throws `QuasarSDKError` (with the Payments `code`) on a refusal.
  *
  * @param token - The checkout token.
- * @param baseUrl - The Quasar API.
+ * @param customBaseUrl - The Quasar API; Quasar Cloud when left out or empty, as an unset variable of the environment is.
  * @returns The calls.
  * @internal
  */
-export function checkoutApi(token: string, baseUrl: string = BASE_API_URL): CheckoutApi {
+export function checkoutApi(token: string, customBaseUrl?: string): CheckoutApi {
+  // Empty, the calls went to the site the checkout stands on
+  const baseUrl = customBaseUrl || BASE_API_URL;
   const call = async <T>(route: string, body?: object, timeout = REQUEST_TIMEOUT_MS): Promise<T> => {
     try {
       return await ofetch<T>(checkoutPath(token, route), {
         baseURL: baseUrl,
         method: body ? 'POST' : 'GET',
-        timeout,
+        ...callRules(timeout),
         ...(body ? { body } : {}),
       });
     } catch (error) {
@@ -53,23 +64,36 @@ export function checkoutApi(token: string, baseUrl: string = BASE_API_URL): Chec
     payerProofMessage: (body: { payer: string }) => call<PayerProofMessage>('payer-proof/message', body),
     payerProof: (body: { payer: string; message: string; signature: string }) =>
       call<PayerProofConfirmation>('payer-proof', body),
-    buyer: (body: { buyer: Buyer; company?: boolean }) => call<CheckoutView>('buyer', body),
+    buyer: (body: { buyer: Omit<Buyer, 'externalId'>; company?: boolean }) => call<CheckoutView>('buyer', body),
     locale: (locale: InvoiceLocale) => call<{ locale: InvoiceLocale }>('locale', { locale }),
     submit: async ({
       methodId,
+      replaces,
       ...body
     }: {
       txKey: string;
       from?: string;
       connectorType?: string;
       methodId?: string;
+      replaces?: string;
     }) => {
-      if (!methodId) return call<{ txKey: string; status: string }>('submit', body);
+      const extra = {
+        ...(methodId ? { methodId } : {}),
+        ...(replaces ? { replaces } : {}),
+      };
+      if (Object.keys(extra).length === 0) return call<{ txKey: string; status: string }>('submit', body);
       try {
-        return await call<{ txKey: string; status: string }>('submit', { ...body, methodId });
+        return await call<{ txKey: string; status: string }>('submit', { ...body, ...extra });
       } catch (error) {
-        // An engine older than the field refuses what it does not know. A real refusal comes again, with one more request
+        // An engine older than these optional fields refuses what it does not know. A real refusal comes again, with one more request
         if (!(error instanceof QuasarSDKError) || error.status !== 400) throw error;
+        if (methodId && replaces) {
+          try {
+            return await call<{ txKey: string; status: string }>('submit', { ...body, methodId });
+          } catch (inner) {
+            if (!(inner instanceof QuasarSDKError) || inner.status !== 400) throw inner;
+          }
+        }
         return call<{ txKey: string; status: string }>('submit', body);
       }
     },

@@ -3,15 +3,22 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
+  type InvoiceOtherAsset,
+  type InvoicePayment,
+  type InvoiceUnverifiedArrival,
   isPaymentWebhookEvent,
   isWebhookTestEvent,
   type PaymentWebhookEvent,
   type PaymentWebhookEventType,
+  type PaymentWebhookExcludedArrival,
   type PaymentWebhookUnmatchedTransfer,
+  type QuasarWebhook,
   QuasarWebhookError,
+  type TransactionWebhookEvent,
   verifyWebhook,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TEST_EVENT,
+  type WebhookTestEvent,
 } from '../index';
 
 const SECRET = 'whsec_test_1';
@@ -102,6 +109,53 @@ describe('verifyWebhook', () => {
     const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
     expect(isPaymentWebhookEvent(event)).toBe(false);
     expect(event).toMatchObject({ txKey: '0x3a5f', status: 'Success' });
+  });
+
+  it('names what a transaction webhook says of a replacement, and of the invoice and the check in an app with Payments', async () => {
+    const body: TransactionWebhookEvent = {
+      txKey: '0x3a5f',
+      hash: '0x3a5f',
+      status: 'Replaced',
+      action: 'Replaced',
+      chainId: '1',
+      timestamp: Math.floor(NOW.getTime() / 1000),
+      sentAt: NOW.toISOString(),
+      replacedTxHash: '0x4b60',
+      replacedReason: 'repriced',
+      appInvoiceId: 'inv_1',
+      amlStatus: 'passed',
+      amlRiskScore: '0',
+    };
+    const event = await verifyWebhook({
+      body: JSON.stringify(body),
+      signature: sign(JSON.stringify(body)),
+      secret: SECRET,
+      now: NOW,
+    });
+    expect(event).toEqual(body);
+    expectTypeOf<TransactionWebhookEvent['replacedReason']>().toEqualTypeOf<
+      'repriced' | 'cancelled' | 'replaced' | 'unknown' | undefined
+    >();
+    // `null` for a transaction that pays no invoice, and while no check of its sender has ended
+    expectTypeOf<TransactionWebhookEvent['appInvoiceId']>().toEqualTypeOf<string | null | undefined>();
+    expectTypeOf<TransactionWebhookEvent['amlRiskScore']>().toEqualTypeOf<string | null | undefined>();
+  });
+
+  it('says of a failed transaction whether it may have landed', async () => {
+    const body: TransactionWebhookEvent = {
+      txKey: '0x3a5f',
+      status: 'Failed',
+      action: 'Failed',
+      chainId: '1',
+      timestamp: Math.floor(NOW.getTime() / 1000),
+      sentAt: NOW.toISOString(),
+      mightHaveLanded: true,
+    };
+    const raw = JSON.stringify(body);
+    const event = await verifyWebhook({ body: raw, signature: sign(raw), secret: SECRET, now: NOW });
+    expect(event).toEqual(body);
+    // Left out, never `false`: an engine that does not know the mark says as little
+    expectTypeOf<TransactionWebhookEvent['mightHaveLanded']>().toEqualTypeOf<true | undefined>();
   });
 
   it('refuses an old transaction webhook captured by a researcher (8.77 h old, no sentAt)', async () => {
@@ -289,11 +343,231 @@ describe('verifyWebhook', () => {
       reason: 'late' | 'aml' | 'quote_expired' | 'unverified_arrival' | null;
       txHash: string | null;
       chainId?: string | null;
-      senders?: string[];
       late?: true;
+      transactionAddresses?: {
+        address: string;
+        roles: ('tx_from' | 'tx_to' | 'tx_self' | 'user_operation')[];
+        screening?: { status: string; reasons: string[]; coverage: string | null };
+      }[];
+      screeningIncomplete?: { accounts: number; limit: number };
     }>();
     // The network of the transaction, so that an unmatched transfer opens in the explorer
     expectTypeOf<PaymentWebhookUnmatchedTransfer['chainId']>().toEqualTypeOf<string | null | undefined>();
+  });
+
+  // Coin the merchant marked as not a payment sends no webhook of its own: the invoice that expired then, or was
+  // cancelled again as it was before the hold, says so by the mark, which tells a second invoice.cancelled from the first
+  it('reads the mark of an invoice that ended once its coin was marked as not a payment', async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.cancelled',
+      data: { invoice: { id: 'inv_1', object: 'invoice', status: 'cancelled' }, notAPayment: true },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.notAPayment).toBe(true);
+    expectTypeOf<PaymentWebhookEvent['data']['notAPayment']>().toEqualTypeOf<true | undefined>();
+  });
+
+  // Coin told only, dust above all: payment.unverified names it as the invoice lists it among its unverified arrivals,
+  // with the addresses its transaction shows and what their screening found
+  it('reads the coin of payment.unverified: dust with the addresses of its transaction', async () => {
+    const arrival = {
+      chainId: 'eip155:8453',
+      address: '0x2222222222222222222222222222222222222222',
+      amount: '9',
+      blockNumber: '100',
+      txHash: `0x${'ab'.repeat(32)}`,
+      at: '2026-10-10T11:58:00.000Z',
+      dust: true,
+      transactionAddresses: [
+        {
+          address: '0x1000000000000000000000000000000000000001',
+          roles: ['tx_from'],
+          screening: { status: 'flagged', reasons: ['ofac:sanctioned'], coverage: 'sanctions_only' },
+        },
+      ],
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'payment.unverified',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'open' },
+        transaction: { txHash: arrival.txHash, chainId: arrival.chainId },
+        arrival,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.arrival).toEqual(arrival);
+    expect(event.data.arrival?.transactionAddresses?.[0]?.screening?.reasons).toEqual(['ofac:sanctioned']);
+    expectTypeOf<PaymentWebhookEvent['data']['arrival']>().toEqualTypeOf<InvoiceUnverifiedArrival | undefined>();
+  });
+
+  // Coin of another asset or network than the quote asked for pays nothing: payment.unverified names its asset, by its
+  // symbol and decimals where Quasar knows them, and what the quote asked for when it was told, which a later quote
+  // does not change
+  it('reads coin of another asset of payment.unverified with what the quote asked for', async () => {
+    const arrival = {
+      chainId: 'eip155:84532',
+      address: '0x2222222222222222222222222222222222222222',
+      amount: '1000000',
+      blockNumber: '100',
+      txHash: `0x${'cd'.repeat(32)}`,
+      at: '2026-10-10T11:58:00.000Z',
+      otherAsset: {
+        assetId: 'eip155:84532/erc20:0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2',
+        quoted: { assetId: 'eip155:84532/erc20:0x036CbD53842c5426634e7929541eC2318f3dCF7e', symbol: 'USDC' },
+      },
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'payment.unverified',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'open' },
+        transaction: { txHash: arrival.txHash, chainId: arrival.chainId },
+        arrival,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.arrival).toEqual(arrival);
+    expect(event.data.arrival?.otherAsset?.quoted?.symbol).toBe('USDC');
+    expectTypeOf<InvoiceUnverifiedArrival['otherAsset']>().toEqualTypeOf<InvoiceOtherAsset | undefined>();
+    expectTypeOf<InvoiceOtherAsset['symbol']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<InvoiceOtherAsset['decimals']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<NonNullable<InvoiceOtherAsset['quoted']>>().toEqualTypeOf<{ assetId: string; symbol: string }>();
+  });
+
+  // Coin the merchant accepted on review names no sender: the money events credit it among the payments with the
+  // address it reached and when it was accepted, by no transaction where the balance of the address alone showed it
+  it('reads coin an acceptance credited among the payments of a money event', async () => {
+    const accepted = {
+      txHash: null,
+      chainId: 'eip155:8453',
+      amount: '49000000000000000',
+      methodId: 'ap_eth',
+      senders: [],
+      blockRef: '101',
+      at: '2026-10-10T11:40:00.000Z',
+      acceptedArrival: {
+        address: '0x2222222222222222222222222222222222222222',
+        acceptedAt: '2026-10-10T11:59:00.000Z',
+      },
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      data: { invoice: { id: 'inv_1', object: 'invoice', status: 'paid' }, payments: [accepted] },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.payments).toEqual([accepted]);
+    expectTypeOf<InvoicePayment['txHash']>().toEqualTypeOf<string | null>();
+    expectTypeOf<InvoicePayment['acceptedArrival']>().toEqualTypeOf<
+      { address: string; acceptedAt: string } | undefined
+    >();
+  });
+
+  // Coin held for review whose sender nobody can tell: the review names the addresses its transaction shows, each with
+  // its roles and what its screening found, and whether the transaction held more smart accounts than Quasar screens
+  it('reads the addresses of the transaction of coin held for review, with what their screening found', async () => {
+    const review = {
+      reason: 'unverified_arrival',
+      txHash: '0xfeed',
+      chainId: 'eip155:84532',
+      transactionAddresses: [
+        {
+          address: '0x1111111111111111111111111111111111111111',
+          roles: ['tx_from'],
+          screening: { status: 'passed', reasons: [], coverage: 'full' },
+        },
+        {
+          address: '0x2222222222222222222222222222222222222222',
+          roles: ['user_operation'],
+          screening: { status: 'flagged', reasons: ['ofac:sanctioned'], coverage: 'full' },
+        },
+      ],
+      screeningIncomplete: { accounts: 13, limit: 10 },
+    };
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.needs_review',
+      data: { invoice: { id: 'inv_1', object: 'invoice', status: 'needs_review' }, review },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.review).toEqual(review);
+  });
+
+  it('reads byHand on a manually recorded refund.confirmed webhook and omits recordedBy from the type', async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'refund.confirmed',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'refunded' },
+        refund: { id: 'ref_1', object: 'refund', status: 'confirmed' },
+        byHand: true,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.byHand).toBe(true);
+    expectTypeOf<PaymentWebhookEvent['data']['byHand']>().toEqualTypeOf<true | undefined>();
+    expect('recordedBy' in event.data).toBe(false);
+  });
+
+  it('reads excludedArrivals on invoice.payment_accepted without counting them as credited payments', async () => {
+    const excludedArrivals: PaymentWebhookExcludedArrival[] = [
+      {
+        id: 'evt_bad_1',
+        chainId: 'eip155:8453',
+        address: '0x4444444444444444444444444444444444444444',
+        amount: '500000',
+        blockNumber: '200',
+        txHash: '0xbad',
+        notCredited: true,
+      },
+    ];
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.payment_accepted',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'paid' },
+        excludedArrivals,
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.excludedArrivals).toEqual(excludedArrivals);
+    expectTypeOf<PaymentWebhookEvent['data']['excludedArrivals']>().toEqualTypeOf<
+      PaymentWebhookExcludedArrival[] | undefined
+    >();
+  });
+
+  it('reads a closed short refund on invoice.partially_refunded', async () => {
+    const body = JSON.stringify({
+      ...JSON.parse(paymentEvent('2026-10-10T11:59:59.000Z')),
+      type: 'invoice.partially_refunded',
+      data: {
+        invoice: { id: 'inv_1', object: 'invoice', status: 'partially_refunded' },
+        refund: {
+          id: 'ref_1',
+          object: 'refund',
+          status: 'failed',
+          failureReason: 'amount_short_closed',
+          creditNoteNumber: 'CN-2026-12',
+          deliveredCryptoAmount: '30000000',
+          deliveredAmount: '30.00',
+        },
+      },
+    });
+    const event = await verifyWebhook({ body, signature: sign(body), secret: SECRET, now: NOW });
+    if (!isPaymentWebhookEvent(event)) throw new Error('A payment event');
+    expect(event.data.refund?.status).toBe('failed');
+    expect(event.data.refund?.failureReason).toBe('amount_short_closed');
+    expect(event.data.refund?.deliveredCryptoAmount).toBe('30000000');
+    expect(event.data.refund?.deliveredAmount).toBe('30.00');
+    expect(event.data.refund?.creditNoteNumber).toBe('CN-2026-12');
   });
 });
 
@@ -332,6 +606,17 @@ describe('the test event of an endpoint', () => {
     await expect(
       verifyWebhook({ body: fresh, signature: sign(fresh, 'whsec_other'), secret: SECRET, now: NOW }),
     ).rejects.toMatchObject({ code: 'invalid_signature' });
+  });
+
+  it('rejects an invalid Date passed as now with invalid_options instead of bypassing replay checks', async () => {
+    const staleBody = paymentEvent('2020-01-01T00:00:00.000Z');
+    await expect(
+      verifyWebhook({ body: staleBody, signature: sign(staleBody), secret: SECRET, now: new Date(Number.NaN) }),
+    ).rejects.toMatchObject({ code: 'invalid_options' });
+  });
+
+  it('includes WebhookTestEvent in the return type of verifyWebhook', () => {
+    expectTypeOf<Awaited<ReturnType<typeof verifyWebhook>>>().toEqualTypeOf<QuasarWebhook | WebhookTestEvent>();
   });
 
   it('is no test event for a payment event or a transaction webhook', () => {

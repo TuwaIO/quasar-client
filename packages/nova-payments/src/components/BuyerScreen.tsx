@@ -1,5 +1,6 @@
 import { cn } from '@tuwaio/nova-core';
 import type { Buyer } from '@tuwaio/quasar-sdk';
+import type { CheckoutError } from '@tuwaio/quasar-sdk/checkout';
 import { type FormEvent, Fragment, useId, useMemo, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
@@ -11,7 +12,9 @@ import {
   buyerIssues,
   cleanBuyer,
   countryOptions,
+  hasBusinessTaxId,
 } from '../utils/buyer';
+import { refusalOfAnyStepText } from '../utils/refusals';
 import { focusRing } from './classes';
 import { ChevronDownIcon } from './icons';
 import { CheckBox, PrimaryButton, ScreenContent, ScreenError, ScreenFooter } from './ScreenParts';
@@ -32,6 +35,15 @@ const issueText = (labels: NovaPaymentsLabels, issue: BuyerIssue) =>
       ? labels.buyer.invalidCountry
       : labels.buyer.required;
 
+/** Why the details were not saved. The buyer is asked to check them only where Quasar found them wrong. */
+const refusedText = (error: CheckoutError, labels: NovaPaymentsLabels, merchant: string) => {
+  const { code, status = 400 } = error;
+  const ofAnyStep = refusalOfAnyStepText(error, labels, merchant);
+  if (ofAnyStep !== null) return ofAnyStep;
+  if (code === 'request_failed') return labels.pay.noAnswer;
+  return status === 400 ? labels.buyer.refused : labels.error.generic;
+};
+
 /** Fields on two columns from 640 px; the others take the whole row. */
 const HALF_WIDTH = new Set<keyof Buyer>(['postalCode', 'city', 'taxId', 'registrationNumber']);
 // On a page the screen has the room for these side by side too, when its area is wide enough
@@ -50,8 +62,9 @@ const inputClass = (invalid: boolean) =>
 /**
  * The buyer details step, shown when the merchant's settings ask for the buyer and the invoice was issued without
  * them: the email, then a company invoice on request (a card under the email), then the details — the name, the
- * country, the address, and for a company its tax ID. The fields carry `autocomplete` tokens (WCAG 1.3.5), errors are
- * tied to their fields and announced, and the invoice document is issued once the details are taken.
+ * country, the address, and for a company its tax ID, which one in the United States or its territories may leave
+ * empty. The fields carry `autocomplete` tokens (WCAG 1.3.5), errors are tied to their fields and announced, and the
+ * invoice document is issued once the details are taken.
  *
  * @returns The buyer details step.
  */
@@ -66,7 +79,7 @@ export function BuyerScreen() {
   if (!checkout || checkout.buyer.collect === 'off') return null;
 
   const collect = checkout.buyer.collect as BuyerCollect;
-  const fields = buyerFields(collect, company);
+  const fields = buyerFields(collect, company, values.country);
   const issues = buyerIssues(values, collect, company);
   const set = (name: keyof Buyer, value: string) => setValues((current) => ({ ...current, [name]: value }));
 
@@ -78,7 +91,8 @@ export function BuyerScreen() {
       return;
     }
     setSending(true);
-    await store.getState().setBuyer(cleanBuyer(values), { company });
+    // Only what the form shows: company details typed before the box was unticked were printed on the invoice
+    await store.getState().setBuyer(cleanBuyer(values, fields), { company });
     setSending(false);
   };
 
@@ -93,6 +107,10 @@ export function BuyerScreen() {
           {fields.map((field, index) => {
             const inputId = `${id}-${field.name}`;
             const issue = submitted ? issues[field.name] : undefined;
+            const hint =
+              field.name === 'taxId' && !hasBusinessTaxId(values.country) ? labels.buyer.taxIdHintUs : undefined;
+            const describedBy =
+              [hint && `${inputId}-hint`, issue && `${inputId}-error`].filter(Boolean).join(' ') || undefined;
             const input =
               field.type === 'country' ? (
                 <div className="novapay:relative">
@@ -101,7 +119,7 @@ export function BuyerScreen() {
                     autoComplete={field.autoComplete}
                     required={field.required}
                     aria-invalid={Boolean(issue)}
-                    aria-describedby={issue ? `${inputId}-error` : undefined}
+                    aria-describedby={describedBy}
                     value={values.country ?? ''}
                     onChange={(event) => set('country', event.target.value)}
                     className={cn(
@@ -129,7 +147,7 @@ export function BuyerScreen() {
                   autoComplete={field.autoComplete}
                   required={field.required}
                   aria-invalid={Boolean(issue)}
-                  aria-describedby={issue ? `${inputId}-error` : undefined}
+                  aria-describedby={describedBy}
                   value={values[field.name] ?? ''}
                   onChange={(event) => set(field.name, event.target.value)}
                   className={inputClass(Boolean(issue))}
@@ -140,7 +158,8 @@ export function BuyerScreen() {
                 <div
                   className={cn(
                     'novapay:flex novapay:flex-col novapay:gap-1.5',
-                    !HALF_WIDTH.has(field.name) &&
+                    // A field with a hint takes the whole row: half of one would make three lines of the hint
+                    (!HALF_WIDTH.has(field.name) || hint) &&
                       (display === 'page' && PAGE_HALF_WIDTH.has(field.name)
                         ? 'novapay:sm:@max-[519px]:col-span-2'
                         : 'novapay:sm:col-span-2'),
@@ -166,6 +185,14 @@ export function BuyerScreen() {
                     )}
                   </label>
                   {input}
+                  {hint && (
+                    <span
+                      id={`${inputId}-hint`}
+                      className="novapay:text-[11px] novapay:text-[var(--tuwa-text-secondary)]"
+                    >
+                      {hint}
+                    </span>
+                  )}
                   {issue && (
                     <span id={`${inputId}-error`} className="novapay:text-[11px] novapay:text-[var(--tuwa-error-text)]">
                       {issueText(labels, issue)}
@@ -192,7 +219,9 @@ export function BuyerScreen() {
           })}
         </div>
         {/* What Quasar answers is in English: the buyer reads the language of the checkout */}
-        {state.error && state.phase === 'buyer' && <ScreenError>{labels.buyer.refused}</ScreenError>}
+        {state.error && state.phase === 'buyer' && (
+          <ScreenError>{refusedText(state.error, labels, checkout.merchant.name)}</ScreenError>
+        )}
       </ScreenContent>
       <ScreenFooter>
         <PrimaryButton type="submit" busy={sending}>

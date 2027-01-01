@@ -1,6 +1,8 @@
 import type { CheckoutPhase, CheckoutView } from '@tuwaio/quasar-sdk/checkout';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
+import { safeHttpUrl } from '../utils/safeHttpUrl';
+
 /**
  * Tells the app once that the invoice is paid, when the checkout reaches the paid outcome.
  *
@@ -64,10 +66,12 @@ export function useAutoReturn({
   // with no "Stay here"
   if (seconds > 0 !== (started !== null)) setStarted(seconds > 0 ? now : null);
   const startedAt = seconds > 0 ? (started ?? now) : now;
+  // Validate the scheme on the client so an untrusted successUrl can never trigger navigation to javascript: or data:
+  const targetUrl = safeHttpUrl(url);
   const [stayed, setStayed] = useState(false);
-  const left = url && seconds > 0 && !stayed ? Math.max(0, seconds - Math.floor((now - startedAt) / 1000)) : null;
+  const left = targetUrl && seconds > 0 && !stayed ? Math.max(0, seconds - Math.floor((now - startedAt) / 1000)) : null;
   const leave = useEffectEvent(() => {
-    if (url) navigate(url);
+    if (targetUrl) navigate(targetUrl);
   });
   useEffect(() => {
     if (left === 0) leave();

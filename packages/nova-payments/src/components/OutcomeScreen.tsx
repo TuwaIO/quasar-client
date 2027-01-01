@@ -1,6 +1,7 @@
 import { cn } from '@tuwaio/nova-core';
 import { HashLink } from '@tuwaio/nova-transactions';
 import { parseCaip10AccountId } from '@tuwaio/orbit-core';
+import type { CheckoutInvoice } from '@tuwaio/quasar-sdk/checkout';
 import { type ReactNode, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
@@ -11,6 +12,7 @@ import {
   isInvoicePaymentUnresolved,
   isMovedMoneyFailure,
   isPaymentOnTheWay,
+  mayStillArrive,
   type UnconfirmedFollowUp,
   unconfirmedFollowUp,
   unconfirmedTxKey,
@@ -20,6 +22,7 @@ import { networkName, payerFor } from '../utils/methods';
 import {
   addressOfWallet,
   contactHref,
+  isMethodNotOffered,
   isSameWallet,
   leftTheWalletText,
   methodErrorText,
@@ -100,7 +103,18 @@ const LEFT_THE_WALLET: ReadonlySet<UnconfirmedFollowUp> = new Set([
   'arrivedUnverified',
 ]);
 
-/** Whether two account addresses are one: EVM ones in any case, Solana (base58) ones exactly. */
+/**
+ * The payment the invoice that replaced a corrected one has of its own: it is paid, or (`other`) its payment is on its
+ * way, came in part, waits for the seller or was returned.
+ */
+const PAYMENT_OF_THE_NEW: Readonly<Partial<Record<CheckoutInvoice['status'], 'paid' | 'other'>>> = {
+  paid: 'paid',
+  partially_refunded: 'paid',
+  processing: 'other',
+  underpaid: 'other',
+  needs_review: 'other',
+  refunded: 'other',
+};
 
 /** The chip of each outcome: its color, and which word of `labels.status` it shows. */
 const CHIP: Record<OutcomeKind, { tone: StatusChipTone; label: keyof NovaPaymentsLabels['status'] }> = {
@@ -170,19 +184,22 @@ export function ContactLink() {
  * invoice whose quoted wallet sent it, and a payment the network confirmed that Quasar has not recorded yet are named
  * with their hash for the seller, and the buyer is asked not to pay again; no payment is offered, only, on a payable
  * invoice and for a payment that may not have left the wallet, "The payment did not leave my wallet", which goes back
- * to it with `payAgain` of the checkout store), an
- * underpaid invoice ("Pay the rest"), a payment the seller reviews (screening,
- * late, overpaid, after the price lock ran out), a refunded invoice, an expired one (with what arrived before the
- * deadline, which the seller can refund; never "nothing was charged" while a payment may still arrive: one this page
- * handed over or saw on its way, or that the wallet sent, also after the checkout stopped following it, which Quasar
- * records and shows to the seller if it arrives, one Quasar could not confirm or reports as unresolved, to check in the
- * wallet, one Quasar does not read again or closed after 24 hours without a result, for the seller with its transaction
- * hash, one that does not pay the invoice and may have moved money, and after a QR code showed, a payment made with it,
- * as this page does not see it; while this page follows a payment on its way, until when it does, `followingUntil` of
- * the checkout store), a cancelled one (the same: never "nothing was charged" while a payment may still
- * arrive, also after a QR code showed, and "recorded if it arrives" only for a payment Quasar records), a corrected one
- * ("Open <new invoice>" opens it here) and a payer the wallet check refused ("Use another wallet"). Each offers to
- * contact the seller.
+ * to it with `payAgain` of the checkout store), an underpaid invoice ("Pay the rest"), a payment the seller reviews
+ * (screening, late, overpaid, after the price lock ran out), a refunded invoice (with "Open <new invoice>" where a
+ * corrected one replaced it: the payment came after the correction, and the new one still asks for it), an expired one (with what arrived
+ * before the deadline, which the buyer asks the seller to get back; never "nothing was charged" while a payment may
+ * still arrive: one this page handed over or saw on its way, or that the wallet sent, also after the checkout stopped
+ * following it, which Quasar records and shows to the seller if it arrives, one Quasar could not confirm or reports as
+ * unresolved, to check in the wallet, one Quasar does not read again or closed after 24 hours without a result, for the
+ * seller with its transaction hash, one that does not pay the invoice and may have moved money, and after a QR code
+ * showed, a payment made with it, as this page does not see it; while this page follows a payment on its way, until
+ * when it does, `followingUntil` of the checkout store), a cancelled one (the same: never "nothing was charged" while a
+ * payment may still arrive, also after a QR code showed, and "recorded if it arrives" only for a payment Quasar
+ * records), a corrected one ("Open <new invoice>" opens it here; a payment of the old one did not move to it, and
+ * whoever may have paid is asked to contact the seller before paying again), a payer that is not the wallet the seller named ("Use
+ * another wallet") and one the wallet check refused, who is told to ask the seller for a person to look at it and is
+ * offered no other wallet. On an expired, cancelled or corrected invoice the buyer is told to reject a request for its
+ * payment that still waits in the wallet. Each offers to contact the seller.
  *
  * @param props - The outcome.
  * @param props.kind - Which outcome.
@@ -203,6 +220,7 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
     openInvoice,
     qrShown,
     paymentSent,
+    walletRequest,
     adapterFor,
     lockPrice,
   } = context;
@@ -257,6 +275,24 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
     );
   };
 
+  // On a cancelled invoice, or on one a corrected invoice replaced
+  const mayArrive = mayStillArrive(state, checkout, paymentSent);
+
+  // Confirmed there after the invoice ended, the request pays an invoice that can be paid no more
+  const stillAsked = walletRequest === 'waiting' ? <Text>{labels.outcome.requestWaits}</Text> : null;
+
+  // The invoice that a correction put in place of this one, and the button that opens it while it can be paid
+  const replacement = checkout.invoice.replacedBy;
+  const replacementNumber = replacement?.number ?? '';
+  const openReplacement = (OpenButton: typeof PrimaryButton | typeof SecondaryButton) => {
+    const next = replacement?.checkoutToken;
+    return next ? (
+      <OpenButton onClick={() => openInvoice(next)}>
+        <CapsLabel label={labels.outcome.openReplacement} values={{ number: replacementNumber }} />
+      </OpenButton>
+    ) : null;
+  };
+
   let title: string;
   let body: ReactNode = null;
   let action: ReactNode = null;
@@ -302,9 +338,10 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
       const { payAgain } = store.getState() as { payAgain?: () => void };
       const status = state.invoiceStatus ?? checkout.invoice.status;
       if (payAgain && (status === 'open' || status === 'underpaid') && !(followUp && LEFT_THE_WALLET.has(followUp))) {
-        // Quasar read this transfer from the chain, so "it did not leave my wallet" would be false: it does not count, and
-        // the invoice can still be paid. When the seller returns it as an unmatched transfer, that is the way on
-        // Otherwise not the main button: the buyer pays again only after checking that the payment did not leave the wallet
+        // Quasar read this transfer from the chain, so "it did not leave my wallet" would be false: it does not count,
+        // and the invoice can still be paid. When Quasar records it as an unmatched transfer, that is the way on
+        // Otherwise not the main button: the buyer pays again only after checking that the payment did not leave the
+        // wallet
         action = !isMovedMoneyFailure(state.error) ? (
           <SecondaryButton onClick={() => payAgain()}>{labels.outcome.unconfirmedPayAgain}</SecondaryButton>
         ) : (state.error as { unmatched?: boolean }).unmatched === true ? (
@@ -328,17 +365,24 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
           })}
         </Text>
       );
-      // Its method is off or nothing is left, as read or as Quasar refused it since. A first part that just arrived leaves
-      // the earlier read of the open invoice here until the next read, which says nothing of a rest
-      const restClosed =
-        (checkout.invoice.status === 'underpaid' && checkout.invoice.restPayable === false) ||
-        state.error?.code === 'method_not_found';
-      if (restClosed) {
+      // A first part that just arrived leaves the earlier read of the open invoice here until the next read, which says
+      // nothing of a rest
+      const readUnderpaid = checkout.invoice.status === 'underpaid';
+      // Its one method is not offered now, as read (the checkout lists none) or as Quasar refused it since. The seller
+      // can change that, or close the invoice and return what arrived, at any time: the buyer need not wait
+      const notNow = (readUnderpaid && checkout.methods.length === 0) || isMethodNotOffered(state.error);
+      if (notNow || (readUnderpaid && checkout.invoice.restPayable === false)) {
         body = (
           <>
             {received}
-            <Text>{labels.outcome.underpaidClosed}</Text>
-            {due && <Text>{formatLabel(labels.outcome.underpaidClosedRefund, { merchant, date: due })}</Text>}
+            {notNow ? (
+              <Text>{formatLabel(labels.outcome.underpaidNotNow, { merchant })}</Text>
+            ) : (
+              <>
+                <Text>{labels.outcome.underpaidClosed}</Text>
+                {due && <Text>{formatLabel(labels.outcome.underpaidClosedRefund, { merchant, date: due })}</Text>}
+              </>
+            )}
           </>
         );
         break;
@@ -439,26 +483,33 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
     case 'refunded': {
       title = labels.outcome.refundedTitle;
       const amount = checkout.invoice.refundedTotalMinor ?? checkout.invoice.totalMinor;
-      body = amount && (
-        <Text>
-          {formatLabel(labels.outcome.refundedText, {
-            merchant,
-            amount: formatFiat(minorToDecimal(amount), locale),
-            currency: checkout.invoice.currency,
-          })}
-        </Text>
+      body = (
+        <>
+          {amount && (
+            <Text>
+              {formatLabel(labels.outcome.refundedText, {
+                merchant,
+                amount: formatFiat(minorToDecimal(amount), locale),
+                currency: checkout.invoice.currency,
+              })}
+            </Text>
+          )}
+          {replacement && <Text>{formatLabel(labels.outcome.replacedText, { number: replacementNumber })}</Text>}
+        </>
       );
+      // The payment came after the correction and went back, so the new invoice still asks for the money
+      action = openReplacement(PrimaryButton);
       break;
     }
     case 'expired': {
       title = labels.outcome.expiredTitle;
-      // What arrived before the deadline stays with the seller, who can refund it: never "nothing was charged"
+      // What arrived before the deadline reached the seller, who is asked for it back: never "nothing was charged"
       const received = receivedAmount(checkout.invoice.amountPaid);
       // It is in base units of the invoice's locked quote: the buyer's, else the one the checkout reports
       const locked = quote ?? checkout.quote;
       // A payment of the invoice may still arrive: on its way (this page's, or one Quasar reports, as on a reopened
       // page), or one this page handed over that the store no longer follows (its time ran out) and that Quasar did not
-      // reject for good. Quasar records it and the seller accepts or returns it, so never "nothing was charged". A
+      // reject for good. Quasar records it and the seller decides what happens to it, so never "nothing was charged". A
       // `needs_review` or `paid` invoice the store hears of later replaces this outcome
       const onItsWay = isPaymentOnTheWay(state) || isInvoicePaymentOnTheWay(state, checkout);
       // Quasar could not confirm a payment (or has not recorded a confirmed one yet: an older store calls it a
@@ -526,6 +577,7 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
           ) : (
             <Text muted>{labels.outcome.expiredNote}</Text>
           )}
+          {stillAsked}
         </>
       );
       break;
@@ -546,17 +598,9 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
         );
         break;
       }
-      const maybePaid =
-        isUnconfirmed(state.error) ||
-        // Quasar stopped reading it, which says nothing of the money: a payment sped up in the wallet has another hash
-        followUp === 'closed' ||
-        isPaymentOnTheWay(state) ||
-        isInvoicePaymentOnTheWay(state, checkout) ||
-        isInvoicePaymentUnresolved(state, checkout) ||
-        paymentSent;
-      const mismatch = !maybePaid && isMovedMoneyFailure(state.error);
+      const mismatch = !mayArrive && isMovedMoneyFailure(state.error);
       // A QR code may have been paid from a phone, which this page does not see: never "nothing was charged" either
-      const text = maybePaid
+      const text = mayArrive
         ? formatLabel(labels.outcome.cancelledWhilePaying, { merchant })
         : mismatch
           ? leftTheWalletText(state.error, labels, merchant)
@@ -567,51 +611,66 @@ export function OutcomeScreen({ kind }: { kind: OutcomeKind }) {
           {mismatch && transaction('mismatch')}
           {/* Quasar records it once it has it: the store keeps handing it over meanwhile */}
           {followUp === 'retrying' && <Text muted>{labels.outcome.unconfirmedRetrying}</Text>}
-          {maybePaid && followNote}
+          {mayArrive && followNote}
+          {stillAsked}
         </>
       );
       break;
     }
     case 'replaced': {
-      const replacement = checkout.invoice.replacedBy;
-      const number = replacement?.number ?? '';
+      // Only an invoice nobody had paid is shown as corrected (a paid one stays paid): a payment that comes to it later
+      // stays on it, and the new one asks for the whole amount. Whoever may have paid is not led to pay again
+      const mayHavePaid = mayArrive || qrShown || walletRequest !== null || isMovedMoneyFailure(state.error);
+      // Whoever opens the old link after a payment of the new invoice has most likely made that one: told of a payment that
+      // did not move, they took it for theirs. Of one this page knows of they are told all the same
+      const paymentOfTheNew = mayHavePaid || !replacement?.status ? undefined : PAYMENT_OF_THE_NEW[replacement.status];
       title = formatLabel(labels.outcome.replacedTitle, { merchant });
       body = (
         <>
-          <Text>{formatLabel(labels.outcome.replacedText, { number })}</Text>
-          <Text muted>{labels.outcome.replacedPaid}</Text>
+          <Text>{formatLabel(labels.outcome.replacedText, { number: replacementNumber })}</Text>
+          {/* The wallet shows this request before the one of the new invoice: the same amount, to the same seller. Said before
+              the rest, which the footer covers on a small phone until the buyer scrolls. Of paying the new one only beside the
+              button that opens it */}
+          {walletRequest === 'waiting' && replacement?.checkoutToken ? (
+            <Text>{formatLabel(labels.outcome.replacedAsked, { number: replacementNumber })}</Text>
+          ) : (
+            stillAsked
+          )}
+          {paymentOfTheNew === 'paid' && (
+            <Text>{formatLabel(labels.outcome.replacedSettled, { number: replacementNumber })}</Text>
+          )}
+          {!paymentOfTheNew && (
+            <Text muted={!mayHavePaid}>
+              {formatLabel(labels.outcome.replacedPaid, { merchant, number: replacementNumber })}
+            </Text>
+          )}
+          {mayArrive && followNote}
         </>
       );
-      if (replacement?.checkoutToken) {
-        const next = replacement.checkoutToken;
-        action = (
-          <PrimaryButton onClick={() => openInvoice(next)}>
-            <CapsLabel label={labels.outcome.openReplacement} values={{ number }} />
-          </PrimaryButton>
-        );
-      }
+      action = openReplacement(mayHavePaid ? SecondaryButton : PrimaryButton);
       break;
     }
     case 'blocked': {
       title = labels.outcome.blockedTitle;
       const payer = state.payer ? parseCaip10AccountId(state.payer)?.address : undefined;
+      // The seller named another wallet: not a failed check, whatever this one is, and that wallet pays. A check that did
+      // not pass is no matter of the wallet used: the buyer is told whom to write to, and no way round the finding
+      const otherWalletNamed = state.error?.code === 'payer_not_expected';
       body = (
         <>
-          {/* The seller named another wallet: not a failed check, whatever this one is */}
           <Text>
-            {state.error?.code === 'payer_not_expected'
-              ? labels.method.payerNotExpected
-              : formatLabel(labels.outcome.blockedText, { merchant })}
+            {otherWalletNamed ? labels.method.payerNotExpected : formatLabel(labels.outcome.blockedText, { merchant })}
           </Text>
           {payer && (
             <ChainLink
               hash={payer}
               chainId={(quote ?? checkout.quote) ? instructionsChainId((quote ?? checkout.quote)!.instructions) : null}
+              address
             />
           )}
         </>
       );
-      if (method) {
+      if (method && otherWalletNamed) {
         action = (
           <PrimaryButton
             onClick={() => {

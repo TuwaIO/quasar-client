@@ -23,7 +23,7 @@ describe('the network of a Solana payment', () => {
     expect(solanaNetworkHint(DEVNET, wallet(MAINNET), defaultLabels)).toEqual({
       title: 'Pay on Solana Devnet',
       text: 'Solana wallets choose their network themselves: switch yours to Solana Devnet before you pay.',
-      hint: 'In Phantom: Settings › Developer Settings › Testnet Mode, then Solana Devnet.',
+      hint: 'In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on Solana Devnet.',
     });
     expect(solanaNetworkHint(DEVNET, wallet(MAINNET, 'solflare'), defaultLabels)?.hint).toBe(
       'In Solflare: Settings › General › Network › Devnet.',

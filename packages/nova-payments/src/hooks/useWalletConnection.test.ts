@@ -46,11 +46,14 @@ describe('useWalletConnection', () => {
 
   it("asks the app without Nova Connect, and can't connect without either", () => {
     const onConnectWallet = vi.fn();
-    expect(renderHook(onConnectWallet).connect('eip155')).toBe(true);
+    const withHandler = renderHook(onConnectWallet);
+    expect(withHandler.customHandler).toBe(true);
+    expect(withHandler.connect('eip155')).toBe(true);
     expect(onConnectWallet).toHaveBeenCalledWith('eip155');
     unmount();
     const none = renderHook();
     expect(none.canConnect).toBe(false);
+    expect(none.customHandler).toBe(false);
     expect(none.connect('eip155')).toBe(false);
     expect(none.connecting).toBe(false);
   });

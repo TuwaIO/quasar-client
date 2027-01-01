@@ -4,7 +4,8 @@ import { defaultLabels } from './en';
 import { CHECKOUT_LOCALES, checkoutLocaleOf, hasLabels, labelsForLocale, loadLabels, mergeLabels } from './locales';
 import type { NovaPaymentsLabels } from './types';
 
-const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+// Which placeholders a text has, not how often: a language may name a thing again where English says "it"
+const placeholders = (text: string) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
 
 const texts = (labels: NovaPaymentsLabels) =>
   Object.entries(labels).flatMap(([group, entries]) =>
@@ -79,6 +80,29 @@ describe('checkout languages', () => {
   it('says in Spanish that the payment was sent before the deadline passed', async () => {
     const es = await loadLabels('es');
     expect(es.confirm.afterDeadline).toBe('Tu pago se envió antes de que venciera el plazo y se está confirmando.');
+  });
+
+  // Italian test-mode documents, emails and checkout all name test invoices "Test", never "Prova" or "di prova"
+  it('names test invoices "Test" in Italian, with no test-mode "Prova" or "di prova"', async () => {
+    const italian = await loadLabels('it');
+    expect(italian.summary.test).toBe('Test');
+    expect(italian.summary.testHint).toBe('Fattura di test: si paga su una rete di test.');
+    for (const [key, text] of texts(italian)) {
+      expect(text, key).not.toMatch(/\bprova\b/i);
+    }
+  });
+
+  // Quasar records the transaction a buyer names: it neither takes nor accepts the money, the seller does
+  it.each([
+    ['en', /\bcould not record\b/],
+    ['uk', /не зміг записати/],
+    ['de', /nicht erfassen/],
+    ['es', /no pudo registrar/],
+    ['it', /non ha potuto registrare/],
+    ['zh-CN', /无法记录/],
+  ])('says in %s that Quasar could not record the transaction the buyer named', async (locale, record) => {
+    const { outcome } = await loadLabels(locale);
+    expect(outcome.nameHashRefused).toMatch(record);
   });
 
   it('overrides some labels of a group and keeps the rest', () => {

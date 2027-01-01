@@ -102,7 +102,9 @@ describe('the pay step of a Solana payment', () => {
 
     expect(text).toContain('Pay on Solana Devnet');
     expect(text).toContain('switch yours to Solana Devnet before you pay');
-    expect(text).toContain('In Phantom: Settings › Developer Settings › Testnet Mode, then Solana Devnet.');
+    expect(text).toContain(
+      'In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on Solana Devnet.',
+    );
     // The app's Solana connection follows the payment's cluster
     expect(sync).toHaveBeenLastCalledWith(DEVNET, ctx.wallet);
   });
@@ -125,8 +127,8 @@ describe('the pay step of a Solana payment', () => {
     expect(textOf(render(PayScreen, {}))).toContain("The price of this method can't be read right now.");
   });
 
-  it('says that the price cannot be read when the seller set up no RPC for its network', () => {
+  it('sends the buyer to another method when the seller set up no RPC for the network of its price', () => {
     solanaPay(MAINNET, MAINNET, { code: 'price_no_rpc', message: 'raw' });
-    expect(textOf(render(PayScreen, {}))).toContain("The price of this method can't be read right now.");
+    expect(textOf(render(PayScreen, {}))).toContain('This page cannot take this method. Choose another one.');
   });
 });

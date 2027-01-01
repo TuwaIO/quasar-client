@@ -1,4 +1,4 @@
-import { cn, WalletIcon } from '@tuwaio/nova-core';
+import { cn } from '@tuwaio/nova-core';
 import { useEffect, useRef, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
@@ -9,11 +9,13 @@ import { formatFiat, minorToDecimal, shortAddress } from '../utils/format';
 import { methodFamily, networkName, payerFor } from '../utils/methods';
 import { addressOfWallet, isSameWallet } from '../utils/outcome';
 import { isConfirmationError, isSmartWallet, payerProofErrorText } from '../utils/payerProof';
+import { phantomNetworkHint } from '../utils/phantomNetwork';
 import { CapsLabel } from './CapsLabel';
 import { mono, smallAction } from './classes';
 import { FingerPrintIcon } from './icons';
 import {
   ChainLink,
+  CheckoutWalletIcon,
   DetailRow,
   DetailsCard,
   FooterNote,
@@ -45,7 +47,7 @@ import { WalletPrompt } from './WalletPrompt';
  * @returns The step.
  */
 export function ConfirmWalletScreen() {
-  const { checkout, state, store, labels, locale, wallet, adapterFor, connectWallet, setConfirmWallet } =
+  const { checkout, state, store, labels, locale, wallet, walletBusy, adapterFor, connectWallet, setConfirmWallet } =
     useCheckoutContext();
   const method = checkout?.methods.find((item) => item.id === state.methodId) ?? null;
   const family = method ? methodFamily(method) : null;
@@ -92,6 +94,8 @@ export function ConfirmWalletScreen() {
       merchant,
     },
   );
+  // Where Phantom turns on the network it did not switch to, under the refusal that says so
+  const hint = error ? phantomNetworkHint(method.chainId, wallet, proof.problem, labels) : null;
   const values = { wallet: walletName, invoice, merchant };
   const asked = payerFor(wallet, method);
   const retry = () => {
@@ -118,7 +122,8 @@ export function ConfirmWalletScreen() {
           {wallet && (
             <div className="novapay:flex novapay:items-center novapay:gap-2.5 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:px-3 novapay:py-2">
               <span className="novapay:h-7 novapay:w-7 novapay:shrink-0">
-                <WalletIcon walletName={wallet.walletId} />
+                {/* The icon the wallet gives itself, as on the method and pay steps: Nova has none of many wallets */}
+                <CheckoutWalletIcon walletId={wallet.walletId} icon={wallet.icon} />
               </span>
               <span className="novapay:flex novapay:min-w-0 novapay:flex-1 novapay:flex-col">
                 <span className="novapay:text-[13px] novapay:font-semibold">{walletName}</span>
@@ -147,6 +152,12 @@ export function ConfirmWalletScreen() {
               </button>
             </div>
           )}
+          {/* Right under the card that names the wallet's network, where it is read with it */}
+          {wallet && family === 'eip155' && wallet.chainId !== method.chainId && (
+            <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
+              {formatLabel(labels.payerProof.willSwitch, { current: networkName(wallet.chainId), network })}
+            </p>
+          )}
 
           <GroupLabel>{labels.payerProof.summary}</GroupLabel>
           <DetailsCard>
@@ -155,7 +166,7 @@ export function ConfirmWalletScreen() {
             {amount && <DetailRow name={labels.payerProof.amount}>{amount}</DetailRow>}
             {wallet && (
               <DetailRow name={labels.payerProof.wallet}>
-                <ChainLink hash={wallet.address} chainId={wallet.chainId} />
+                <ChainLink hash={wallet.address} chainId={wallet.chainId} address />
               </DetailRow>
             )}
           </DetailsCard>
@@ -168,11 +179,6 @@ export function ConfirmWalletScreen() {
               <span>{formatLabel(labels.payerProof.passkey, values)}</span>
             </p>
           )}
-          {wallet && family === 'eip155' && wallet.chainId !== method.chainId && (
-            <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
-              {formatLabel(labels.payerProof.willSwitch, { current: networkName(wallet.chainId), network })}
-            </p>
-          )}
           {confirmedOther && (
             <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-primary)]">
               {formatLabel(labels.payerProof.alreadyConfirmed, {
@@ -180,12 +186,13 @@ export function ConfirmWalletScreen() {
               })}
             </p>
           )}
-          {error && <ScreenError>{error}</ScreenError>}
+          {error && <ScreenError hint={hint}>{error}</ScreenError>}
           {cannotConnect && <ScreenError>{labels.pay.connectUnavailable}</ScreenError>}
         </ScreenContent>
 
         <ScreenFooter>
-          <PrimaryButton busy={waiting || quoting} onClick={retry}>
+          {/* The wallet would show the payment of the invoice this one replaced first, and a buyer told to sign confirms it */}
+          <PrimaryButton busy={waiting || quoting} disabled={walletBusy} onClick={walletBusy ? undefined : retry}>
             {quoting ? (
               labels.method.quoting
             ) : waiting ? (

@@ -1,0 +1,40 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/nova-payments/payments/Interfaces/EarlierInvoice" />
+
+# EarlierInvoice
+
+Defined in: [nova-payments/src/hooks/useOpenedInvoice.ts:9](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useOpenedInvoice.ts#L9)
+
+What is not over of an invoice that a corrected one replaced, on the page where the buyer opened the new one.
+
+## Properties
+
+### asked
+
+> **asked**: `boolean`
+
+Defined in: [nova-payments/src/hooks/useOpenedInvoice.ts:13](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useOpenedInvoice.ts#L13)
+
+Whether the wallet still asks for its payment: the buyer has not answered there.
+
+***
+
+### number
+
+> **number**: `string`
+
+Defined in: [nova-payments/src/hooks/useOpenedInvoice.ts:11](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useOpenedInvoice.ts#L11)
+
+Its number (`INV-2026-42`).
+
+***
+
+### paid
+
+> **paid**: `"sent"` \| `"perhaps"` \| `null`
+
+Defined in: [nova-payments/src/hooks/useOpenedInvoice.ts:18](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/hooks/useOpenedInvoice.ts#L18)
+
+Whether it was paid, which pays nothing of the new one: `sent` once the wallet sent a payment, `perhaps` when a QR code of
+it showed, which a phone may have paid; `null` when it was not, the payment failed or the seller returned it.

@@ -22,10 +22,22 @@ interface RefundSimulation {
   chain?: 'base' | 'solana';
   /** Quasar knows the payer's wallet. */
   payer?: boolean;
-  /** What happens to the refund transaction: confirmed, failed on-chain, or not taken by Quasar the first time. */
-  outcome?: 'confirmed' | 'failed' | 'notTaken';
+  /**
+   * What happens to the refund transaction: confirmed, failed on-chain, not taken by Quasar the first time, taken with the
+   * answer lost on its way back, or not counted for this refund, which was paid from elsewhere meanwhile.
+   */
+  outcome?: 'confirmed' | 'failed' | 'notTaken' | 'answerLost' | 'notCounted';
   /** The price moved since the payment, so the amount takes another number of tokens. */
   moved?: boolean;
+  /** A tab that is gone asked its wallet to send this refund, and nobody knows what came of it. */
+  asked?: boolean;
+  /** The same, and Quasar finds on the network what that wallet sent. */
+  found?: boolean;
+  /**
+   * What Quasar asks about before it prepares a refund: a contract that sent the payment, the several addresses it came
+   * from, or an address a list names.
+   */
+  asks?: keyof typeof ASKED;
 }
 
 type StoryProps = RefundSimulation & {
@@ -52,6 +64,67 @@ const PAYMENT = {
   },
 };
 
+const LISTED = '0x5b38Da6a701c568545dCfcB03FcB875f56beddC4';
+const BUYER = '0xAb8483F64d9C6d1EcF9b849Ae677dD3315835cb2';
+
+/** What Quasar wants to know before it prepares a refund, as the details of its refusal say it. */
+const ASKED = {
+  contract: { reason: 'sender_is_contract', sender: PAYMENT.base.to },
+  several: {
+    reason: 'several_senders',
+    accounts: 4,
+    senders: [
+      { address: BUYER, amount: '12000000' },
+      { address: PAYMENT.base.to, amount: '5000000', contract: true },
+      { address: '0x4B20993Bc481177ec7E8f571ceCaE8A9e22C02db', amount: '2000000' },
+    ],
+    symbol: 'USDC',
+    decimals: 6,
+  },
+  specialMeasure: {
+    reason: 'special_measure',
+    destination: LISTED,
+    reasons: ['fincen:example', 'merchant:listed'],
+    measures: [{ measure: { institution: 'Example Exchange' } }],
+    listedAt: '2026-12-01T09:30:00.000Z',
+  },
+  ownList: {
+    reason: 'merchant_list',
+    destination: LISTED,
+    reasons: ['merchant:listed'],
+    measures: [],
+    listedAt: '2026-12-01T09:30:00.000Z',
+  },
+};
+
+/** A refusal of Quasar as a Server Action gives it back. */
+const refused = (code: string, status: number, details?: Record<string, unknown>) => ({
+  refused: { code, status, message: code, details },
+});
+
+/** What the closed tab left in the browser, kept in memory so that no other story finds it. */
+const requestOfClosedTab = () => {
+  const items = new Map([
+    [
+      'quasar-sdk:refundRequests',
+      JSON.stringify([{ id: 'closed_tab', refundId: 'rf_story', invoiceId: 'inv_story', at: Date.now() }]),
+    ],
+  ]);
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+};
+
+/** What Quasar found on the network for the request of the closed tab: its wallet sent the refund, and nobody saw it. */
+const SENT_BY_CLOSED_TAB = {
+  id: 'ask_closed_tab',
+  txHash: `0x${'5e'.repeat(32)}`,
+  from: '0x4B20993Bc481177ec7E8f571ceCaE8A9e22C02db',
+  refundStatus: 'requested',
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A refund store on a simulated Quasar: a moment per call, the refund confirmed or failed two seconds after it is sent. */
@@ -60,17 +133,27 @@ function simulatedRefundStore({
   payer = true,
   outcome = 'confirmed',
   moved = false,
+  asked = false,
+  found = false,
+  asks,
 }: RefundSimulation) {
   const payment = PAYMENT[chain];
   let refund: Refund;
   let sentAt = 0;
-  let refused = false;
+  let lost = false;
+  const refusalOf = ({ to, confirmReasons }: NonNullable<RefundRequest>) => {
+    if (to !== undefined && !/^0x[0-9a-f]{40}$/i.test(to)) return refused('refund_destination_invalid', 400);
+    const answered = to !== undefined || confirmReasons !== undefined;
+    return asks && !answered ? refused('refund_destination_required', 409, ASKED[asks]) : null;
+  };
   return createRefundStore({
     // Each story starts clean: a kept transaction would carry over to the next one, as it does over a reload
-    handOverStorage: null,
+    handOverStorage: asked ? requestOfClosedTab() : null,
     // The token fell since the payment: the amount takes more of it, and the window shows that before asking
     preview: async (invoiceId, params) => {
       await wait(400);
+      const refusal = refusalOf(params);
+      if (refusal) return refusal;
       const amount = params.amount ?? '20.00';
       const atPaymentRate = Math.round(Number(amount) * 1_000_000);
       return {
@@ -87,6 +170,9 @@ function simulatedRefundStore({
     request: async (invoiceId, params) => {
       action('request')(invoiceId, params);
       await wait(700);
+      const refusal = refusalOf(params);
+      if (refusal) return refusal;
+      const to = params.to ?? (params.confirmReasons ? LISTED : payment.to);
       const amount = params.mode === 'exact_received' ? '20.00' : (params.amount ?? '20.00');
       refund = {
         id: 'rf_story',
@@ -99,7 +185,7 @@ function simulatedRefundStore({
         cryptoAmount: String(Math.round(Number(amount) * 1_000_000)),
         assetId: payment.assetId,
         chainId: payment.chainId,
-        to: payment.to,
+        to,
         txHash: null,
         from: null,
         reason: params.reason ?? null,
@@ -113,7 +199,7 @@ function simulatedRefundStore({
         instructions: {
           chainId: payment.chainId,
           assetId: payment.assetId,
-          to: payer ? payment.to : null,
+          to: payer ? to : null,
           amount: refund.cryptoAmount,
           decimals: 6,
           symbol: 'USDC',
@@ -123,12 +209,17 @@ function simulatedRefundStore({
     submit: async (refundId, params) => {
       action('submit')(refundId, params);
       await wait(700);
-      if (outcome === 'notTaken' && !refused) {
-        refused = true;
+      if (outcome === 'notTaken' && !lost) {
+        lost = true;
         throw new Error('Quasar did not answer');
+      }
+      if (outcome === 'notCounted') {
+        refund = { ...refund, status: 'confirmed', txHash: `0x${'5e'.repeat(32)}` };
+        return refused('refund_not_submittable', 409);
       }
       sentAt = Date.now();
       refund = { ...refund, status: 'submitted', txHash: params.txHash, from: params.from };
+      if (outcome === 'answerLost') throw new Error('Failed to fetch');
       return refund;
     },
     get: async () => {
@@ -143,6 +234,24 @@ function simulatedRefundStore({
                 confirmedAt: new Date().toISOString(),
               };
       }
+      return refund;
+    },
+    // Told of each request to a wallet, Quasar looks at the network for the one nobody saw answered
+    ...(found && {
+      askWallet: async (refundId, { id, seen }) => {
+        action('askWallet')(refundId, seen);
+        await wait(300);
+        if (!seen.includes(SENT_BY_CLOSED_TAB.id)) {
+          return refused('refund_asked_before', 409, { requests: [{ ...SENT_BY_CLOSED_TAB, refundId }] });
+        }
+        const askedInWallet = [{ id, at: new Date().toISOString(), actor: 'you' }];
+        return { ...refund, askedInWallet, amountToSend: refund.cryptoAmount };
+      },
+    }),
+    withdraw: async (refundId) => {
+      action('withdraw')(refundId);
+      await wait(400);
+      refund = { ...refund, status: 'withdrawn' };
       return refund;
     },
     pollMs: 500,
@@ -160,8 +269,11 @@ function SimulatedRefund({
   connection,
   ...simulation
 }: StoryProps) {
-  const { chain, payer, outcome, moved } = simulation;
-  const store = useMemo(() => simulatedRefundStore({ chain, payer, outcome, moved }), [chain, payer, outcome, moved]);
+  const { chain, payer, outcome, moved, asked, found, asks } = simulation;
+  const store = useMemo(
+    () => simulatedRefundStore({ chain, payer, outcome, moved, asked, found, asks }),
+    [chain, payer, outcome, moved, asked, found, asks],
+  );
   const [open, setOpen] = useState(true);
   const props = {
     store,
@@ -208,7 +320,8 @@ const meta: Meta<typeof SimulatedRefund> = {
   args: { chain: 'base', payer: true, outcome: 'confirmed', record: true },
   argTypes: {
     chain: { control: 'inline-radio', options: ['base', 'solana'] },
-    outcome: { control: 'inline-radio', options: ['confirmed', 'failed', 'notTaken'] },
+    outcome: { control: 'inline-radio', options: ['confirmed', 'failed', 'notTaken', 'answerLost', 'notCounted'] },
+    asks: { control: 'select', options: [undefined, 'contract', 'several', 'specialMeasure', 'ownList'] },
     connection: { control: false },
   },
 };
@@ -222,11 +335,13 @@ const METAMASK_ON_BASE_SEPOLIA: SimulatedConnection = {
   connectorType: 'evm:metamask',
 };
 const EVERYTHING: RefundRequest = { mode: 'exact_received', reason: 'Order cancelled' };
+/** What the window says while Quasar takes the transaction, and while it looks for one whose answer got lost. */
+const HANDING_OVER = 'Sending the transaction to Quasar…';
 
 /** The page of a paid invoice: "Refund" opens the window. */
 export const Button: Story = { args: { trigger: true } };
 
-/** What to refund: an amount of the invoice currency (everything left when empty) or the tokens received. */
+/** What to refund: an amount of the invoice currency or the tokens received. */
 export const Amount: Story = {};
 
 /** The app worked out the refund: the window asks for a wallet of the payment's network at once. */
@@ -237,6 +352,94 @@ export const ConnectWallet: Story = { args: { params: EVERYTHING } };
  * asked for, since a requested refund holds its amount.
  */
 export const PriceMoved: Story = { args: { moved: true, wallet: METAMASK_ON_BASE_SEPOLIA } };
+
+/** Until the wallet is asked, "Back" takes the refund back and returns to its amount, as it was typed. */
+export const BackToAmount: Story = {
+  args: { wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await page.findByRole('textbox', { name: /Amount/ }), '10.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(await page.findByRole('button', { name: 'Back' }, { timeout: 5000 }));
+    const amount = await page.findByRole('textbox', { name: /Amount/ }, { timeout: 5000 });
+    await expect(amount).toHaveValue('10.00');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '4.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await expect(await page.findByText('4.00 USDC', {}, { timeout: 5000 })).toBeVisible();
+  },
+};
+
+/**
+ * The payment came from a contract (a pool, a router, an exchange), and a refund sent back to it may be lost: Quasar
+ * asks where the refund goes first, and the window takes the address the buyer gave the merchant.
+ */
+export const PaidByContract: Story = {
+  args: { asks: 'contract', wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await page.findByRole('textbox', { name: /Amount/ }), '10.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    const address = await page.findByRole('textbox', { name: /Refund address/ }, { timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Where the refund goes' })).toHaveFocus();
+    await userEvent.type(address, 'not an address{Enter}');
+    await expect(await page.findByText(/not an address of the network/, {}, { timeout: 5000 })).toBeVisible();
+    await userEvent.clear(address);
+    await userEvent.type(address, BUYER);
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await expect(await page.findByText('the address you named', {}, { timeout: 5000 })).toBeVisible();
+  },
+};
+
+/**
+ * The payment came from several addresses, and Quasar cannot tell which of them is the buyer's: the merchant chooses the
+ * one the buyer names, or enters another. A contract among them is shown and cannot be chosen.
+ */
+export const PaidFromSeveralAddresses: Story = {
+  args: { asks: 'several', wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.type(await page.findByRole('textbox', { name: /Amount/ }), '10.00');
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    const list = await page.findByRole('radiogroup', { name: 'Refund address' }, { timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Where the refund goes' })).toHaveFocus();
+    const [first, contract, last, another] = within(list).getAllByRole('radio');
+    for (const option of [first, contract, last, another]) await expect(option).not.toBeChecked();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await userEvent.click(contract, { pointerEventsCheck: 0 });
+    await expect(contract).not.toBeChecked();
+    // The keyboard goes past the contract
+    await userEvent.click(first);
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(last).toBeChecked();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(another).toBeChecked();
+    await expect(page.getByRole('textbox', { name: /Refund address/ })).toBeVisible();
+    await userEvent.click(last);
+    await expect(page.queryByRole('textbox', { name: /Refund address/ })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'Continue' }));
+    await expect(await page.findByText('the address you named', {}, { timeout: 5000 })).toBeVisible();
+  },
+};
+
+/**
+ * TUWA attributes the address to an institution under a FinCEN special measure, and the merchant's own list holds it
+ * too: the merchant confirms the refund to this address, or names another one.
+ */
+export const SpecialMeasure: Story = {
+  args: { asks: 'specialMeasure', params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const box = await page.findByRole('checkbox', { name: 'Refund to this address' }, { timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await userEvent.click(box);
+    await expect(page.getByRole('textbox', { name: /Refund address/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  },
+};
+
+/** The address is on the merchant's own list of addresses they take no money from: the same two answers. */
+export const OwnList: Story = { args: { asks: 'ownList', params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA } };
 
 /** What goes where, from which wallet with its balance, and the network fee. */
 export const Confirm: Story = { args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA } };
@@ -286,13 +489,111 @@ export const FailedOnChain: Story = {
   },
 };
 
-/** The wallet sent the refund but Quasar did not take it: the same transaction is handed over again, never sent twice. */
+/**
+ * The wallet sent the refund but Quasar did not record it. The answer may only have got lost, so the window looks for the
+ * transaction by itself for some seconds. Then it says so: the same transaction is handed over again, never sent twice.
+ */
 export const NotHandedOver: Story = {
   args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, outcome: 'notTaken' },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
-    await expect(await page.findByRole('button', { name: 'Hand it over again' }, { timeout: 5000 })).toBeVisible();
+    await expect(await page.findByText(HANDING_OVER, {}, { timeout: 5000 })).toBeVisible();
+    await expect(page.queryByRole('button', { name: 'Send to Quasar again' })).toBeNull();
+    await expect(await page.findByRole('button', { name: 'Send to Quasar again' }, { timeout: 8000 })).toBeVisible();
+    await expect(page.queryByText(HANDING_OVER)).toBeNull();
+  },
+};
+
+/** Quasar recorded the transaction and only its answer got lost: the window finds that out and goes on, with no press. */
+export const AnswerLost: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, outcome: 'answerLost' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByText(HANDING_OVER, {}, { timeout: 5000 })).toBeVisible();
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
+  },
+};
+
+/**
+ * The refund was paid from elsewhere while the wallet had its request, and Quasar does not count this transfer for it: the
+ * money left all the same, so the window keeps the hash and offers to send no other.
+ */
+export const NotCounted: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, outcome: 'notCounted' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByText(/did not count it for this refund/, {}, { timeout: 5000 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Refund sent' })).toBeVisible();
+    await expect(page.queryByRole('button', { name: 'Send refund' })).toBeNull();
+  },
+};
+
+/**
+ * A tab that was closed had asked its wallet for this refund, and the merchant may have confirmed it since: the first press
+ * sends them to look into the wallet, and the next one sends the refund.
+ */
+export const AskedBefore: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, asked: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByRole('heading', { name: 'Check your wallet first' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Record refund' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send refund' })).toBeEnabled();
+  },
+};
+
+/**
+ * The merchant looked and sent the refund, while the request of the closed tab may stand in the wallet still: confirmed there
+ * too, it would pay the buyer a second time, so the window says to refuse it until it is closed.
+ */
+export const OtherRequestOpen: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, asked: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await page.findByRole('heading', { name: 'Check your wallet first' });
+    await userEvent.click(page.getByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
+    await expect(page.getByText(/^Another request to send a refund for this invoice may still be open/)).toBeVisible();
+  },
+};
+
+/**
+ * The wallet of the closed tab did send the refund, and Quasar found the transfer on the network: the button records it with
+ * one press, and the refund is not sent again.
+ */
+export const FoundOnNetwork: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, found: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await expect(await page.findByRole('heading', { name: 'A transfer was found on the network' })).toBeVisible();
+    const [main, quiet] = page.getAllByRole('button', { name: /^(Record|Send) refund$/ });
+    await expect(main).toHaveAccessibleName('Record refund');
+    await expect(main).toBeEnabled();
+    await expect(quiet).toBeDisabled();
+    await userEvent.click(main);
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
+    await expect(page.queryByText(/^Another request to send a refund/)).toBeNull();
+  },
+};
+
+/** The transfer was another payment: once the merchant says so, the refund is sent from their wallet. */
+export const FoundAnotherPayment: Story = {
+  args: { params: EVERYTHING, wallet: METAMASK_ON_BASE_SEPOLIA, found: true },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('button', { name: 'Send refund' }));
+    await page.findByRole('heading', { name: 'A transfer was found on the network' });
+    await userEvent.click(page.getByRole('checkbox', { name: /^I checked: this transfer is another payment/ }));
+    const send = page.getByRole('button', { name: 'Send refund' });
+    await expect(send).toBeEnabled();
+    await userEvent.click(send);
+    await expect(await page.findByText('TEST-CN-2026-4', {}, { timeout: 8000 })).toBeVisible();
   },
 };
 

@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 
 import { useAsyncValue, useRereadValue } from '../hooks/useAsyncValue';
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
+import { useOutOfGas } from '../hooks/useOutOfGas';
 import { usePayerProof } from '../hooks/usePayerProof';
 import { usePayment } from '../hooks/usePayment';
 import { useSolanaClusterSync } from '../hooks/useSolanaClusterSync';
@@ -22,15 +23,18 @@ import {
   formatFeeAmount,
   formatFiat,
   formatTokenAmount,
+  joinSentences,
   minorToDecimal,
   shortAddress,
 } from '../utils/format';
 import { methodFamily, methodToken, networkName, payerFor } from '../utils/methods';
-import { restRateText } from '../utils/outcome';
+import { failedPaymentTx, restRateText } from '../utils/outcome';
 import { balanceShortfall, instructionsChainId, payPath, quoteAmounts, quoteRate } from '../utils/pay';
 import { payeeStatus } from '../utils/payee';
 import { isConfirmationError, isSmartWallet, needsPayerProof, payerProofErrorText } from '../utils/payerProof';
+import { phantomNetworkHint } from '../utils/phantomNetwork';
 import { problemText } from '../utils/problemText';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { solanaNetworkHint } from '../utils/solanaNetwork';
 import { CapsLabel } from './CapsLabel';
 import { focusRing, label, mono, pendingNote, screenHeading, smallAction, smallPrimaryAction } from './classes';
@@ -59,10 +63,6 @@ function formatRate(rate: number, locale: string): string {
   return new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }).format(rate);
 }
 
-/** The sentences of one note: a space between them, none after a full-width stop (Chinese). */
-const sentences = (...parts: string[]) =>
-  parts.reduce((text, part) => (text && !/[。！？]$/.test(text) ? `${text} ${part}` : `${text}${part}`), '');
-
 /** The methods of the wallet's family it holds a balance of, for "Pay from what this wallet has". */
 function useAlternatives(methods: CheckoutMethod[], quote: CheckoutQuote | null, short: boolean) {
   const { wallet, adapterFor } = useCheckoutContext();
@@ -75,11 +75,11 @@ function useAlternatives(methods: CheckoutMethod[], quote: CheckoutQuote | null,
       : null,
     () =>
       Promise.all(
-        others.map((method) =>
-          adapter!
-            .getBalance({ chainId: method.chainId, account: wallet!.address, token: methodToken(method) })
-            .catch(() => 0n),
-        ),
+        others.map((method) => {
+          const token = methodToken(method);
+          if (!token) return Promise.resolve(0n);
+          return adapter!.getBalance({ chainId: method.chainId, account: wallet!.address, token }).catch(() => 0n);
+        }),
       ),
   );
   return balances
@@ -98,11 +98,12 @@ function useAlternatives(methods: CheckoutMethod[], quote: CheckoutQuote | null,
  * the pay button. A Solana payment off mainnet reminds the buyer to switch the wallet to its cluster (Solana wallets
  * choose their network themselves), with the steps of Phantom and Solflare. The note under the buttons says that the
  * payment goes straight to the merchant and, when the merchant checks paying wallets (`amlScreening` of the
- * checkout), that it does.
+ * checkout), that it does. After a payment whose transaction ran out of the gas its wallet gave it, the error says what
+ * gas limit to set.
  *
- * Side effects: balance, fee and wallet capability reads from the network through the chain adapter (no request to
- * Quasar); wallet prompts; checkout requests to Quasar; on a Solana payment, `switchNetwork` of the Satellite store
- * moves the app's Solana connection to the payment's cluster (no wallet request).
+ * Side effects: balance, fee and wallet capability reads from the network through the chain adapter, and the reads of a
+ * transaction that reverted (no request to Quasar); wallet prompts; checkout requests to Quasar; on a Solana payment,
+ * `switchNetwork` of the Satellite store moves the app's Solana connection to the payment's cluster (no wallet request).
  *
  * @returns The pay step.
  */
@@ -115,6 +116,7 @@ export function PayScreen() {
     locale,
     now,
     wallet,
+    walletBusy,
     adapterFor,
     connectWallet,
     backToMethods,
@@ -179,6 +181,9 @@ export function PayScreen() {
     payment.status === 'wallet' ||
     state.phase === 'submitting';
   const [stepRef, stepHeight] = useStepHeight(prompting);
+  // "Pay again" opens this step after a payment that reverted: if it ran out of the gas its wallet gave it, the step
+  // says what limit to set, or the buyer pays with the same limit again
+  const outOfGas = useOutOfGas(state.error, failedPaymentTx(state.error));
 
   // The merchant turned the method of a locked price off: a page reloaded on it must not be an empty pane with no way on
   if (checkout && quote && !method) {
@@ -200,6 +205,7 @@ export function PayScreen() {
   }
 
   const merchant = checkout.merchant.name;
+  const fundingUrl = safeHttpUrl(checkout.merchant.fundingUrl);
   const network = networkName(chainId);
   const token = (amount: string) => `${formatTokenAmount(amount, quote.decimals, locale)} ${quote.instructions.symbol}`;
   const amounts = quoteAmounts(quote);
@@ -244,7 +250,16 @@ export function PayScreen() {
   // The confirmation's own failures show once, under it
   const shownError =
     state.phase === 'awaitingPayment' && !(confirmFirst && isConfirmationError(state.error)) ? state.error : undefined;
-  const problem = problemText(labels, { wallet: wallet?.name ?? '', network, merchant }, payment.problem, shownError);
+  const problem = problemText(
+    labels,
+    { wallet: wallet?.name ?? '', network, merchant },
+    payment.problem,
+    shownError,
+    outOfGas,
+  );
+  // Where Phantom turns on the network it did not switch to, under the refusal that says so
+  const proofHint = proofError ? phantomNetworkHint(chainId, wallet, proof.problem, labels) : null;
+  const problemHint = problem ? phantomNetworkHint(chainId, wallet, payment.problem, labels) : null;
   // The last payment of this page ended without paying the invoice, and the screen says so: the button pays again
   const paysAgain =
     !payment.problem && (shownError?.code === 'payment_failed' || shownError?.code === 'payment_mismatch');
@@ -253,15 +268,17 @@ export function PayScreen() {
   const connect = () => {
     if (!connectWallet(method)) setCannotConnect(true);
   };
-  let action: { label: ReactNode; run: () => void; disabled?: boolean };
+  let action: { label: ReactNode; run: () => void; disabled?: boolean; asksWallet?: boolean };
   if (expired) action = { label: rest ? labels.outcome.payRest : labels.pay.newPrice, run: renew };
   else if (!walletMatches) action = { label: labels.pay.connect, run: connect };
   else if (wrongNetwork)
     action = {
       label: <CapsLabel label={labels.pay.switchTo} values={{ network }} />,
       run: () => void payment.switchNetwork(),
+      asksWallet: true,
     };
-  else if (confirmFirst) action = { label: labels.payerProof.confirmToPay, run: () => void proof.confirm() };
+  else if (confirmFirst)
+    action = { label: labels.payerProof.confirmToPay, run: () => void proof.confirm(), asksWallet: true };
   else {
     action = {
       // After a payment that ended without paying the invoice the button says what it does now; the amount is above it
@@ -282,8 +299,11 @@ export function PayScreen() {
           : payment.pay()),
       // Sent and not confirmed yet: another payment could pay the invoice twice
       disabled: Boolean(shortfall) || payment.problem === 'sentUnconfirmed',
+      asksWallet: true,
     };
   }
+  // The wallet still shows the payment of the invoice this one replaced, and a buyer may confirm both
+  const held = walletBusy && Boolean(action.asksWallet);
   const prompt =
     proof.step === 'switching'
       ? 'switch'
@@ -418,10 +438,10 @@ export function PayScreen() {
                 <DetailRow name={rest ? labels.pay.invoiceRest : labels.pay.invoiceTotal}>
                   {formatTokenAmount(amounts.receives, quote.decimals, locale)}
                 </DetailRow>
-                <DetailRow name={formatLabel(labels.pay.transferFee, { percent: amounts.fee.percent })}>
+                <DetailRow longName name={formatLabel(labels.pay.transferFee, { percent: amounts.fee.percent })}>
                   {formatTokenAmount(amounts.fee.amount, quote.decimals, locale)}
                 </DetailRow>
-                <DetailRow name={formatLabel(labels.pay.merchantReceives, { merchant })}>
+                <DetailRow longName name={formatLabel(labels.pay.merchantReceives, { merchant })}>
                   {token(amounts.receives)}
                 </DetailRow>
               </DetailsCard>
@@ -514,11 +534,11 @@ export function PayScreen() {
                   ))}
                 </div>
               )}
-              {checkout.merchant.fundingUrl && (
+              {fundingUrl && (
                 <span>
                   {formatLabel(labels.pay.topUp, { symbol: quote.instructions.symbol })}{' '}
                   <a
-                    href={checkout.merchant.fundingUrl}
+                    href={fundingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn('novapay:text-[var(--tuwa-text-accent)] novapay:underline', focusRing)}
@@ -541,7 +561,8 @@ export function PayScreen() {
               </DetailRow>
             )}
             <DetailRow name={labels.pay.networkFee}>
-              <span className="novapay:inline-flex novapay:flex-col novapay:items-end novapay:gap-0.5">
+              {/* A seller whose name is one long word breaks it here, or the two lines run past the card on a phone */}
+              <span className="novapay:inline-flex novapay:flex-col novapay:items-end novapay:gap-0.5 novapay:[overflow-wrap:anywhere]">
                 {path !== 'transfer' ? (
                   <span className="novapay:text-[var(--tuwa-success-text)]">
                     {formatLabel(labels.pay.merchantPaysGas, { merchant })}
@@ -560,7 +581,7 @@ export function PayScreen() {
               </span>
             </DetailRow>
             <DetailRow name={labels.pay.to}>
-              <ChainLink hash={quote.instructions.to} chainId={chainId} />
+              <ChainLink hash={quote.instructions.to} chainId={chainId} address />
               <span className="novapay:font-sans novapay:text-[var(--tuwa-text-secondary)]">{merchant}</span>
             </DetailRow>
           </DetailsCard>
@@ -570,15 +591,15 @@ export function PayScreen() {
               {labels.payerProof.payNote}
             </p>
           )}
-          {proofError && <ScreenError>{proofError}</ScreenError>}
-          {problem && <ScreenError>{problem}</ScreenError>}
+          {proofError && <ScreenError hint={proofHint}>{proofError}</ScreenError>}
+          {problem && <ScreenError hint={problemHint}>{problem}</ScreenError>}
           {/* What the wallet sent, to look at: the refusal of a payment names its transaction when the network has it */}
           {!payment.problem && <FailedTransaction error={shownError} />}
           {cannotConnect && <ScreenError>{labels.pay.connectUnavailable}</ScreenError>}
         </section>
 
         <ScreenFooter>
-          <PrimaryButton busy={busy} disabled={action.disabled} onClick={action.run}>
+          <PrimaryButton busy={busy} disabled={action.disabled || held} onClick={held ? undefined : action.run}>
             {action.label}
           </PrimaryButton>
           {/* A new price is on its way and would open this step again a moment later */}
@@ -586,7 +607,7 @@ export function PayScreen() {
             {rest ? labels.pay.backFromRest : labels.pay.back}
           </SecondaryButton>
           <FooterNote>
-            {sentences(
+            {joinSentences(
               formatLabel(labels.pay.disclaimer, { merchant }),
               // Only a merchant that checks paying wallets says so (an older Quasar always did)
               ...(screensPayingWallets(checkout) ? [formatLabel(labels.pay.disclaimerScreening, { merchant })] : []),

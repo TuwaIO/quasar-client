@@ -77,6 +77,18 @@ function clusterOf(chainId: string): SolanaClusterMoniker {
   return getCluster({ cluster: chainId }) as SolanaClusterMoniker;
 }
 
+/** What is read of the network before the wallet is asked: failed, it says that nothing was sent. */
+async function beforeTheWallet<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof PaymentWalletError) throw error;
+    throw new PaymentWalletError('failed', 'The network could not be read, so the wallet was not asked', {
+      cause: error,
+    });
+  }
+}
+
 const BLOCKHASH_NOT_FOUND = /blockhash ?not ?found/i;
 
 /**
@@ -226,9 +238,12 @@ export function paymentsSolanaAdapter({ rpcUrls }: PaymentsSolanaAdapterOptions 
       } catch (error) {
         throw new PaymentWalletError('unsupported', 'The wallet cannot send this transaction', { cause: error });
       }
-      const transfer = await transferInstructions(solana, signer);
-      // `confirmed` lives about a minute longer than the default, for a buyer who takes time in the wallet
-      const { value: blockhash } = await rpcOf(solana.chainId).getLatestBlockhash({ commitment: 'confirmed' }).send();
+      const { transfer, blockhash } = await beforeTheWallet(async () => {
+        const transfer = await transferInstructions(solana, signer);
+        // `confirmed` lives about a minute longer than the default, for a buyer who takes time in the wallet
+        const { value } = await rpcOf(solana.chainId).getLatestBlockhash({ commitment: 'confirmed' }).send();
+        return { transfer, blockhash: value };
+      });
       const message = pipe(
         createTransactionMessage({ version: 0 }),
         (draft) => setTransactionMessageFeePayerSigner(signer, draft),
@@ -269,13 +284,23 @@ export function paymentsSolanaAdapter({ rpcUrls }: PaymentsSolanaAdapterOptions 
       );
     },
 
-    explorerUrl: ({ chainId, txKey }) => getSolanaExplorerLink(`/tx/${txKey}`, clusterOf(chainId)),
+    // Encode path segments so untrusted signatures or addresses cannot alter the explorer path, query, or fragment
+    explorerUrl: ({ chainId, txKey }) => getSolanaExplorerLink(`/tx/${encodeURIComponent(txKey)}`, clusterOf(chainId)),
 
-    explorerAddressUrl: ({ chainId, address }) => getSolanaExplorerLink(`/address/${address}`, clusterOf(chainId)),
+    explorerAddressUrl: ({ chainId, address }) =>
+      getSolanaExplorerLink(`/address/${encodeURIComponent(address)}`, clusterOf(chainId)),
 
     pulsarTransaction: ({ txKey, instructions, account, connectorType, title, description, payload }) => {
       const solana = solanaInstructions(instructions);
-      const rpcUrl = rpcUrls?.[clusterOf(solana.chainId)];
+      const configuredRpc = rpcUrls?.[clusterOf(solana.chainId)];
+      // Normalize string or fallback URL list: drop blank entries, omit empty arrays, and copy multi-URL lists for Pulsar
+      let rpcUrl: SolanaRpcUrl | undefined;
+      if (Array.isArray(configuredRpc)) {
+        const urls = configuredRpc.filter((url) => typeof url === 'string' && url.trim().length > 0);
+        rpcUrl = urls.length > 1 ? urls : urls[0];
+      } else if (typeof configuredRpc === 'string' && configuredRpc.trim().length > 0) {
+        rpcUrl = configuredRpc;
+      }
       const transaction: SolanaTransaction = {
         adapter: OrbitAdapter.SOLANA,
         tracker: TransactionTracker.Solana,

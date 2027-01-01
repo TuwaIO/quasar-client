@@ -202,6 +202,20 @@ describe("the EIP-681 code of an invoice's own address until its payee is verifi
     expect(everything(tree)).not.toContain(ctx.labels.qr.exchangeWarning);
     expect(everything(tree)).toContain(ctx.labels.qr.evmTitle);
   });
+
+  // Both name the amount by where it stands: the step looks down for it, the note on an exchange up
+  it('keeps the amount between the step and the note on an exchange', () => {
+    showOwn((quote) => ({ quote, status: 'verified', signed: true }));
+    const all = fixture.elements(render(QrScreen, {}));
+    const { approveStep, exchangeAllowed } = ctx.labels.qr;
+    const places = [
+      all.findIndex(({ props }) => props.children === approveStep),
+      all.findIndex(({ props }) => 'data-amount-row' in props),
+      all.findIndex(({ props }) => props.children === exchangeAllowed),
+    ];
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
 });
 
 describe('PayeeScreen', () => {

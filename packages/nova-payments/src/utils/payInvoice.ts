@@ -3,7 +3,7 @@
  * Quasar.
  */
 
-import type { CheckoutQuote, CheckoutState } from '@tuwaio/quasar-sdk/checkout';
+import { type CheckoutQuote, type CheckoutState, isValidTransferAuthorization } from '@tuwaio/quasar-sdk/checkout';
 
 import type { PaymentsAdapter } from '../adapters/types';
 import type { CheckoutWallet } from './methods';
@@ -31,7 +31,7 @@ export interface PayInvoiceParams {
    * authorized call from a one-time account through it when the adapter can (`sendOneTimeRelay`).
    */
   paymasterUrl: string | null;
-  /** Called when the wallet answered, before the payment is handed to Quasar. */
+  /** Called when the wallet answered, before the transaction of the payment is handed over to Quasar. */
   onWalletDone?: () => void;
   /**
    * Called with the ID of a sponsored batch as soon as the wallet took it, before it has a transaction.
@@ -40,7 +40,7 @@ export interface PayInvoiceParams {
    */
   onBatchAccepted?: (batchId: string) => void;
   /**
-   * Called with the transaction the wallet sent (its hash), before Quasar takes it; not for a gasless signature, whose
+   * Called with the transaction the wallet sent (its hash), before Quasar has recorded it; not for a gasless signature, whose
    * transaction Quasar sends.
    *
    * @param txKey - The transaction hash (EVM) or signature (Solana).
@@ -60,7 +60,7 @@ const unsupported = (what: string) => new PaymentWalletError('unsupported', `${w
  * Side effects: a wallet prompt; requests to the checkout routes of Quasar.
  *
  * @param params - See {@link PayInvoiceParams}.
- * @returns Whether Quasar took the payment (the store's `error` says why not).
+ * @returns Whether Quasar recorded the transaction of the payment (the store's `error` says why not).
  * @throws {@link PaymentWalletError} `unsupported` when the store has not verified the payee of this quote
  *   (`payeeCheck`), or the adapter or the quote cannot take the path; the wallet's error when it refuses or fails.
  */
@@ -80,9 +80,29 @@ export async function payInvoice({
     throw new PaymentWalletError('unsupported', 'The payee of the quote is not verified');
   }
   const account = wallet.address;
+  /**
+   * Hands over what the wallet sent. With the sender: the buyer may have asked for a QR code while the wallet's prompt
+   * was open, the price then names no payer, and Quasar refuses a hash without one.
+   */
+  const submitSent = (txKey: string) =>
+    store.getState().submit({ txKey, from: account, connectorType: wallet.connectorType, methodId: quote.methodId });
   if (path === 'relay') {
     const typedData = quote.gasless?.relay?.typedData;
     if (!typedData || !adapter.signTransferAuthorization) throw unsupported('A gasless signature');
+    // Re-check the full EIP-712 payload against the quote and connected payer right before asking the wallet to sign
+    if (
+      quote.instructions.family !== 'eip155' ||
+      quote.instructions.token === 'native' ||
+      !isValidTransferAuthorization(typedData, {
+        chainId: quote.instructions.chainId,
+        verifyingContract: quote.instructions.token,
+        to: quote.instructions.to,
+        value: quote.instructions.amount,
+        from: account,
+      })
+    ) {
+      throw new PaymentWalletError('unsupported', 'The gasless authorization does not match the quote');
+    }
     const signature = await adapter.signTransferAuthorization({ typedData, account });
     onWalletDone?.();
     const { relayFromPage, relay } = store.getState();
@@ -108,12 +128,12 @@ export async function payInvoice({
       // It landed after the adapter gave up waiting: Quasar still gets it, and the page follows the invoice
       onLate: (late) => {
         onSent?.(late);
-        void store.getState().submit({ txKey: late, connectorType: wallet.connectorType, methodId: quote.methodId });
+        void submitSent(late);
       },
     });
     onWalletDone?.();
     onSent?.(txKey);
-    return store.getState().submit({ txKey, connectorType: wallet.connectorType, methodId: quote.methodId });
+    return submitSent(txKey);
   }
   const txKey = await adapter.sendTransfer({
     instructions: quote.instructions,
@@ -122,5 +142,5 @@ export async function payInvoice({
   });
   onWalletDone?.();
   onSent?.(txKey);
-  return store.getState().submit({ txKey, connectorType: wallet.connectorType, methodId: quote.methodId });
+  return submitSent(txKey);
 }

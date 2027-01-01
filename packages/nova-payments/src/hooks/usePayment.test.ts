@@ -10,7 +10,8 @@ vi.mock('react', async () => ({
 }));
 
 const { render, unmount } = await import('../testing/hookHarness');
-const { isPaymentAccepted, OPEN_REQUEST_MS, usePayment } = await import('./usePayment');
+const { isPaymentAccepted, OPEN_REQUEST_MS, usePayment, walletRequestOf, watchWalletRequests } =
+  await import('./usePayment');
 const { PaymentWalletError } = await import('../utils/walletErrors');
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -25,10 +26,48 @@ const wallet: CheckoutWallet = {
   name: 'MetaMask',
   connection: null,
 };
+const MERCHANT = '0x2222222222222222222222222222222222222222';
+const TOKEN = '0x3333333333333333333333333333333333333333';
 const quote = {
-  instructions: { family: 'eip155', chainId: 8453, to: '0x2', token: '0x3', amount: '1', decimals: 6, symbol: 'USDC' },
+  instructions: {
+    family: 'eip155',
+    chainId: 8453,
+    to: MERCHANT,
+    token: TOKEN,
+    amount: '1',
+    decimals: 6,
+    symbol: 'USDC',
+  },
   gasless: null,
 } as unknown as CheckoutQuote;
+const relayTypedData = {
+  domain: { name: 'USD Coin', version: '2', chainId: 8453, verifyingContract: TOKEN },
+  types: {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
+    TransferWithAuthorization: [
+      { name: 'from', type: 'address' },
+      { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
+    ],
+  },
+  primaryType: 'TransferWithAuthorization',
+  message: {
+    from: ACCOUNT,
+    to: MERCHANT,
+    value: '1',
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'11'.repeat(32)}`,
+  },
+};
 
 /** A promise to settle from the test. */
 function deferred<T>() {
@@ -70,13 +109,13 @@ const setup = () => {
 afterEach(unmount);
 
 describe('usePayment', () => {
-  it('waits for the wallet, then hands the payment to Quasar', async () => {
+  it('waits for the wallet, then sends Quasar the transaction', async () => {
     const { transfer, submit, renderHook } = setup();
     const paying = renderHook().pay();
     expect(renderHook().status).toBe('wallet');
     transfer.resolve('0xhash');
     await paying;
-    expect(submit).toHaveBeenCalledWith({ txKey: '0xhash', connectorType: 'evm:metamask' });
+    expect(submit).toHaveBeenCalledWith({ txKey: '0xhash', from: ACCOUNT, connectorType: 'evm:metamask' });
     expect(renderHook()).toMatchObject({ status: 'idle', problem: null });
   });
 
@@ -128,7 +167,7 @@ describe('usePayment', () => {
   it('asks for no gasless signature while a transaction waits in the wallet', async () => {
     const { transfer, adapter, renderHook, props } = setup();
     adapter.signTransferAuthorization = vi.fn(async () => '0xsigned');
-    const relayQuote = { ...quote, gasless: { relay: { typedData: {} } } } as unknown as CheckoutQuote;
+    const relayQuote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
     const first = renderHook().pay();
     renderHook().dismiss();
     props.path = 'relay';
@@ -145,7 +184,7 @@ describe('usePayment', () => {
     const signature = deferred<string>();
     adapter.signTransferAuthorization = vi.fn(() => signature.promise);
     props.path = 'relay';
-    props.quote = { ...quote, gasless: { relay: { typedData: {} } } } as unknown as CheckoutQuote;
+    props.quote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
     const first = renderHook().pay();
     renderHook().dismiss();
     props.path = 'transfer';
@@ -161,7 +200,7 @@ describe('usePayment', () => {
     const signature = deferred<string>();
     adapter.signTransferAuthorization = vi.fn(() => signature.promise);
     props.path = 'relay';
-    props.quote = { ...quote, gasless: { relay: { typedData: {} } } } as unknown as CheckoutQuote;
+    props.quote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
     const first = renderHook().pay();
     renderHook().dismiss();
     const second = renderHook().pay();
@@ -205,6 +244,72 @@ describe('usePayment', () => {
     await Promise.all([first, second]);
   });
 
+  // The step unmounts as the screen changes, and the wallet goes on asking
+  it('knows of a request that waits in the wallet until the wallet answers', async () => {
+    const { transfer, renderHook, props } = setup();
+    // What a page that shows no pay step any more is told: it said that the wallet asks after the buyer had refused
+    const told: ReturnType<typeof walletRequestOf>[] = [];
+    const stop = watchWalletRequests(() => told.push(walletRequestOf(props.store)));
+    expect(walletRequestOf(props.store)).toBeNull();
+    const paying = renderHook().pay();
+    renderHook().dismiss();
+    expect(walletRequestOf(props.store)).toBe('waiting');
+    transfer.reject(new Error('User rejected the request'));
+    await paying;
+    expect(walletRequestOf(props.store)).toBeNull();
+    expect(told).toEqual(['waiting', null]);
+    stop();
+  });
+
+  // Quasar may take seconds to answer, and the page told the buyer to reject a request that the wallet had no more
+  it.each(['transfer', 'relay'] as const)('has nothing waiting in the wallet once it answered: %s', async (path) => {
+    const { transfer, adapter, renderHook, props } = setup();
+    const quasar = deferred<boolean>();
+    const slow = vi.fn(() => quasar.promise);
+    if (path === 'relay') {
+      adapter.signTransferAuthorization = vi.fn(() => transfer.promise) as never;
+      props.quote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
+    }
+    Object.assign(props, {
+      path,
+      store: {
+        getState: () => ({
+          submit: slow,
+          relay: slow,
+          payeeCheck: { quote: props.quote ?? quote, status: 'verified' as const, signed: true },
+        }),
+      },
+    });
+    const told: ReturnType<typeof walletRequestOf>[] = [];
+    const stop = watchWalletRequests(() => told.push(walletRequestOf(props.store)));
+    const paying = renderHook().pay();
+    renderHook().dismiss();
+    expect(walletRequestOf(props.store)).toBe('waiting');
+    transfer.resolve('0xhash');
+    await vi.waitFor(() => expect(slow).toHaveBeenCalledOnce());
+    expect(walletRequestOf(props.store)).toBe('taken');
+    expect(told).toEqual(['waiting', 'taken']);
+    quasar.resolve(true);
+    await paying;
+    expect(walletRequestOf(props.store)).toBeNull();
+    expect(told).toEqual(['waiting', 'taken', null]);
+    stop();
+  });
+
+  // A wallet shows a request for a while and forgets it: the page would tell the buyer for good to reject it
+  it('forgets a request nobody answered once it is too old to count', () => {
+    vi.useFakeTimers();
+    try {
+      const { renderHook, props } = setup();
+      void renderHook().pay();
+      expect(walletRequestOf(props.store)).toBe('waiting');
+      vi.setSystemTime(Date.now() + OPEN_REQUEST_MS);
+      expect(walletRequestOf(props.store)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('counts a sponsored batch the wallet took as on its way, with no hash yet', async () => {
     const { adapter, renderHook, props } = setup();
     let finish!: () => void;
@@ -219,9 +324,11 @@ describe('usePayment', () => {
     expect(isPaymentAccepted(props.store)).toBe(false);
     const paying = renderHook().pay();
     await vi.waitFor(() => expect(isPaymentAccepted(props.store)).toBe(true));
+    expect(walletRequestOf(props.store)).toBe('taken');
     finish();
     await paying;
     expect(isPaymentAccepted(props.store)).toBe(false);
+    expect(walletRequestOf(props.store)).toBeNull();
   });
 
   // A batch has no hash for the hand-over storage of the store: a reload must not reopen Pay next to it
@@ -277,11 +384,14 @@ describe('usePayment', () => {
       });
       expect(reloaded.renderHook().problem).toBe('sentUnconfirmed');
       await tick();
+      expect(walletRequestOf(reloaded.props.store)).toBe('taken');
       expect(followSponsoredCalls).toHaveBeenCalledWith(expect.objectContaining({ batchId: 'batch-1' }));
       await reloaded.renderHook().pay();
       expect(sendSponsoredCalls).not.toHaveBeenCalled();
       lands('0xlate');
-      expect(reloaded.submit).toHaveBeenCalledWith(expect.objectContaining({ txKey: '0xlate', methodId: 'ap_1' }));
+      expect(reloaded.submit).toHaveBeenCalledWith(
+        expect.objectContaining({ txKey: '0xlate', from: ACCOUNT, methodId: 'ap_1' }),
+      );
       expect(localStorage.getItem('nova-payments:sponsoredBatches')).toBeNull();
     });
 
@@ -385,7 +495,7 @@ describe('usePayment', () => {
     expect(renderHook().status).toBe('idle');
     transfer.resolve('0xlate');
     await paying;
-    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', connectorType: 'evm:metamask' });
+    expect(submit).toHaveBeenCalledWith({ txKey: '0xlate', from: ACCOUNT, connectorType: 'evm:metamask' });
     expect(renderHook().status).toBe('idle');
   });
 
@@ -405,5 +515,39 @@ describe('usePayment', () => {
     await switching;
     expect(adapter.switchChain).toHaveBeenCalledWith('eip155:8453');
     expect(renderHook().status).toBe('idle');
+  });
+
+  it('does not request a second gasless signature when a refreshed quote carries a different nonce', async () => {
+    const { adapter, renderHook, props } = setup();
+    const signature = deferred<string>();
+    adapter.signTransferAuthorization = vi.fn(() => signature.promise);
+    props.path = 'relay';
+    props.quote = { ...quote, gasless: { relay: { typedData: relayTypedData } } } as unknown as CheckoutQuote;
+    const first = renderHook().pay();
+    renderHook().dismiss();
+    const refreshedTypedData = {
+      ...relayTypedData,
+      message: { ...relayTypedData.message, nonce: `0x${'22'.repeat(32)}` },
+    };
+    props.quote = { ...quote, gasless: { relay: { typedData: refreshedTypedData } } } as unknown as CheckoutQuote;
+    const second = renderHook().pay();
+    await tick();
+    expect(adapter.signTransferAuthorization).toHaveBeenCalledOnce();
+    signature.resolve('0xsigned');
+    await Promise.all([first, second]);
+  });
+
+  it('treats EVM addresses with different letter case as the same wallet for an open request', async () => {
+    const { transfer, adapter, renderHook, props } = setup();
+    const mixedCase = '0xAbCdEf1111111111111111111111111111111111';
+    props.wallet = { ...wallet, address: mixedCase };
+    const first = renderHook().pay();
+    renderHook().dismiss();
+    props.wallet = { ...wallet, address: mixedCase.toLowerCase() };
+    const second = renderHook().pay();
+    await tick();
+    expect(adapter.sendTransfer).toHaveBeenCalledOnce();
+    transfer.resolve('0xhash');
+    await Promise.all([first, second]);
   });
 });

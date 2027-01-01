@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PayerProofFlow } from '../hooks/usePayerProof';
+import type { CheckoutLocale, NovaPaymentsLabels } from '../i18n';
 import type { CheckoutContextValue } from './checkoutContext';
 
 vi.mock('react', async () => ({
@@ -20,7 +21,7 @@ vi.mock('../hooks/usePayerProof', () => ({ usePayerProof: () => flow }));
 
 const { render, unmount } = await import('../testing/hookHarness');
 const fixture = await import('../testing/checkoutFixture');
-const { defaultLabels } = await import('../i18n');
+const { CHECKOUT_LOCALES, defaultLabels, formatLabel, loadLabels } = await import('../i18n');
 const { PrimaryButton, ScreenContent, SecondaryButton, ScreenError } = await import('./ScreenParts');
 const { WalletPrompt } = await import('./WalletPrompt');
 const { ConfirmWalletScreen } = await import('./ConfirmWalletScreen');
@@ -45,9 +46,12 @@ function step(
     phase?: string;
     error?: { code: string; message: string; reason?: string } | null;
     connectorType?: string;
+    walletId?: string;
     walletChainId?: string;
     confirmedWallets?: string[];
     storePayer?: string;
+    labels?: NovaPaymentsLabels;
+    locale?: CheckoutLocale;
   } = {},
 ) {
   flow = {
@@ -82,11 +86,17 @@ function step(
         family: 'eip155',
         address: PAYER,
         chainId: options.walletChainId ?? BASE,
-        name: options.connectorType === 'evm:coinbase' ? 'Coinbase Wallet' : 'MetaMask',
-        walletId: 'metamask',
+        name:
+          options.walletId === 'phantom'
+            ? 'Phantom'
+            : options.connectorType === 'evm:coinbase'
+              ? 'Coinbase Wallet'
+              : 'MetaMask',
+        walletId: options.walletId ?? 'metamask',
         connectorType: options.connectorType ?? 'evm:metamask',
       } as never,
       setConfirmWallet: vi.fn(),
+      ...(options.labels && { labels: options.labels, locale: options.locale }),
     },
   );
   const tree = render(ConfirmWalletScreen, {});
@@ -96,14 +106,47 @@ function step(
 
 afterEach(() => unmount());
 
+/**
+ * The line under the wallet on another network, in each language: it moves to the network of the payment before it
+ * signs, and some wallets ask the buyer first.
+ */
+const MOVES_BEFORE_SIGNING: Record<CheckoutLocale, string> = {
+  en: 'Your wallet is on {current}: it moves to {network} before signing, and some wallets ask first.',
+  uk: 'Ваш гаманець у мережі {current}: перед підписом він перемкнеться на {network}, і деякі гаманці спершу питають дозволу.',
+  'zh-CN': '您的钱包当前在 {current}：签名前会切换到 {network}，部分钱包会先请您同意。',
+  es: 'Tu billetera está en {current}: pasará a {network} antes de firmar, y algunas billeteras piden permiso primero.',
+  it: 'Il tuo wallet è su {current}: passerà a {network} prima di firmare, e alcuni wallet chiedono prima il consenso.',
+  de: 'Ihr Wallet ist auf {current}: Vor dem Signieren wechselt es zu {network}, und manche Wallets fragen zuerst um Erlaubnis.',
+};
+
 // A free signature before an EVM payment the buyer's wallet sends, right after the wallet and the
 // method, before the price; one per invoice and wallet
 describe('the step that confirms the paying wallet', () => {
+  // Phantom answers a switch to a network turned off in its Active networks and stays where it was: only the buyer can
+  // turn the network on
+  it('tells a buyer of Phantom where to turn the network on, under a switch the wallet did not make', () => {
+    const values = { wallet: 'Phantom', network: 'Base', merchant: 'Cosmos' };
+    const hint = defaultLabels.pay.evmHintPhantom;
+    expect(hint).toContain('Wallet Settings › Active Networks');
+    const errors = (tree: unknown) =>
+      fixture.ofType(tree, ScreenError).map((element) => {
+        const props = (element as ReactElement<Props>).props;
+        return { text: props.children, hint: props.hint ?? null };
+      });
+    const { tree } = step({ walletId: 'phantom', walletChainId: 'eip155:1', flow: { problem: 'switchFailed' } });
+    expect(errors(tree)).toEqual([{ text: formatLabel(defaultLabels.payerProof.wrongNetwork, values), hint }]);
+    // Not under a switch the buyer declined, and not for another wallet: the refusal shows without it
+    const declined = step({ walletId: 'phantom', walletChainId: 'eip155:1', flow: { problem: 'switchDeclined' } });
+    expect(errors(declined.tree)).toEqual([{ text: expect.any(String), hint: null }]);
+    const other = step({ walletChainId: 'eip155:1', flow: { problem: 'switchFailed' } });
+    expect(errors(other.tree)).toEqual([{ text: expect.any(String), hint: null }]);
+  });
+
   it('says what it is in one sentence, and what the wallet signs: invoice, seller, amount and wallet', () => {
     const { text, tree } = step();
     const content = fixture.ofType(tree, ScreenContent)[0] as ReactElement<Props>;
     expect(content.props.title).toBe('Confirm your wallet');
-    expect(content.props.subtitle).toBe('Confirm this wallet — it is free and moves no money.');
+    expect(content.props.subtitle).toBe('Confirm this wallet: it is free and moves no money.');
     expect(text).toContain('INV-1');
     expect(text).toContain('Cosmos');
     expect(text).toContain('89.54 USD');
@@ -163,12 +206,30 @@ describe('the step that confirms the paying wallet', () => {
     expect(fixture.ofType(tree, SecondaryButton)[0].props.disabled).toBe(true);
   });
 
-  it('shows where the wallet is, and that it is asked to switch', () => {
-    const { tree } = step({ walletChainId: 'eip155:1' });
-    const text = JSON.stringify(tree);
-    expect(text).toContain('Ethereum');
-    expect(text).toContain('it first asks to switch');
+  // The card of the wallet names the network it is on: the line that says it moves to the network of the payment
+  // stands right under it. Below what the wallet signs, the buyer did not read it with the network
+  it('says right under the wallet that it moves to the network of the payment before signing', () => {
+    const { text } = step({ walletChainId: 'eip155:1' });
+    const line = text.indexOf(
+      'Your wallet is on Ethereum: it moves to Base before signing, and some wallets ask first.',
+    );
+    expect(line).toBeGreaterThan(text.indexOf('MetaMask'));
+    expect(line).toBeLessThan(text.indexOf('What you sign'));
+    // A wallet on the network of the payment moves nowhere
+    expect(step().text).not.toContain('Your wallet is on');
   });
+
+  it.each(CHECKOUT_LOCALES.map(({ code }) => code))(
+    'says it in %s too, under the wallet and before what it signs',
+    async (code) => {
+      const labels = await loadLabels(code);
+      expect(labels.payerProof.willSwitch).toBe(MOVES_BEFORE_SIGNING[code]);
+      const { text } = step({ walletChainId: 'eip155:1', labels, locale: code });
+      const line = text.indexOf(formatLabel(labels.payerProof.willSwitch, { current: 'Ethereum', network: 'Base' }));
+      expect(line).toBeGreaterThan(text.indexOf('MetaMask'));
+      expect(line).toBeLessThan(text.indexOf(labels.payerProof.summary));
+    },
+  );
 
   it('names a wallet that already confirmed the invoice, to switch to it', () => {
     const other = '0x2222222222222222222222222222222222222222';

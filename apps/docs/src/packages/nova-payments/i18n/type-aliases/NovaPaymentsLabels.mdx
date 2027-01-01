@@ -17,7 +17,7 @@ checkout. Pass a partial object as `labels` of `NovaPaymentsProvider` to overrid
 
 > **buyer**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:116](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L116)
+Defined in: [nova-payments/src/i18n/types.ts:135](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L135)
 
 The buyer details step.
 
@@ -135,6 +135,13 @@ Under the heading (default: `The seller needs them for the invoice and the recei
 
 Tax ID (default: `VAT or tax ID`)
 
+#### taxIdHintUs
+
+> **taxIdHintUs**: `string`
+
+Under the tax ID of a company in the United States or its territories, which may leave it empty (default: `Your
+EIN, if you have one. Never enter a Social Security number.`)
+
 #### title
 
 > **title**: `string`
@@ -181,7 +188,7 @@ Retry buttons (default: `Try again`)
 
 > **confirm**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:549](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L549)
+Defined in: [nova-payments/src/i18n/types.ts:609](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L609)
 
 The confirm step: the transaction is on its way.
 
@@ -267,8 +274,9 @@ Last step (default: `Paid`)
 
 Instead of `canClose` once the deadline passed while a payment this page handed over at or after the deadline, or
 at a time it does not know (it was reloaded), is on its way and the invoice is still `open` or `underpaid`:
-`{merchant}` (default: `Your payment is being confirmed. If it arrives after the invoice closes, {merchant}
-accepts it or returns it.`)
+`{merchant}` (default: `Your payment is being confirmed. If it arrives after the invoice closes, it is recorded
+and shown to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction
+hash from your wallet.`)
 
 #### sent
 
@@ -310,6 +318,14 @@ Defined in: [nova-payments/src/i18n/types.ts:18](https://github.com/TuwaIO/quasa
 
 The checkout cannot be opened.
 
+#### checkoutPaused
+
+> **checkoutPaused**: `string`
+
+The shop starts no new payment now, on every step: the node has paused them (`checkout_paused`) or has no Payments,
+the shop is turned off (`app_disabled`), or its organization may take none; `{merchant}` is the seller
+(default: `This page cannot start a new payment right now. Try again later, or contact {merchant}.`)
+
 #### generic
 
 > **generic**: `string`
@@ -334,9 +350,21 @@ Heading (default: `The checkout can't be opened`)
 
 > **failed**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:626](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L626)
+Defined in: [nova-payments/src/i18n/types.ts:687](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L687)
 
 The step after a payment on its way failed for good: the buyer may pay again.
+
+#### cancelledChip
+
+> **cancelledChip**: `string`
+
+Chip when the buyer cancelled the payment transaction in the wallet (default: `Cancelled`)
+
+#### cancelledTitle
+
+> **cancelledTitle**: `string`
+
+Heading when the buyer cancelled the payment transaction in the wallet (default: `Payment cancelled in your wallet`)
 
 #### summary
 
@@ -356,7 +384,7 @@ Heading (default: `Payment failed`)
 
 > **language**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:42](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L42)
+Defined in: [nova-payments/src/i18n/types.ts:48](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L48)
 
 The language menu in the header.
 
@@ -390,7 +418,7 @@ Title of the menu (default: `Language`)
 
 > **leave**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:884](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L884)
+Defined in: [nova-payments/src/i18n/types.ts:1023](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L1023)
 
 The question when the buyer closes the checkout before a transaction is sent.
 
@@ -404,7 +432,7 @@ Closes it (default: `Leave`)
 
 > **price**: `string`
 
-About the locked price (default: `The locked price is released; you get a new one when you come back.`)
+About the locked price (default: `The locked price is not kept; you get a new one when you come back.`)
 
 #### stay
 
@@ -436,7 +464,7 @@ Heading (default: `Leave the checkout?`)
 
 > **method**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:53](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L53)
+Defined in: [nova-payments/src/i18n/types.ts:59](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L59)
 
 The method step: the token, its network and how to pay.
 
@@ -486,7 +514,8 @@ Markup of a method; `{percent}` (default: `+{percent}%`)
 
 > **methodUnavailable**: `string`
 
-The page can pay the chosen method neither from a wallet nor with a QR code
+The page can pay the chosen method neither from a wallet nor with a QR code, or the method is not offered until
+the seller changes its settings (`no_rpc`, `price_no_rpc`, `payee_unsigned`…)
 
 #### nativeFromSmartWallet
 
@@ -506,6 +535,18 @@ Name of the network group; `{symbol}` (default: `{symbol} network`)
 
 Under a token with several networks; `{count}` (default: `{count} networks`)
 
+#### noBrowserWallet
+
+> **noBrowserWallet**: `string`
+
+Inline notice in a mobile browser with no injected wallet when a payment link can be copied (default: `No wallet is available in this browser. Copy the payment link and open it in the browser inside your wallet app.`)
+
+#### noBrowserWalletNoLink
+
+> **noBrowserWalletNoLink**: `string`
+
+Inline notice in a mobile browser with no injected wallet when no payment link is available (default: `No wallet is available in this browser. Open this page in the browser inside your wallet app.`)
+
 #### noGasFee
 
 > **noGasFee**: `string`
@@ -516,7 +557,8 @@ A method whose gas the merchant may pay (default: `No gas fee`)
 
 > **noMethods**: `string`
 
-No method takes the invoice
+No method takes the invoice; also where the checkout did not open, as the shop starts no new payment, and the page
+does not know the seller's name
 
 #### payerIsRecipient
 
@@ -550,7 +592,7 @@ Badge of a method the merchant marks (default: `Popular`)
 
 > **priceUnavailable**: `string`
 
-Quasar cannot read the price of the method now: its feed or network is down (`price_unavailable`)
+Quasar cannot read the price of the method for a moment: its feed or network is down (`price_unavailable`)
 
 #### qr
 
@@ -574,7 +616,8 @@ While the price is being locked (default: `Getting the price…`)
 
 > **rateLimited**: `string`
 
-Too many tries (`rate_limited`) (default: `Too many tries. Wait a minute and try again.`)
+Too many tries (`rate_limited`), on every step and where the checkout did not open (default: `Too many tries. Wait a
+minute and try again.`)
 
 #### restSameMethod
 
@@ -630,7 +673,7 @@ Badge of the connected wallet's network (default: `Your wallet`)
 
 > **outcome**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:654](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L654)
+Defined in: [nova-payments/src/i18n/types.ts:727](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L727)
 
 The outcomes other than paid.
 
@@ -638,7 +681,8 @@ The outcomes other than paid.
 
 > **blockedText**: `string`
 
-Its text: `{merchant}`
+Its text: `{merchant}`, whom the buyer writes to for a person to look at the check. It says nothing of another
+wallet: whoever a sanctions list names is told no way round it
 
 #### blockedTitle
 
@@ -650,9 +694,10 @@ Heading when the wallet check refused the payer (default: `This wallet can't pay
 
 > **cancelledAfterQr**: `string`
 
-Instead of `cancelledText` when the invoice was cancelled after the checkout showed a QR code, which the buyer may
-have paid with from a phone: `{merchant}` (default: `{merchant} cancelled it. If you paid with the QR code,
-{merchant} accepts the payment when it arrives or returns it.`)
+Instead of `cancelledText` when the invoice was cancelled after the checkout showed a QR code, which the buyer
+may have paid with from a phone: `{merchant}` (default: `{merchant} cancelled it. If you paid with the QR code,
+the money went to {merchant}, who decides what happens to it. For questions, contact {merchant} with the
+transaction hash from your wallet.`)
 
 #### cancelledText
 
@@ -670,9 +715,10 @@ Heading of a cancelled invoice (default: `This invoice was cancelled`)
 
 > **cancelledWhilePaying**: `string`
 
-Instead of `cancelledText` while a payment may still arrive (on its way, not confirmed yet, read again by Quasar),
-which Quasar records for the seller to review: `{merchant}` (default: `{merchant} cancelled it. If your payment
-arrives, it is recorded and shown to {merchant}, who accepts it or returns it.`)
+Instead of `cancelledText` while a payment may still arrive (on its way, not confirmed yet, read again by
+Quasar), which Quasar records for the seller to review: `{merchant}` (default: `{merchant} cancelled it. If your
+payment arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact
+{merchant} with the transaction hash from your wallet.`)
 
 #### closedPartText
 
@@ -697,8 +743,9 @@ Subject of the email to the seller: `{number}` (default: `Invoice {number}`)
 > **expiredAfterQr**: `string`
 
 Instead of `expiredText` and `expiredNote` when the invoice expired after the checkout showed a QR code, which
-the buyer may have paid with from a phone: `{merchant}` (default: `If you paid with the QR code, {merchant}
-accepts the payment when it arrives or returns it.`)
+the buyer may have paid with from a phone: `{merchant}` (default: `If you paid with the QR code, the money went
+to {merchant}, who decides what happens to it. For questions, contact {merchant} with the transaction hash from
+your wallet.`)
 
 #### expiredNote
 
@@ -716,7 +763,8 @@ The same without the amount, when no locked quote tells its token: `{date}` (def
 
 > **expiredPartRefund**: `string`
 
-Under it: `{merchant}` (default: `{merchant} can refund it to the wallet that paid; contact {merchant}.`)
+Under it: `{merchant}` (default: `To get it back, contact {merchant} with the transaction hash from your
+wallet.`)
 
 #### expiredPartText
 
@@ -743,9 +791,9 @@ Heading of an expired invoice (default: `This invoice has expired`)
 Instead of `expiredText` and `expiredNote` when the invoice expired after Quasar could not confirm a payment it
 still reads again (not found, no receipt in time, replaced: the checkout store's `error.rechecked`), or while it
 reports a payment it reads again, which may still arrive: `{merchant}`. Quasar reads such a payment again for up
-to 24 hours after it learned of it (default: `Your payment could not be confirmed yet.
-Check your wallet: if the payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and
-shown to {merchant}, who accepts it or returns it.`)
+to 24 hours after it learned of it (default: `Your payment could not be confirmed yet. Check your wallet: if the
+payment left it, Quasar checks it again for 24 hours. If it arrives, it is recorded and shown to {merchant}, who
+decides what happens to it. For questions, contact {merchant} with the transaction hash from your wallet.`)
 
 #### expiredWhileConfirming
 
@@ -754,7 +802,8 @@ shown to {merchant}, who accepts it or returns it.`)
 Under a payment on its way to an invoice that has expired (the confirm step), and instead of `expiredText` and
 `expiredNote` once this page no longer follows it: `{merchant}`. Quasar records a payment that arrives after the
 invoice closed for the seller to review (default: `The invoice closed before your payment was confirmed. If it
-arrives, it is recorded and shown to {merchant}, who accepts it or returns it.`)
+arrives, it is recorded and shown to {merchant}, who decides what happens to it. For questions, contact
+{merchant} with the transaction hash from your wallet.`)
 
 #### followingUntil
 
@@ -786,7 +835,7 @@ The text is no transaction of the network of the payment (default: `This is not 
 
 > **nameHashRefused**: `string`
 
-Quasar did not take it (default: `Quasar could not take this transaction. Contact the seller with its hash.`)
+Quasar did not record it (default: `Quasar could not record this transaction. Contact the seller with its hash.`)
 
 #### nameHashSend
 
@@ -826,11 +875,28 @@ Its text: `{merchant}`, `{amount}`, `{currency}` (default: `{merchant} refunded 
 
 Heading of a refunded invoice (default: `Refunded`)
 
+#### replacedAsked
+
+> **replacedAsked**: `string`
+
+On a corrected invoice while the wallet still asks for its payment and the new one can be paid: `{number}` of the
+new one (default: `Your wallet still asks for the payment of this invoice. Reject that request before you pay
+{number}.`)
+
 #### replacedPaid
 
 > **replacedPaid**: `string`
 
-Under it (default: `Already paid? Your payment moved to the new invoice.`)
+Under it, for whoever paid the invoice while it was being corrected: `{merchant}`, `{number}` of the new invoice
+(default: `Already paid? The payment did not move to {number}: {merchant} sees it and decides what happens to it.
+Contact {merchant} before you pay again.`)
+
+#### replacedSettled
+
+> **replacedSettled**: `string`
+
+In its place once the new invoice is paid, for a buyer who opens the link of the old one: `{number}` of the new one
+(default: `{number} is paid, so there is nothing left to pay.`)
 
 #### replacedText
 
@@ -844,6 +910,36 @@ Its text: `{number}` of the new invoice (default: `{number} replaces it. This in
 
 Heading of a corrected invoice: `{merchant}` (default: `{merchant} corrected this invoice`)
 
+#### replacesAsked
+
+> **replacesAsked**: `string`
+
+Over every step of the new invoice, opened from the corrected one while the wallet still asks for the payment of that one:
+`{number}` of the corrected one (default: `Your wallet still asks for the payment of {number}, which this invoice
+replaces. Reject that request.`)
+
+#### replacesPaid
+
+> **replacesPaid**: `string`
+
+There too, for a payment of the corrected invoice that was sent, or that a phone may have made with its QR code: `{number}`
+of the corrected one, `{merchant}` (default: `Already paid {number}? The payment did not move to this invoice: {merchant}
+sees it and decides what happens to it.`)
+
+#### replacesPaidContact
+
+> **replacesPaidContact**: `string`
+
+After it, while the new invoice can be paid: `{merchant}` (default: `Contact {merchant} before you pay again.`)
+
+#### requestWaits
+
+> **requestWaits**: `string`
+
+On an expired or a cancelled invoice while the wallet still asks for its payment, and on a corrected one whose new
+invoice takes no payment any more (default: `Your wallet still asks for the payment of this invoice. Reject that
+request.`)
+
 #### reviewLate
 
 > **reviewLate**: `string`
@@ -854,7 +950,7 @@ Reason `late`: `{merchant}`
 
 > **reviewNote**: `string`
 
-Under it (default: `The seller contacts you if anything is needed.`)
+Under it (default: `For questions, contact the seller with the transaction hash from your wallet.`)
 
 #### reviewOverpaid
 
@@ -866,33 +962,36 @@ Reason `overpaid`: `{merchant}`
 
 > **reviewQuoteExpired**: `string`
 
-Reason `quote_expired`: `{merchant}` (default: `The payment arrived after the price lock ran out. {merchant} accepts it or returns it.`)
+Reason `quote_expired`: `{merchant}` (default: `The payment arrived after the price lock ran out. It is recorded
+and waits for {merchant} to decide what happens to it.`)
 
 #### reviewScreening
 
 > **reviewScreening**: `string`
 
-Reason `screening`, also while the reason is unknown or not read yet: `{merchant}` (default: `{merchant} checks the payment before confirming the order.`)
+Reason `screening`, also while the reason is unknown or not read yet: `{merchant}` (default: `The payment is
+recorded and waits for {merchant} to decide what happens to it.`)
 
 #### reviewTitle
 
 > **reviewTitle**: `string`
 
-Heading of a payment under review: `{merchant}` (default: `Payment received, {merchant} is checking it`)
+Heading of a payment under review: `{merchant}` (default: `Payment recorded, waiting for {merchant}`)
 
 #### reviewUnverifiedArrival
 
 > **reviewUnverifiedArrival**: `string`
 
 Reason `unverified_arrival`, coin a contract sent to the invoice's own address inside its own call: `{merchant}`
-(default: `The money reached the address of this invoice, but it cannot be confirmed automatically. {merchant}
-checks it and credits it.`)
+(default: `The money reached the address of this invoice, but it cannot be confirmed automatically. It is
+recorded and waits for {merchant} to check it.`)
 
 #### unconfirmedArrivedUnverified
 
 > **unconfirmedArrivedUnverified**: `string`
 
-Coin reached the invoice's own address inside a contract's call, which Quasar cannot confirm: the money arrived, the seller checks it and credits it, and the buyer does not pay again.
+Coin reached the invoice's own address inside a contract's call, which Quasar cannot confirm: the money arrived,
+is recorded and waits for the seller to check it, and the buyer does not pay again.
 
 #### unconfirmedClosed
 
@@ -938,8 +1037,8 @@ again for 24 hours. If it arrives, it is recorded and shown to {merchant}.`)
 
 > **unconfirmedNotReceived**: `string`
 
-Instead of `unconfirmedContact` when the checkout gave up handing over a transaction the wallet sent (an hour
-without an answer): `{merchant}` (default: `Quasar did not receive this payment. If it left your wallet, contact
+Instead of `unconfirmedContact` when the checkout gave up sending Quasar a transaction the wallet sent (an hour
+without an answer): `{merchant}` (default: `Quasar has no record of this payment. If it left your wallet, contact
 {merchant} with the transaction hash.`)
 
 #### unconfirmedPayAgain
@@ -953,9 +1052,9 @@ my wallet`)
 
 > **unconfirmedRetrying**: `string`
 
-Under it instead of `unconfirmedNote` while the checkout hands over again a transaction the wallet sent, which
-Quasar has not received yet (default: `This page keeps handing your payment over to Quasar. Keep it open until the
-payment shows here.`)
+Under it instead of `unconfirmedNote` while the checkout sends again a transaction the wallet sent, which Quasar
+has not recorded yet (default: `This page keeps sending the transaction of your payment to Quasar. Keep it open
+until the payment shows here.`)
 
 #### unconfirmedSettlementFailed
 
@@ -1014,14 +1113,15 @@ the wallet check, so it cannot pay the rest. Contact {merchant}.`)
 
 > **underpaidClosed**: `string`
 
-Instead of what is left and until when, once the rest cannot be paid: its method is off (default: `The rest of this
-invoice can no longer be paid here.`)
+Instead of what is left and until when, once the rest can no longer be paid: its time is over, or the invoice
+takes no more transactions (default: `The rest of this invoice can no longer be paid here.`)
 
 #### underpaidClosedRefund
 
 > **underpaidClosedRefund**: `string`
 
-With it, when the merchant can refund: `{date}`, `{merchant}` (default: `After {date}, {merchant} can refund what arrived.`)
+With it, from when to ask the merchant for what arrived: `{date}`, `{merchant}` (default: `To get back what
+arrived, contact {merchant} after {date}, with the transaction hash from your wallet.`)
 
 #### underpaidNote
 
@@ -1029,12 +1129,20 @@ With it, when the merchant can refund: `{date}`, `{merchant}` (default: `After {
 
 Until when: `{merchant}`, `{date}`
 
+#### underpaidNotNow
+
+> **underpaidNotNow**: `string`
+
+Instead of them, while the method of the rest is not offered, which the seller can change at any time:
+`{merchant}` (default: `The rest of this invoice can't be paid here right now. To pay it later or to get back
+what arrived, contact {merchant} with the transaction hash from your wallet.`)
+
 #### underpaidRateEnded
 
 > **underpaidRateEnded**: `string`
 
 In an asset that moves against the invoice currency, once the rate ended: `{merchant}` (default: `The rate of this
-invoice has ended, so a rest paid now waits for {merchant} to accept it.`)
+invoice has ended, so a rest paid now is recorded and waits for {merchant} to decide what happens to it.`)
 
 #### underpaidRest
 
@@ -1058,7 +1166,8 @@ Heading of an underpaid invoice (default: `Part of the payment arrived`)
 
 > **useAnotherWallet**: `string`
 
-Button that connects another wallet (default: `Use another wallet`)
+Button that connects another wallet, where the seller named the wallet that pays and it is another one
+(`payer_not_expected`); never after a check that did not pass (default: `Use another wallet`)
 
 ***
 
@@ -1066,7 +1175,7 @@ Button that connects another wallet (default: `Use another wallet`)
 
 > **paid**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:633](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L633)
+Defined in: [nova-payments/src/i18n/types.ts:698](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L698)
 
 The paid outcome.
 
@@ -1081,6 +1190,30 @@ Button back to the seller: `{merchant}` (default: `Back to {merchant}`)
 > **download**: `string`
 
 Download link of the receipt (default: `Download`)
+
+#### extraTransferHint
+
+> **extraTransferHint**: `string`
+
+Instruction above the transaction hash field: `{merchant}`
+
+#### extraTransferRecorded
+
+> **extraTransferRecorded**: `string`
+
+Confirmation shown after Quasar accepts the extra transaction hash: `{merchant}`
+
+#### extraTransferSend
+
+> **extraTransferSend**: `string`
+
+Submit button for the extra transaction hash (default: `Record this transaction`)
+
+#### extraTransferToggle
+
+> **extraTransferToggle**: `string`
+
+Toggle to record another transfer sent to an already-paid invoice (default: `Sent another transfer by mistake?`)
 
 #### receipt
 
@@ -1130,7 +1263,7 @@ Heading (default: `Payment received`)
 
 > **pay**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:159](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L159)
+Defined in: [nova-payments/src/i18n/types.ts:183](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L183)
 
 The pay step: the wallet, the locked price, the network fee and the main action.
 
@@ -1212,6 +1345,12 @@ Under the button: `{merchant}` (default: `Payments go straight to {merchant} and
 > **disclaimerScreening**: `string`
 
 After it, only when the merchant checks paying wallets (`amlScreening` of the checkout): `{merchant}` (default: `{merchant} checks paying wallets against sanctions lists and, where available, other risk signals.`)
+
+#### evmHintPhantom
+
+> **evmHintPhantom**: `string`
+
+Under a switch Phantom did not make, on a network it has: where it turns the network on (default: `In Phantom, turn the network on in Wallet Settings › Active Networks. For a test network, also turn on Wallet Settings › Developer Settings › Testnet Mode and enable the test network there.`)
 
 #### failed
 
@@ -1305,11 +1444,12 @@ A payment sent under an earlier price of the invoice: `{merchant}`.
 
 > **mismatchNoReferenceUnmatched**: `string`
 
-Instead of `mismatch` for a Solana Pay transfer without the invoice's reference whose amount alone does not tie it
-to the invoice, which Quasar records on this invoice as an unmatched transfer for a refund (`reference_missing`
-with `unmatched`): never say that another invoice has it: `{merchant}` (default: `This transfer arrived without the Solana Pay reference of this
-invoice, and its amount alone does not tie it to the invoice, so it does not pay it. {merchant} returns it to the
-wallet that sent it, and you can still pay the invoice.`)
+Instead of `mismatch` for a Solana Pay transfer without the invoice's reference whose amount alone does not tie
+it to the invoice, which Quasar records on this invoice as an unmatched transfer (`reference_missing` with
+`unmatched`): never say that another invoice has it: `{merchant}` (default: `This transfer arrived without the
+Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it.
+Quasar records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant}
+with the transaction hash. You can still pay the invoice.`)
 
 #### mismatchOtherWallet
 
@@ -1324,11 +1464,10 @@ not pay it. If money left your wallet, contact {merchant}.`)
 
 > **mismatchOtherWalletUnmatched**: `string`
 
-Instead of `mismatchOtherWallet` when Quasar recorded the transfer as an unmatched transfer, which the seller
-returns:
-`{merchant}` (default: `This transfer came from a wallet that did not confirm this invoice, so it does not pay
-it. {merchant} returns it to the wallet that sent it, and you can still pay this invoice from the wallet that
-confirmed it.`)
+Instead of `mismatchOtherWallet` when Quasar recorded the transfer as an unmatched transfer: `{merchant}`
+(default: `This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Quasar
+records it for {merchant} as a transfer that did not pay this invoice; to get it back, contact {merchant} with
+the transaction hash. You can still pay this invoice from the wallet that confirmed it.`)
 
 #### mismatchTakenElsewhere
 
@@ -1350,8 +1489,9 @@ A part past what the invoice takes: `{merchant}`.
 
 Instead of `mismatch` when the transaction is an unmatched transfer at another invoice of the seller, refunded
 only (`tx_already_used` with `unmatched`): it pays neither invoice, so never say that it pays one: `{merchant}`
-(default: `This transaction is tied to another invoice; {merchant} returns it to the wallet that sent it. It does
-not count for this invoice. If it was your payment for this one, contact {merchant} with the transaction hash.`)
+(default: `This transaction is tied to another invoice; Quasar records it for {merchant} as a transfer that did
+not pay that invoice. It does not count for this invoice. To get it back, or if it was your payment for this one,
+contact {merchant} with the transaction hash.`)
 
 #### networkFee
 
@@ -1386,6 +1526,21 @@ Heading of a short balance (default: `Not enough`)
 > **onNetwork**: `string`
 
 Under the amount: `{network}` (default: `on {network}`)
+
+#### outOfGas
+
+> **outOfGas**: `string`
+
+After `failed`: the transaction ran out of gas, as its wallet set too low a gas limit, and the limit to set before
+paying again, in digits: `{gas}` (default: `The transaction ran out of gas: the wallet set its gas limit too low.
+Before you pay again, set the gas limit in the wallet to at least {gas}.`)
+
+#### outOfGasUnknown
+
+> **outOfGasUnknown**: `string`
+
+The same when the page cannot tell the limit the transfer needs (default: `The transaction ran out of gas: the
+wallet set its gas limit too low. Before you pay again, raise the gas limit in the wallet.`)
 
 #### payAgain
 
@@ -1476,14 +1631,15 @@ Button that locks a new price (default: `Refresh price`)
 
 > **restRateEnded**: `string`
 
-The same, past that time: `{merchant}` (default: `This rate was locked earlier, so this payment waits for {merchant} to accept it.`)
+The same, past that time: `{merchant}` (default: `This rate was locked earlier, so this payment is recorded and
+waits for {merchant} to decide what happens to it.`)
 
 #### restRateUntil
 
 > **restRateUntil**: `string`
 
-On a rest in an asset that moves against the invoice currency: `{time}`, `{merchant}` (default: `This rate holds until
-{time}. A payment after that waits for {merchant} to accept it.`)
+On a rest in an asset that moves against the invoice currency: `{time}`, `{merchant}` (default: `This rate applies
+until {time}. A payment after that is recorded and waits for {merchant} to decide what happens to it.`)
 
 #### restTimeLeft
 
@@ -1529,7 +1685,7 @@ In other Solana wallets: `{wallet}` (default: `Choose the network in the setting
 
 > **solanaHintPhantom**: `string`
 
-The steps in Phantom: `{network}` (default: `In Phantom: Settings › Developer Settings › Testnet Mode, then {network}.`)
+The steps in Phantom: `{network}` (default: `In Phantom: Wallet Settings › Developer Settings › Testnet Mode, then turn on {network}.`)
 
 #### solanaHintSolflare
 
@@ -1612,7 +1768,7 @@ Its description: `{amount}` with its symbol, `{invoice}` the invoice number (def
 > **txTitle**: `string`
 
 Title of the payment's transfer in the app's transaction history and toasts once it went through: `{merchant}`
-(default: `Transfer to {merchant} confirmed`). They tell the transfer, the page tells what it did to the invoice: a
+(default: `Transfer to {merchant} sent`). They tell the transfer, the page tells what it did to the invoice: a
 transfer may go through and pay nothing (a wallet that did not confirm the invoice, a payment after its deadline).
 
 #### txTitleFailed
@@ -1697,7 +1853,7 @@ Instead of `youSend` on the quote of the rest of an underpaid invoice (default: 
 
 > **payerProof**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:422](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L422)
+Defined in: [nova-payments/src/i18n/types.ts:463](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L463)
 
 The step that confirms the paying wallet: right after the wallet and the method, before the price, the wallet signs
 Quasar's message (a free signature that moves no money) for an EVM payment it sends itself; one signature per
@@ -1827,7 +1983,7 @@ Above the summary of the message (default: `What you sign`)
 
 > **text**: `string`
 
-The one sentence under it (default: `Confirm this wallet — it is free and moves no money.`)
+The one sentence under it (default: `Confirm this wallet: it is free and moves no money.`)
 
 #### title
 
@@ -1876,6 +2032,9 @@ message to sign, not a payment: no fee, nothing leaves the wallet.`)
 
 > **willSwitch**: `string`
 
+Under the card of an EVM wallet on another network than the method's: it moves to that network before it signs,
+and some wallets ask first: `{current}`, `{network}`
+
 #### wrongNetwork
 
 > **wrongNetwork**: `string`
@@ -1888,7 +2047,7 @@ The wallet is on another network than the method's (`payer_chain_mismatch`): `{w
 
 > **qr**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:506](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L506)
+Defined in: [nova-payments/src/i18n/types.ts:551](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L551)
 
 The QR code step: Solana Pay, or this checkout on a phone.
 
@@ -1909,6 +2068,12 @@ Link back to the method step (default: `Back to methods`)
 > **copyLink**: `string`
 
 Copies the link of the payment page (default: `Copy link`)
+
+#### copyPaymentLink
+
+> **copyPaymentLink**: `string`
+
+Copies the payment link on the mobile hand-off (default: `Copy payment link`)
 
 #### evmCode
 
@@ -1952,17 +2117,41 @@ Why not to pay from an exchange
 
 Text alternative of the hand-off code (default: `QR code that opens this checkout on your phone`)
 
+#### handoffHideQr
+
+> **handoffHideQr**: `string`
+
+Hides the QR code on a phone (default: `Hide QR code`)
+
 #### handoffHint
 
 > **handoffHint**: `string`
 
 Under it
 
+#### handoffMobileHint
+
+> **handoffMobileHint**: `string`
+
+Guidance under the mobile hand-off heading (default: `This browser has no wallet. Copy the payment link and open it in the browser inside your wallet app.`)
+
+#### handoffMobileTitle
+
+> **handoffMobileTitle**: `string`
+
+Heading of the mobile hand-off when opened in a mobile browser without an injected wallet (default: `Open in your wallet app`)
+
 #### handoffNote
 
 > **handoffNote**: `string`
 
 That this page follows the payment
+
+#### handoffShowQr
+
+> **handoffShowQr**: `string`
+
+Reveals the QR code on a phone for scanning from a second device (default: `Paying from another device? Show QR code`)
 
 #### handoffTitle
 
@@ -1975,6 +2164,13 @@ Heading of the phone hand-off (default: `Pay on your phone`)
 > **openInWallet**: `string`
 
 Link that opens the request in a wallet app (default: `Open in wallet app`)
+
+#### phantomScanNote
+
+> **phantomScanNote**: `string`
+
+Under the code of a token on a test network of Solana: `{symbol}`, `{network}` (default: `Phantom's scanner may
+not recognize {symbol} on {network}. To pay with Phantom, open the payment link in the browser inside its app.`)
 
 #### restHint
 
@@ -2018,7 +2214,7 @@ While waiting (default: `Waiting for the payment…`)
 
 > **refund**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:965](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L965)
+Defined in: [nova-payments/src/i18n/types.ts:1102](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L1102)
 
 A refund the merchant sends from a wallet (`RefundButton`).
 
@@ -2039,6 +2235,125 @@ Under the amount; `{amount}` is what is left to refund (default: `Up to {amount}
 > **amountTitle**: `string`
 
 Heading of the amount step (default: `What to refund`)
+
+#### askAddress
+
+> **askAddress**: `string`
+
+Label of the address the merchant names (default: `Refund address`)
+
+#### askAnother
+
+> **askAnother**: `string`
+
+The choice of the list that opens the field for an address (default: `Another address`)
+
+#### askConfirm
+
+> **askConfirm**: `string`
+
+The box that confirms the refund to the address Quasar asks about (default: `Refund to this address`)
+
+#### askContract
+
+> **askContract**: `string`
+
+Why it asks: `sender_is_contract` (default: `This payment came from a contract (a pool, a router or an exchange),
+not from a wallet. A refund sent back to it may be lost: ask the buyer for an address and enter it.`)
+
+#### askedBefore
+
+> **askedBefore**: `string`
+
+A wallet was asked by a tab that is gone, and nobody knows what came of it: under it stand `sendRefund` and `record`.
+
+#### askedBeforeTitle
+
+> **askedBeforeTitle**: `string`
+
+The heading over `askedBefore`.
+
+#### askListedSince
+
+> **askListedSince**: `string`
+
+Under that address; `{day}`, a date such as `Dec 1, 2026` (default: `on your list since {day}`)
+
+#### askMeasure
+
+> **askMeasure**: `string`
+
+Why it asks: `special_measure`; `{institution}`, twice (default: `TUWA attributes this address to {institution},
+which is under a FinCEN special measure. It is the institution's own wallet: a refund sent there may not reach
+the buyer. Ask the buyer for another address, or confirm the refund to this one. The order bars a US financial
+institution from sending funds to {institution} and from receiving funds from it. FinCEN has explained how such
+an institution returns funds it has already received: if you are one, ask your lawyer before you send this
+refund, to this address or to another.`)
+
+#### askMeasureUnnamed
+
+> **askMeasureUnnamed**: `string`
+
+The same when Quasar names no institution (default: `TUWA attributes the refund address to an institution under a
+FinCEN special measure: name another address, or confirm the refund to this one.`)
+
+#### askMore
+
+> **askMore**: `string`
+
+After the list, when more addresses paid than Quasar names; `{count}` (default: `and {count} more`)
+
+#### askOwnList
+
+> **askOwnList**: `string`
+
+Why it asks: `merchant_list`, also beside a special measure (default: `This address is on your list of addresses
+you do not accept money from. Name another address, or confirm the refund to this one.`)
+
+#### askSender
+
+> **askSender**: `string`
+
+Row of the contract that sent the payment (default: `Sent from`)
+
+#### askSent
+
+> **askSent**: `string`
+
+Under an address of the list; `{amount}`, such as `30.00 USDC` (default: `sent {amount}`)
+
+#### askSentByContract
+
+> **askSentByContract**: `string`
+
+Under a contract of the list, which cannot be chosen (default: `a contract: a refund sent back to it may be lost`)
+
+#### askSeveral
+
+> **askSeveral**: `string`
+
+Why it asks: `several_senders` (default: `This payment came from several addresses, and Quasar cannot tell which
+of them is the buyer's. A refund goes to one address only: ask the buyer where to send it.`)
+
+#### askSplit
+
+> **askSplit**: `string`
+
+Under the list of those addresses, where a refund may be of a part (default: `If the buyer wants it back on several
+addresses, send a separate refund to each.`)
+
+#### askTitle
+
+> **askTitle**: `string`
+
+Heading when Quasar asks where the refund goes before it prepares it (default: `Where the refund goes`)
+
+#### askUnknown
+
+> **askUnknown**: `string`
+
+Why it asks, for a reason this version of the package does not know (default: `Quasar needs to know where this
+refund goes: ask the buyer for an address and enter it.`)
 
 #### balance
 
@@ -2075,6 +2390,12 @@ Heading of the confirm step (default: `Confirm the refund`)
 > **connect**: `string`
 
 Button of the wallet step (default: `Connect wallet`)
+
+#### connectHandOverText
+
+> **connectHandOverText**: `string`
+
+Text of the wallet step when this browser already sent a transfer for this refund that Quasar has not recorded yet (default: `A transfer for this refund was already sent from this browser, but Quasar has not recorded its transaction yet. Connect a wallet to send this transaction to Quasar: no second transfer is sent.`)
 
 #### connectText
 
@@ -2160,6 +2481,12 @@ Why it failed: `dropped` (not on the network).
 
 Why it failed: `refund_from_buyer` (the wallet it goes to, or one that paid, sent it).
 
+#### failedMayHaveLandedWarning
+
+> **failedMayHaveLandedWarning**: `string`
+
+Warning shown before retrying a failed refund whose earlier transaction may still have reached the buyer (default: `This refund may have reached the buyer. If the first refund did reach the buyer, a new one refunds them twice. Check your wallet before you confirm.`)
+
 #### failedNotFound
 
 > **failedNotFound**: `string`
@@ -2225,6 +2552,25 @@ Heading when the merchant took the refund back before it was sent (default: `You
 
 Its value; `{amount}` (default: `≈ {amount} · from your wallet`)
 
+#### found
+
+> **found**: `string`
+
+That wallet did send it: Quasar found the transfer on the network, which may be of this refund or of another one of the
+invoice. Under it stand `record`, which records it at once, and `foundOther`.
+
+#### foundOther
+
+> **foundOther**: `string`
+
+The merchant's word that opens `sendRefund` again beside `found`.
+
+#### foundTitle
+
+> **foundTitle**: `string`
+
+The heading over `found`.
+
 #### from
 
 > **from**: `string`
@@ -2235,7 +2581,7 @@ Row: the sending wallet (default: `From`)
 
 > **handOver**: `string`
 
-Button that hands the transaction over again (default: `Hand it over again`)
+Button that sends the transaction to Quasar again (default: `Send to Quasar again`)
 
 #### modeExact
 
@@ -2337,7 +2683,8 @@ The wallet holds too little; `{symbol}`, `{address}`, `{balance}` (default: `Not
 
 > **notHandedOver**: `string`
 
-The wallet sent it, Quasar did not take it (default: `The refund was sent, but Quasar hasn't taken its transaction yet. Hand it over again: nothing is sent twice.`)
+The wallet sent it, and Quasar has not recorded its transaction yet (default: `The refund was sent, but Quasar has not
+recorded its transaction yet. Send the transaction to Quasar again: the refund is not sent twice.`)
 
 #### nothingSent
 
@@ -2357,6 +2704,13 @@ Heading of a refund the wallet did not send (default: `Not sent`)
 
 Heading while the network confirms it (default: `On its way`)
 
+#### otherRequest
+
+> **otherRequest**: `string`
+
+On the refund that is on its way or done: a wallet was asked before to send one for the same invoice, nobody saw it
+answer, and that request may be open still.
+
 #### pending
 
 > **pending**: `string`
@@ -2375,6 +2729,18 @@ Label of the reason (default: `Reason (optional)`)
 
 Button of the other way: record a refund sent elsewhere (default: `Record refund`)
 
+#### recordFailed
+
+> **recordFailed**: `string`
+
+Button on the failed step to record the transaction that paid this failed refund (default: `Record the transaction that paid it`)
+
+#### recordFailedHint
+
+> **recordFailedHint**: `string`
+
+Note under that button on the failed step (default: `Already reached the buyer or replaced in your wallet? Record the transaction on the invoice card.`)
+
 #### recordHint
 
 > **recordHint**: `string`
@@ -2386,6 +2752,12 @@ Note of that button (default: `Sent it another way? Record the refund with its t
 > **refunded**: `string`
 
 Heading once confirmed (default: `Refunded`)
+
+#### refusedAddress
+
+> **refusedAddress**: `string`
+
+Refused: `refund_destination_invalid` (default: `This is not an address of the network of the payment.`)
 
 #### refusedAmount
 
@@ -2411,6 +2783,19 @@ Refused: `exact_refund_needs_whole_invoice` (default: `Part of this payment went
 
 Refused: `refund_may_have_landed` (default: `An earlier transaction of this refund may have gone through. Check it before asking again.`)
 
+#### refusedNetwork
+
+> **refusedNetwork**: `string`
+
+Refused: `chain_unavailable` (default: `The network could not be read. Try again later.`)
+
+#### refusedNoPrice
+
+> **refusedNoPrice**: `string`
+
+Refused: nothing prices the payment method, or the app has no RPC of the network its price is read on, so another
+try changes nothing (`method_not_priced`, `price_no_rpc`). `{exact}` is the choice that needs no price
+
 #### refusedNotRefundable
 
 > **refusedNotRefundable**: `string`
@@ -2433,7 +2818,13 @@ Refused for a reason this package does not name (default: `Quasar refused this r
 
 > **refusedPrice**: `string`
 
-Refused: the price cannot be read (default: `The price cannot be read right now. Try again in a moment.`)
+Refused: the price cannot be read now (default: `The price cannot be read right now. Try again in a moment.`)
+
+#### refusedSanctioned
+
+> **refusedSanctioned**: `string`
+
+Refused: `sender_sanctioned`, a wallet that sent the money is on a sanctions list (default: `A wallet that sent this money is on a sanctions list. While it is on the list, no refund of this money goes through Quasar, to that wallet or to any other. If US sanctions bind you, for example as a US company or a US citizen, the law may require you to block these funds and report them to OFAC, the sanctions office of the US Treasury, within 10 business days. The 10 business days may have started before today. Ask your lawyer what to do with them.`)
 
 #### refusedScreening
 
@@ -2457,7 +2848,7 @@ Refused: `review_refund_must_be_whole` (default: `A payment under review is refu
 
 > **requesting**: `string`
 
-While Quasar prices the refund (default: `Asking Quasar for the refund…`)
+While Quasar prepares the refund (default: `Asking Quasar to prepare the refund…`)
 
 #### send
 
@@ -2470,6 +2861,18 @@ Row: what is sent (default: `Send`)
 > **sendRefund**: `string`
 
 Button that sends the refund (default: `Send refund`)
+
+#### sentRefused
+
+> **sentRefused**: `string`
+
+Under `sentTitle` and the hash of a refund transaction Quasar refused: the money left the wallet all the same.
+
+#### sentTitle
+
+> **sentTitle**: `string`
+
+Title of a refund its wallet sent and Quasar has not recorded yet, in any window that holds its transaction (default: `Refund sent`)
 
 #### slowNote
 
@@ -2487,7 +2890,7 @@ Row: status (default: `Status`)
 
 > **submitting**: `string`
 
-While Quasar takes the transaction (default: `Handing the refund to Quasar…`)
+While the window sends the transaction of the refund to Quasar (default: `Sending the transaction to Quasar…`)
 
 #### switchTitle
 
@@ -2500,6 +2903,12 @@ While the wallet switches network; `{wallet}` (default: `Approve the switch in {
 > **switchTo**: `string`
 
 Button when the wallet is on another network; `{network}` (default: `Switch to {network}`)
+
+#### theNamed
+
+> **theNamed**: `string`
+
+After a recipient the merchant named when Quasar asked where the refund goes (default: `the address you named`)
 
 #### thePayer
 
@@ -2536,6 +2945,13 @@ Row: the transaction (default: `Transaction`)
 > **txDescription**: `string`
 
 Its description; `{amount}` (default: `{amount} to the payer`)
+
+#### txDescriptionNamed
+
+> **txDescriptionNamed**: `string`
+
+Its description for a refund to an address the merchant named; `{amount}` (default: `{amount} to the address you
+named`)
 
 #### txDescriptionSender
 
@@ -2591,7 +3007,7 @@ The wallet sent it on another network; `{wallet}`, `{network}` (default: `{walle
 
 > **status**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:601](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L601)
+Defined in: [nova-payments/src/i18n/types.ts:662](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L662)
 
 The chip over the heading of a status screen: one or two words that name the state of the payment.
 
@@ -2667,7 +3083,7 @@ A part of the invoice arrived (default: `Part paid`)
 
 > **steps**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:27](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L27)
+Defined in: [nova-payments/src/i18n/types.ts:33](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L33)
 
 The stepper in the header.
 
@@ -2713,7 +3129,7 @@ Accessible name of the current step: `{current}`, `{total}`, `{name}` (default: 
 
 > **summary**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:899](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L899)
+Defined in: [nova-payments/src/i18n/types.ts:1038](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L1038)
 
 The order panel: the seller, the deadline, the lines and the total.
 
@@ -2777,7 +3193,7 @@ Above the countdown, which also shows while the payment confirms (default: `Paym
 
 > **poweredBy**: `string`
 
-Under the order (default: `Powered by Quasar`)
+Under the order (default: `Powered by TUWA Quasar`)
 
 #### privacy
 
@@ -2795,8 +3211,8 @@ Quantity and unit price of a line: `{quantity}`, `{price}` (default: `{quantity}
 
 > **refundAfter**: `string`
 
-Instead of it once the rest of an underpaid invoice cannot be paid: the time still runs until the invoice closes,
-and then the seller can refund what arrived (default: `Refund possible after`)
+Instead of it once the rest of an underpaid invoice cannot be paid: the time still runs until the invoice closes
+(default: `Invoice closes`)
 
 #### refundPolicy
 
@@ -2815,12 +3231,6 @@ Company number of the seller (default: `Company number`)
 > **sellerDetails**: `string`
 
 Button that shows the seller details (default: `Seller details`)
-
-#### sellerRole
-
-> **sellerRole**: `string`
-
-Who sells, what Quasar is and is not: under the order, on a phone under each step; `{seller}` is the seller's name
 
 #### showOrder
 
@@ -2888,7 +3298,7 @@ Under the countdown; `{date}` is the deadline (default: `until {date}`)
 
 > **walletPrompt**: `object`
 
-Defined in: [nova-payments/src/i18n/types.ts:385](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L385)
+Defined in: [nova-payments/src/i18n/types.ts:426](https://github.com/TuwaIO/quasar-client/blob/main/packages/nova-payments/src/i18n/types.ts#L426)
 
 The window while the wallet asks the buyer.
 
@@ -2962,7 +3372,7 @@ For a transaction that may still wait in the wallet: `{wallet}`
 
 > **submitting**: `string`
 
-While Quasar takes the payment (default: `Handing the payment to Quasar…`)
+While the page sends the transaction of the payment to Quasar (default: `Sending the transaction to Quasar…`)
 
 #### switchIn
 

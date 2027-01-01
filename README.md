@@ -1,4 +1,4 @@
-# Quasar Client
+# TUWA Quasar Client
 
 <p align="center">
   <img src="https://tuwa.io/brand/quasar_client.png" alt="Quasar Client" width="450" style="border-radius: 12px; margin: 24px auto;" />
@@ -8,6 +8,8 @@
 [![Build Status](https://img.shields.io/github/actions/workflow/status/TuwaIO/quasar-client/release.yml?branch=main)](https://github.com/TuwaIO/quasar-client/actions)
 
 **Quasar Client** is the client side of [Quasar](https://docs.tuwa.io/quasar): the API client for your server, the Nova Payments checkout for React, and the Payments module of the TUWA SDK. A change to the checkout is one commit and one release here.
+
+It works with both ways to run Quasar. The self-hosted [Community Edition](https://github.com/TuwaIO/quasar-community) includes Payments and needs no approval. Quasar Cloud, run by TUWA, opens Payments one country at a time: TUWA takes requests now, approves them only after it opens the country, and does not promise an approval. In some countries it is not available: see the [Terms of Service](https://tuwa.io/terms).
 
 📖 **Short documentation and the live checkout:** [payments.docs.tuwa.io](https://payments.docs.tuwa.io/). The guides and the API reference are in the docs hub, [docs.tuwa.io/quasar](https://docs.tuwa.io/quasar).
 
@@ -35,7 +37,7 @@ quasar-client/
 │       ├── i18n/            # Translations of the Introduction, and the translation check
 │       └── typedoc/         # TypeDoc plugins and the Packages overview page
 ├── packages/
-│   ├── quasar-sdk/          # API client (entry points ., ./checkout, ./react) and the `quasar-sdk` CLI
+│   ├── quasar-sdk/          # API client (entry points ., ./pulsar, ./checkout, ./react) and the `quasar-sdk` CLI
 │   ├── nova-payments/       # Checkout and refunds for React (entry points ., ./i18n, ./evm, ./solana)
 │   └── payments-sdk/        # Payments module of the TUWA SDK (entry points ., ./i18n, ./evm, ./solana, ./checkout)
 ├── scripts/                 # OpenAPI description of the Quasar API, written to the docs hub

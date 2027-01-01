@@ -1,0 +1,61 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Packages/quasar-sdk/server/Interfaces/InvoiceOtherAsset" />
+
+# InvoiceOtherAsset
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:618](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L618)
+
+The asset of coin of another asset or network than the invoice's latest quote asked for
+([InvoiceUnverifiedArrival.otherAsset](?path=/docs/packages-quasar-sdk-server-interfaces-invoiceunverifiedarrival--docs#otherasset)).
+
+## Properties
+
+### assetId
+
+> **assetId**: `string`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:620](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L620)
+
+Its CAIP-19 asset ID.
+
+***
+
+### decimals?
+
+> `optional` **decimals?**: `number`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:628](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L628)
+
+Its decimals, given with its symbol.
+
+***
+
+### quoted?
+
+> `optional` **quoted?**: `object`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:633](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L633)
+
+What the quote asked for when the coin was told: the asset of its payment method and the method's symbol. A later
+quote does not change it. Absent on coin told before Quasar recorded it.
+
+#### assetId
+
+> **assetId**: `string`
+
+#### symbol
+
+> **symbol**: `string`
+
+***
+
+### symbol?
+
+> `optional` **symbol?**: `string`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:626](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L626)
+
+Its symbol, where Quasar knows it: a payment method of the app, a built-in preset or the coin of the network.
+Nothing is read from the network, as a token's contract may name itself anything: without a symbol, the amount is
+in base units of the token at the address of `assetId`.

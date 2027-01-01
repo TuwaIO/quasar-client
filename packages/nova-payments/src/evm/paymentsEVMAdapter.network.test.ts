@@ -1,9 +1,9 @@
 /**
  * @file The network of the wallet before a request bound to one, through the real wagmi: its mock connector keeps the
- * network the wallet is on and switches it, and what it forwards to a node (signatures, transactions, reads) is answered
- * here. Owner test 2026-11-05, finding 6: MetaMask on a phone, through WalletConnect, stayed on another network; wagmi
- * refused the signature before the wallet saw it (`ConnectorChainMismatchError`), and the buyer got an error with
- * nothing in the wallet.
+ * network the wallet is on and switches it, and what it forwards to a node (signatures, transactions, reads) is
+ * answered here. When MetaMask on a phone, through WalletConnect, stayed on another network, wagmi refused the
+ * signature before the wallet saw it (`ConnectorChainMismatchError`), and the buyer got an error with nothing in the
+ * wallet.
  */
 import type { TransferAuthorizationTypedData } from '@tuwaio/quasar-sdk/checkout';
 import { type Config, connect, createConfig, getConnection, http, mock } from '@wagmi/core';
@@ -59,13 +59,30 @@ async function walletOnSepolia(features?: Parameters<typeof mock>[0]['features']
 const typedData = {
   domain: { name: 'USDC', version: '2', chainId: baseSepolia.id, verifyingContract: MERCHANT },
   types: {
+    EIP712Domain: [
+      { name: 'name', type: 'string' },
+      { name: 'version', type: 'string' },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
+    ],
     TransferWithAuthorization: [
       { name: 'from', type: 'address' },
       { name: 'to', type: 'address' },
+      { name: 'value', type: 'uint256' },
+      { name: 'validAfter', type: 'uint256' },
+      { name: 'validBefore', type: 'uint256' },
+      { name: 'nonce', type: 'bytes32' },
     ],
   },
   primaryType: 'TransferWithAuthorization',
-  message: { from: ACCOUNT, to: MERCHANT },
+  message: {
+    from: ACCOUNT,
+    to: MERCHANT,
+    value: '1000000',
+    validAfter: '0',
+    validBefore: '1900000000',
+    nonce: `0x${'11'.repeat(32)}`,
+  },
 } as unknown as TransferAuthorizationTypedData;
 
 beforeEach(() => {

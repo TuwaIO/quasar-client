@@ -1,23 +1,29 @@
 import { cn, QuasarLoader } from '@tuwaio/nova-core';
+import { useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
+import { useOutOfGas } from '../hooks/useOutOfGas';
 import { formatLabel } from '../i18n';
 import { eip681Of } from '../utils/eip681';
 import { baseUnitsToDecimal, formatCountdown, formatTokenAmount, shortAddress } from '../utils/format';
 import { networkName } from '../utils/methods';
-import { addressOfWallet, restRateText } from '../utils/outcome';
+import { isMobileBrowser } from '../utils/mobileWallet';
+import { addressOfWallet, failedPaymentTx, restRateText } from '../utils/outcome';
 import { instructionsChainId } from '../utils/pay';
 import { payeeStatus } from '../utils/payee';
 import { problemText } from '../utils/problemText';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
+import { phantomScanNote } from '../utils/solanaNetwork';
 import { mono, pendingNote, primaryAction } from './classes';
 import { checkoutClassName } from './customization';
-import { ExclamationTriangleIcon } from './icons';
+import { ExclamationTriangleIcon, InformationCircleIcon } from './icons';
 import { PayeeScreen } from './PayeeScreen';
 import { QrCode } from './QrCode';
 import {
   ChainLink,
   CopyButton,
   FailedTransaction,
+  FooterAction,
   PrimaryButton,
   ScreenContent,
   ScreenError,
@@ -25,21 +31,49 @@ import {
   SecondaryButton,
 } from './ScreenParts';
 
-/** The phone hand-off of an EVM method: the QR code of the payment page, where the phone's wallet pays. */
-function HandoffQr({ payUrl }: { payUrl: string }) {
+/** A part of the line under the amount, with its "·" in the space before it. */
+const qrPart =
+  "novapay:relative novapay:pl-4 novapay:whitespace-nowrap novapay:before:absolute novapay:before:left-1 novapay:before:content-['·']";
+
+/**
+ * The phone hand-off of an EVM method: on desktop, the QR code of the payment page; on a mobile browser, copy-link
+ * guidance for opening the page in a wallet app's built-in browser with an optional QR toggle for a second device.
+ *
+ * @internal
+ */
+export function HandoffQr({ payUrl }: { payUrl: string }) {
   const { labels, backToMethods, display } = useCheckoutContext();
+  const mobile = isMobileBrowser();
+  const [showQr, setShowQr] = useState(false);
+  // Enforce http(s) at the hand-off boundary too so direct renders cannot encode payment URIs into the hand-off QR
+  const safeUrl = safeHttpUrl(payUrl);
+  if (!safeUrl) return null;
   return (
     <>
-      <ScreenContent title={labels.qr.handoffTitle} subtitle={labels.qr.handoffHint}>
+      <ScreenContent
+        title={mobile ? labels.qr.handoffMobileTitle : labels.qr.handoffTitle}
+        subtitle={mobile ? labels.qr.handoffMobileHint : labels.qr.handoffHint}
+      >
         <div className="novapay:flex novapay:flex-col novapay:items-center novapay:gap-3 novapay:py-2">
-          <QrCode
-            value={payUrl}
-            label={labels.qr.handoffCode}
-            className={cn('novapay:h-48 novapay:w-48', display === 'page' && 'novapay-page-qr-handoff')}
-          />
-          <CopyButton text={payUrl} label={labels.qr.copyLink} copiedLabel={labels.pay.copied}>
-            {labels.qr.copyLink}
+          {(!mobile || showQr) && (
+            <QrCode
+              value={safeUrl}
+              label={labels.qr.handoffCode}
+              className={cn('novapay:h-48 novapay:w-48', display === 'page' && 'novapay-page-qr-handoff')}
+            />
+          )}
+          <CopyButton
+            text={safeUrl}
+            label={mobile ? labels.qr.copyPaymentLink : labels.qr.copyLink}
+            copiedLabel={labels.pay.copied}
+          >
+            {mobile ? labels.qr.copyPaymentLink : labels.qr.copyLink}
           </CopyButton>
+          {mobile && (
+            <FooterAction onClick={() => setShowQr((open) => !open)}>
+              {showQr ? labels.qr.handoffHideQr : labels.qr.handoffShowQr}
+            </FooterAction>
+          )}
           <p className="novapay:m-0 novapay:max-w-xs novapay:text-center novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">
             {labels.qr.handoffNote}
           </p>
@@ -55,9 +89,13 @@ function HandoffQr({ payUrl }: { payUrl: string }) {
 /**
  * The QR code step. For Solana, a Solana Pay transfer request a phone wallet scans (or opens with "Open in wallet
  * app"), with the exact amount, the recipient, the price lock and a warning against paying from an exchange; the page
- * waits for the payment, which Quasar finds by the reference key. For an EVM quote to an invoice's own address, an
+ * waits for the payment, which Quasar finds by the reference key. For a token on a test network it also says that the
+ * scanner of Phantom may not read the code, with the link to open in the browser of that app. For an EVM quote to an invoice's own address, an
  * EIP-681 request of the same kind, which an exchange may pay too: Quasar finds the payment by the address. For another
- * EVM method, the QR code of the payment page opens this checkout on the phone, before any price.
+ * EVM method, the QR code of the payment page opens this checkout on the phone, before any price. After a transfer
+ * whose transaction ran out of the gas the phone's wallet gave it, the error says what gas limit to set.
+ *
+ * Side effects: the chain adapter's reads of a transaction that reverted (`outOfGas`), once per transaction.
  *
  * @returns The QR code step.
  */
@@ -65,11 +103,15 @@ export function QrScreen() {
   const context = useCheckoutContext();
   const { checkout, state, store, labels, locale, now, payUrl, backToMethods } = context;
   const quote = state.quote;
+  // A transfer by code that reverted may have run out of the gas the phone's wallet gave it: the step then says what
+  // limit to set, or the buyer pays with the same limit again
+  const outOfGas = useOutOfGas(state.error, failedPaymentTx(state.error));
   if (!checkout) return null;
   // A price of an invoice's own address is paid by its EIP-681 request; another EVM method on the phone's checkout
   const ownAddress = quote?.instructions.family === 'eip155' && Boolean(quote.invoiceAddress);
+  const safePayUrl = safeHttpUrl(payUrl);
   if (!quote || (quote.instructions.family !== 'solana' && !ownAddress)) {
-    return payUrl ? <HandoffQr payUrl={payUrl} /> : null;
+    return safePayUrl ? <HandoffQr payUrl={safePayUrl} /> : null;
   }
   // Neither the code nor the address of a price whose payee is not verified shows
   const payee = payeeStatus(state);
@@ -90,9 +132,16 @@ export function QrScreen() {
   // What became of the last transfer, or of a new price: sent by hand without the reference, a transfer is held for the
   // seller to return, and the step went on waiting for the payment with no word of it
   const shownError = state.phase === 'awaitingPayment' ? state.error : undefined;
-  const problem = problemText(labels, { wallet: '', network, merchant: checkout.merchant.name }, null, shownError);
+  const problem = problemText(
+    labels,
+    { wallet: '', network, merchant: checkout.merchant.name },
+    null,
+    shownError,
+    outOfGas,
+  );
   // Another sender's transfer is an unmatched transfer, refunded only, so the hint names the wallet that paid first
   const firstWallet = rest ? checkout.invoice.originWallet : null;
+  const scanNote = solana && !expired ? phantomScanNote(instructions, labels) : null;
   const hint = firstWallet
     ? formatLabel(labels.qr.restHint, { wallet: shortAddress(addressOfWallet(firstWallet)) })
     : solana
@@ -142,23 +191,23 @@ export function QrScreen() {
                 />
               </span>
             </div>
-            {/* Each part in one piece with its "·", wrapping only between them: the address broke over two lines with a
-                "·" at the start of the second (owner test 2026-11-09, finding 2) */}
+            {/* Each part in one piece, wrapping only between them. The "·" stands in the gap before a part, and the clip
+                takes that of the first part of each row: no row begins or ends with one */}
             <div
               data-qr-line
               className={cn(
                 mono,
-                'novapay:flex novapay:flex-wrap novapay:items-center novapay:gap-x-1 novapay:gap-y-0.5 novapay:text-[var(--tuwa-text-secondary)]',
+                'novapay:-ml-4 novapay:flex novapay:flex-wrap novapay:items-center novapay:gap-y-0.5 novapay:text-[var(--tuwa-text-secondary)] novapay:[clip-path:inset(-4px_-4px_-4px_13px)]',
               )}
             >
-              <span data-qr-part className="novapay:whitespace-nowrap">
-                {instructions.symbol} ·
+              <span data-qr-part className={qrPart}>
+                {instructions.symbol}
               </span>
-              <span data-qr-part className="novapay:whitespace-nowrap">
-                {network} ·
+              <span data-qr-part className={qrPart}>
+                {network}
               </span>
-              <span data-qr-part className="novapay:whitespace-nowrap">
-                <ChainLink hash={instructions.to} chainId={instructionsChainId(instructions)} />
+              <span data-qr-part className={qrPart}>
+                <ChainLink hash={instructions.to} chainId={instructionsChainId(instructions)} address />
               </span>
             </div>
             {!expired && (
@@ -181,6 +230,22 @@ export function QrScreen() {
         <FailedTransaction error={shownError} />
         {restRate && (
           <p className="novapay:m-0 novapay:text-xs novapay:text-[var(--tuwa-text-secondary)]">{restRate}</p>
+        )}
+        {scanNote && (
+          <div className="novapay:flex novapay:gap-2 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:px-3 novapay:py-2 novapay:text-xs">
+            <InformationCircleIcon
+              aria-hidden
+              className="novapay:h-4 novapay:w-4 novapay:shrink-0 novapay:text-[var(--tuwa-text-secondary)]"
+            />
+            <span className="novapay:flex novapay:min-w-0 novapay:flex-col novapay:items-start novapay:gap-1">
+              <span>{scanNote}</span>
+              {safePayUrl && (
+                <CopyButton text={safePayUrl} label={labels.qr.copyPaymentLink} copiedLabel={labels.pay.copied}>
+                  {labels.qr.copyPaymentLink}
+                </CopyButton>
+              )}
+            </span>
+          </div>
         )}
         {solana ? (
           <p

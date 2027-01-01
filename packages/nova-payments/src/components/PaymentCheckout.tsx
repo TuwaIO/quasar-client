@@ -14,13 +14,14 @@ import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
 import { useCheckoutEvents } from '../hooks/useCheckoutEvents';
 import { useCheckoutState, useCheckoutStore } from '../hooks/useCheckoutStore';
-import { useConnectedWallet } from '../hooks/useConnectedWallet';
+import { useConnectedWallet, useSatelliteConnectors } from '../hooks/useConnectedWallet';
 import { useConnectionLocale } from '../hooks/useConnectionLocale';
 import { useHandOverTime } from '../hooks/useHandOverTime';
 import { useNovaPayments } from '../hooks/useNovaPayments';
 import { useNow } from '../hooks/useNow';
+import { useOpenedInvoice } from '../hooks/useOpenedInvoice';
 import { usePaidCallback } from '../hooks/useOutcomeEffects';
-import { isPaymentAccepted } from '../hooks/usePayment';
+import { isPaymentAccepted, useWalletRequest } from '../hooks/usePayment';
 import { usePaymentHandOver } from '../hooks/usePaymentHandOver';
 import { usePaymentSent } from '../hooks/usePaymentSent';
 import { usePaymentsLabels } from '../hooks/usePaymentsLabels';
@@ -31,23 +32,28 @@ import {
   checkoutScreen,
   deadlineAnnouncement,
   deadlineState,
+  isMovedMoneyFailure,
   lockedPriceOnWallet,
+  mayStillArrive,
   shownLocale,
   walletOnConfirmStep,
 } from '../utils/checkout';
 import type { SentPayment } from '../utils/handOver';
 import { methodFamily, payerFor, type PaymentFamily } from '../utils/methods';
+import { hasFamilyConnector } from '../utils/mobileWallet';
 import { isSameWallet, needsLeaveConfirm, needsTheClock } from '../utils/outcome';
-import { handOffPayUrl, payeeStatus, verifyInvoiceAddressWith, verifyPayeeWith } from '../utils/payee';
+import { handOffPayUrl, payeeStatus, payUrlOfInvoice, verifyInvoiceAddressWith, verifyPayeeWith } from '../utils/payee';
 import { lockPrice } from '../utils/payerProof';
+import { refusalOfAnyStepText, startsNoPayment } from '../utils/refusals';
 import { BuyerScreen } from './BuyerScreen';
 import { CheckoutContextProvider, type CheckoutContextValue } from './checkoutContext';
 import { CheckoutHeader, MobileSteps } from './CheckoutHeader';
-import { CheckoutSummary, CompactSummary, SellerRole } from './CheckoutSummary';
+import { CheckoutSummary, CompactSummary, SellerPrivacy, SellerRole } from './CheckoutSummary';
 import { checkoutLayout, checkoutWidthClasses, screenHeading, screenTitle } from './classes';
 import { ConfirmScreen } from './ConfirmScreen';
 import { ConfirmWalletScreen } from './ConfirmWalletScreen';
 import { checkoutClassName, type PaymentCheckoutCustomization } from './customization';
+import { EarlierInvoiceNotes } from './EarlierInvoiceNotes';
 import { FailedScreen } from './FailedScreen';
 import { GlideHeight } from './GlideHeight';
 import { ExclamationTriangleIcon } from './icons';
@@ -163,10 +169,16 @@ function LoadingScreen() {
   );
 }
 
-/** The checkout could not be read: a wrong or retired link, or a failure to retry. @internal */
+/**
+ * The checkout could not be read: a wrong or retired link, a shop that starts no payment, too many calls in a minute, or a
+ * failure to retry.
+ *
+ * @internal
+ */
 function ErrorScreen() {
-  const { labels, state, store } = useCheckoutContext();
+  const { checkout, labels, state, store } = useCheckoutContext();
   const notFound = state.error?.code === 'checkout_not_found';
+  const other = refusalOfAnyStepText(state.error, labels, checkout?.merchant.name ?? '') ?? labels.error.generic;
   return (
     <div
       role="alert"
@@ -177,9 +189,9 @@ function ErrorScreen() {
         {labels.error.title}
       </h2>
       <p className="novapay:m-0 novapay:max-w-sm novapay:text-[13px] novapay:text-[var(--tuwa-text-secondary)]">
-        {notFound ? labels.error.notFound : labels.error.generic}
+        {notFound ? labels.error.notFound : other}
       </p>
-      {!notFound && (
+      {!notFound && !startsNoPayment(state.error) && (
         <SecondaryButton onClick={() => void store.getState().load()} className="novapay:w-auto novapay:px-6">
           {labels.common.retry}
         </SecondaryButton>
@@ -314,6 +326,8 @@ export function CheckoutFrame({
             {checkout && <Compact className={checkoutClassName(context, 'compactSummary')} />}
             <MobileSteps withDetails={withDetails} />
           </div>
+          {/* Outside every part a page replaces, and out of what scrolls: a buyer who misses it may pay twice */}
+          <EarlierInvoiceNotes canPay={paying} />
           {/* A container: a screen lays itself out by the width of this area, 320 px in two panes on a 640 px window */}
           <div data-novapay-scroll="" className={cn(layout.area, checkoutClassName(context, 'body'))}>
             {page ? (
@@ -331,9 +345,12 @@ export function CheckoutFrame({
               <ScreenBody />
             )}
           </div>
-          {/* A phone has no order panel, whose footer says it */}
-          <div className="novapay:px-4 novapay:pt-2 novapay:pb-3 novapay:sm:hidden">
+          {/* Who sells, what Quasar is and how the seller uses the data of the buyer, under every step on every width: the
+              frame draws it, outside every part a page replaces and every class it gives, so an order panel of its own or
+              a screen of its own never takes it away */}
+          <div className="novapay:px-4 novapay:pt-2 novapay:pb-3">
             <SellerRole />
+            <SellerPrivacy />
           </div>
         </GlideHeight>
       </div>
@@ -394,8 +411,8 @@ export function PaymentCheckout({
 }: PaymentCheckoutProps) {
   const settings = useNovaPayments();
   // The invoice shown: the token's, or the one that replaced it after the buyer opened it ("Open <number>")
-  const [opened, setOpened] = useState({ from: token, token });
-  const activeToken = opened.from === token ? opened.token : token;
+  const opened = useOpenedInvoice(token);
+  const { token: activeToken, noteSent } = opened;
   // A closed window nobody opened costs nothing: a page can have one per row of a list, and each would hold an event stream
   // and read the invoice on the server. Opened once it stays, so that a payment under way is still followed when closed
   const [everOpened, setEverOpened] = useState(display !== 'modal' || open);
@@ -413,12 +430,14 @@ export function PaymentCheckout({
   );
   const store = useCheckoutStore({
     token: activeToken,
-    baseUrl: baseUrl ?? settings.baseUrl,
+    // Empty as an unset variable of the environment, it does not take the place of the provider's
+    baseUrl: baseUrl || settings.baseUrl,
     api,
     EventSource,
     pollMs,
     enabled: everOpened,
     payee: { verify: verifyPayee, verifyInvoiceAddress, addresses: payoutAddresses },
+    keep: opened.keeps,
   });
   const state = useCheckoutState(store, (value) => value);
   const checkout = state.checkout;
@@ -439,6 +458,7 @@ export function PaymentCheckout({
   // Countdowns compare Quasar's timestamps with this clock, which the machine may have set wrong
   const now = tick - (state.clockSkewMs ?? 0);
   const wallet = useConnectedWallet();
+  const connectors = useSatelliteConnectors();
   const connection = useWalletConnection(onConnectWallet);
   const adapters = settings.adapters;
   const [payWith, setPayWith] = useState<'wallet' | 'qr'>('wallet');
@@ -494,11 +514,11 @@ export function PaymentCheckout({
     labelsReady: labelsShown || !checkout,
   };
   const step = checkoutScreen(state, choices);
-  // A payment the page showed on its way that failed for good: the failed step says what became of it, where the buyer
-  // was watching, until they go on to pay again. The store itself is back at the step that pays by then
+  // A payment the page showed on its way that failed for good (including after an unconfirmed wait when a wallet
+  // cancellation mines on chain): the failed step says what became of it until the buyer goes on to pay again
   const [watched, setWatched] = useState<CheckoutStore | null>(null);
   const [failure, setFailure] = useState<CheckoutError | null>(null);
-  if (step === 'confirm') {
+  if (step === 'confirm' || step === 'unconfirmed') {
     if (watched !== store) setWatched(store);
   } else if (watched === store) {
     setWatched(null);
@@ -513,6 +533,7 @@ export function PaymentCheckout({
   };
   const handedOverAt = useHandOverTime(store);
   const qrShown = useQrShown({ store, screen });
+  const walletRequest = useWalletRequest(store);
   // The transaction the wallet last returned, by invoice store: a payment counts as sent from then on, before the store
   // says anything of it (an invoice the seller cancelled meanwhile keeps its outcome while Quasar records the payment)
   const [walletSent, setWalletSent] = useState<{ store: CheckoutStore; txKey: string } | null>(null);
@@ -539,9 +560,10 @@ export function PaymentCheckout({
   const onPaymentSent = useCallback(
     (payment: SentPayment) => {
       setWalletSent({ store, txKey: payment.txKey });
+      noteSent(store);
       handOver(payment);
     },
-    [store, handOver],
+    [store, noteSent, handOver],
   );
 
   const lockForWallet = useEffectEvent(() => {
@@ -605,14 +627,17 @@ export function PaymentCheckout({
       };
     return onClose;
   }, [display, onOpenChange, onClose]);
-  // Before anything is sent the checkout asks first; once a transaction is on its way it closes at once
-  const close =
-    closeNow &&
-    (() =>
-      needsLeaveConfirm(store.getState().phase, store.getState().error, store.getState().invoiceStatus) &&
-      !isPaymentAccepted(store)
-        ? setAskLeave(true)
-        : closeNow());
+  // Before anything is sent the checkout asks first; once a transaction is on its way it closes at once. So it does for a buyer
+  // who paid the invoice this one replaced: "Nothing is sent yet" and "Stay and pay" would lead to a second payment
+  const asksToLeave = () => {
+    const { phase, error, invoiceStatus } = store.getState();
+    return (
+      needsLeaveConfirm(phase, error, invoiceStatus) &&
+      !isPaymentAccepted(store) &&
+      !opened.earlierInvoices.some(({ paid }) => paid === 'sent')
+    );
+  };
+  const close = closeNow && (() => (asksToLeave() ? setAskLeave(true) : closeNow()));
   const leave = askLeave
     ? {
         onStay: () => setAskLeave(false),
@@ -643,12 +668,15 @@ export function PaymentCheckout({
     qrShown,
     // A sponsored batch the wallet took has no hash yet: an invoice that expires meanwhile must not say that nothing was charged
     paymentSent: paymentSent || isPaymentAccepted(store),
+    walletRequest,
+    earlierInvoices: opened.earlierInvoices,
+    walletBusy: opened.isWalletAsked(wallet),
     close,
     wallet,
     payWith,
     setPayWith,
     // A phone opens the payment page with this checkout's pinned payout addresses
-    payUrl: handOffPayUrl(payUrl, payoutAddresses),
+    payUrl: handOffPayUrl(payUrlOfInvoice(payUrl, token, activeToken), payoutAddresses),
     connectWallet: (method) => {
       const family = methodFamily(method);
       connectingFor.current = method.id;
@@ -657,6 +685,7 @@ export function PaymentCheckout({
       return asked;
     },
     connectFamily: (family) => connection.connect(family),
+    hasWalletConnector: (family) => Boolean(connection.customHandler) || hasFamilyConnector(family, connectors),
     openedPaid: firstRead?.store === store && firstRead.paid,
     adapterFor,
     handoff,
@@ -674,7 +703,15 @@ export function PaymentCheckout({
     setConfirmWallet,
     lockPrice: lockStorePrice,
     onPaymentSent,
-    openInvoice: (next) => setOpened({ from: token, token: next }),
+    openInvoice: (next) =>
+      opened.open(next, {
+        store,
+        number: checkout?.invoice.number ?? checkout?.invoice.id ?? '',
+        sent:
+          mayStillArrive(state, checkout, paymentSent || isPaymentAccepted(store)) || isMovedMoneyFailure(state.error),
+        qrShown,
+        error: state.error,
+      }),
     onContact,
     autoReturnSeconds: autoReturnSeconds ?? (display === 'modal' ? 0 : 5),
     display,
@@ -705,13 +742,7 @@ export function PaymentCheckout({
           // Escape and a click outside ask first too, while nothing is sent
           // Escape on the question to leave answers "Stay"
           if (!next && askLeave) return setAskLeave(false);
-          if (
-            !next &&
-            needsLeaveConfirm(store.getState().phase, store.getState().error, store.getState().invoiceStatus) &&
-            !isPaymentAccepted(store)
-          ) {
-            return setAskLeave(true);
-          }
+          if (!next && asksToLeave()) return setAskLeave(true);
           onOpenChange?.(next);
           if (!next) onClose?.();
         }}

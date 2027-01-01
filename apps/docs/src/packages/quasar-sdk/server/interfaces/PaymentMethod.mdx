@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # PaymentMethod
 
-Defined in: [modules/payments/types.ts:883](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L883)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1365](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1365)
 
 An active payment method of the app.
 
@@ -14,7 +14,7 @@ An active payment method of the app.
 
 > **assetId**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:895](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L895)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1377](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1377)
 
 CAIP-19 asset.
 
@@ -24,7 +24,7 @@ CAIP-19 asset.
 
 > **chainId**: `string`
 
-Defined in: [modules/payments/types.ts:893](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L893)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1375](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1375)
 
 CAIP-2 chain.
 
@@ -34,7 +34,7 @@ CAIP-2 chain.
 
 > **decimals**: `number`
 
-Defined in: [modules/payments/types.ts:897](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L897)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1379](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1379)
 
 Decimals of the token.
 
@@ -44,7 +44,7 @@ Decimals of the token.
 
 > **discount**: `string` \| `number` \| `null`
 
-Defined in: [modules/payments/types.ts:907](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L907)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1389](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1389)
 
 Discount in percent.
 
@@ -54,7 +54,7 @@ Discount in percent.
 
 > **featured**: `boolean`
 
-Defined in: [modules/payments/types.ts:911](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L911)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1393](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1393)
 
 Marked "Popular" in the checkout.
 
@@ -64,7 +64,7 @@ Marked "Popular" in the checkout.
 
 > **gasless**: `string` \| `null`
 
-Defined in: [modules/payments/types.ts:909](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L909)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1391](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1391)
 
 `off` or `auto`.
 
@@ -74,7 +74,7 @@ Defined in: [modules/payments/types.ts:909](https://github.com/TuwaIO/quasar-cli
 
 > **id**: `string`
 
-Defined in: [modules/payments/types.ts:885](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L885)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1367](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1367)
 
 Method ID.
 
@@ -84,7 +84,7 @@ Method ID.
 
 > **markup**: `string` \| `number` \| `null`
 
-Defined in: [modules/payments/types.ts:905](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L905)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1387](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1387)
 
 Markup in percent.
 
@@ -94,7 +94,7 @@ Markup in percent.
 
 > **maxAmount**: `string` \| `number` \| `null`
 
-Defined in: [modules/payments/types.ts:903](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L903)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1385](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1385)
 
 Largest invoice total it takes.
 
@@ -104,7 +104,7 @@ Largest invoice total it takes.
 
 > **minAmount**: `string` \| `number` \| `null`
 
-Defined in: [modules/payments/types.ts:901](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L901)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1383](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1383)
 
 Smallest invoice total it takes.
 
@@ -114,9 +114,21 @@ Smallest invoice total it takes.
 
 > **name**: `string`
 
-Defined in: [modules/payments/types.ts:889](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L889)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1371](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1371)
 
 Its name.
+
+***
+
+### notOffered?
+
+> `optional` **notOffered?**: [`PaymentMethodRefusal`](?path=/docs/packages-quasar-sdk-server-interfaces-paymentmethodrefusal--docs) \| `null`
+
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1399](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1399)
+
+Why the checkout does not offer the method to a new invoice, whatever its total: a price in it is refused now, for
+every invoice or for those in EUR alone (`currency`). `null` while it offers it. A checkout of your own leaves the
+method out of the same invoices. Absent from an engine that does not send it yet.
 
 ***
 
@@ -124,7 +136,7 @@ Its name.
 
 > **object**: `"payment_method"`
 
-Defined in: [modules/payments/types.ts:887](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L887)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1369](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1369)
 
 Always `payment_method`.
 
@@ -134,7 +146,7 @@ Always `payment_method`.
 
 > **recipient**: `string`
 
-Defined in: [modules/payments/types.ts:899](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L899)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1381](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1381)
 
 The wallet that receives payments.
 
@@ -144,6 +156,6 @@ The wallet that receives payments.
 
 > **symbol**: `string`
 
-Defined in: [modules/payments/types.ts:891](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L891)
+Defined in: [quasar-sdk/src/modules/payments/types.ts:1373](https://github.com/TuwaIO/quasar-client/blob/main/packages/quasar-sdk/src/modules/payments/types.ts#L1373)
 
 Token symbol.

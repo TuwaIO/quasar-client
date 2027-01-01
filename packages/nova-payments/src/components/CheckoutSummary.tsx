@@ -3,9 +3,17 @@ import type { CheckoutView } from '@tuwaio/quasar-sdk/checkout';
 import { type ReactNode, useId, useState } from 'react';
 
 import { useCheckoutContext } from '../hooks/useCheckoutContext';
-import { formatCountLabel, formatLabel, type NovaPaymentsLabels } from '../i18n';
+import {
+  formatCountLabel,
+  formatLabel,
+  formatLabelParts,
+  type NovaPaymentsLabels,
+  sellerPrivacyText,
+  sellerRoleText,
+} from '../i18n';
 import { deadlineState } from '../utils/checkout';
 import { formatCountdown, formatFiat, minorToDecimal } from '../utils/format';
+import { safeHttpUrl } from '../utils/safeHttpUrl';
 import { invoiceTotals } from '../utils/totals';
 import { chip, chipTone, focusRing, heroAmountClass, label, mono } from './classes';
 import { checkoutClassName } from './customization';
@@ -22,11 +30,12 @@ const hostOf = (url: string) => {
 
 /** The merchant's logo (or the first letter of its name), name and website, and the test badge. @internal */
 export function MerchantBadge({ compact = false }: { compact?: boolean }) {
-  const { checkout, state, labels, display } = useCheckoutContext();
+  const { checkout, state, labels, locale, display } = useCheckoutContext();
   // A logo that does not load falls back to the letter, as with no logo at all
   const [logoFailed, setLogoFailed] = useState(false);
   if (!checkout) return null;
   const { merchant, invoice } = checkout;
+  const website = safeHttpUrl(merchant.website);
   const size = compact ? 'novapay:h-8 novapay:w-8' : 'novapay:h-9 novapay:w-9';
   return (
     <div className="novapay:flex novapay:min-w-0 novapay:items-center novapay:gap-2.5">
@@ -65,9 +74,9 @@ export function MerchantBadge({ compact = false }: { compact?: boolean }) {
                 {invoice.number}
               </span>
             )
-          : merchant.website && (
+          : website && (
               <a
-                href={merchant.website}
+                href={website}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
@@ -75,14 +84,16 @@ export function MerchantBadge({ compact = false }: { compact?: boolean }) {
                   focusRing,
                 )}
               >
-                {hostOf(merchant.website)}
+                {hostOf(website)}
               </a>
             )}
       </div>
       {invoice.environment === 'test' && (
         <span title={labels.summary.testHint} className={cn(chip, chipTone.pending, 'novapay:ml-auto')}>
           {labels.summary.test}
-          <span className="novapay:sr-only">: {labels.summary.testHint}</span>
+          <span className="novapay:sr-only">
+            {locale.startsWith('zh') ? `：${labels.summary.testHint}` : `: ${labels.summary.testHint}`}
+          </span>
         </span>
       )}
     </div>
@@ -98,18 +109,19 @@ function hasSellerDetails({ merchant: { seller, supportEmail, links } }: Checkou
     seller?.registrationNumber ||
     seller?.taxId ||
     supportEmail ||
-    links.terms ||
-    links.refundPolicy ||
-    links.privacy,
+    safeHttpUrl(links.terms) ||
+    safeHttpUrl(links.refundPolicy) ||
+    safeHttpUrl(links.privacy),
   );
 }
 
 /**
  * Who sells, and what Quasar is and is not: never behind a click, so that nobody takes Quasar for the guarantor of the
- * purchase or for the one who holds the money. @internal
+ * purchase or for the one who holds the money. Its text is the package's (`SELLER_ROLE`), in the language of the
+ * checkout, and no label: a page that embeds the checkout cannot take it away or change it. @internal
  */
 export function SellerRole({ className }: { className?: string }) {
-  const { checkout, labels } = useCheckoutContext();
+  const { checkout, locale } = useCheckoutContext();
   if (!checkout) return null;
   const { merchant } = checkout;
   return (
@@ -119,7 +131,43 @@ export function SellerRole({ className }: { className?: string }) {
         className,
       )}
     >
-      {formatLabel(labels.summary.sellerRole, { seller: merchant.seller?.legalName || merchant.name })}
+      {sellerRoleText(locale, merchant.seller?.legalName || merchant.name)}
+    </p>
+  );
+}
+
+/**
+ * Where the buyer reads how the seller uses their data: under who sells, before a wallet is connected or a detail typed.
+ * As there, its text is the package's (`SELLER_PRIVACY`) and no label. Nothing where the seller linked no notice: a test
+ * invoice, or one issued before its seller did. @internal
+ */
+export function SellerPrivacy({ className }: { className?: string }) {
+  const { checkout, locale } = useCheckoutContext();
+  const notice = checkout && safeHttpUrl(checkout.merchant.links.privacy);
+  if (!notice) return null;
+  const { merchant } = checkout;
+  const { text, link } = sellerPrivacyText(locale);
+  return (
+    <p
+      className={cn(
+        'novapay:m-0 novapay:mt-1 novapay:text-[11px] novapay:leading-snug novapay:text-[var(--tuwa-text-secondary)]',
+        className,
+      )}
+    >
+      {formatLabelParts(text, {
+        seller: merchant.seller?.legalName || merchant.name,
+        privacy: (
+          <a
+            key="privacy"
+            href={notice}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn('novapay:text-[var(--tuwa-text-accent)] novapay:underline', focusRing)}
+          >
+            {link}
+          </a>
+        ),
+      })}
     </p>
   );
 }
@@ -129,11 +177,13 @@ export function SellerDetailsContent({ checkout, labels }: { checkout: CheckoutV
   if (!hasSellerDetails(checkout)) return null;
   const { merchant } = checkout;
   const seller = merchant.seller;
-  const links = [
-    [labels.summary.terms, merchant.links.terms],
-    [labels.summary.refundPolicy, merchant.links.refundPolicy],
-    [labels.summary.privacy, merchant.links.privacy],
-  ].filter((link): link is [string, string] => Boolean(link[1]));
+  const links = (
+    [
+      [labels.summary.terms, safeHttpUrl(merchant.links.terms)],
+      [labels.summary.refundPolicy, safeHttpUrl(merchant.links.refundPolicy)],
+      [labels.summary.privacy, safeHttpUrl(merchant.links.privacy)],
+    ] as const
+  ).filter((link): link is [string, string] => link[1] !== null);
   return (
     <div className="tuwa-scanlines novapay:flex novapay:flex-col novapay:gap-1 novapay:rounded-[var(--tuwa-rounded-corners)] novapay:border novapay:border-[var(--tuwa-border-primary)] novapay:bg-[var(--tuwa-bg-primary)] novapay:px-3 novapay:py-2.5 novapay:text-[11px] novapay:leading-snug novapay:text-[var(--tuwa-text-secondary)]">
       {seller?.legalName && (
@@ -142,7 +192,9 @@ export function SellerDetailsContent({ checkout, labels }: { checkout: CheckoutV
         </span>
       )}
       {(seller?.address || seller?.country) && (
-        <span>{[seller.address, seller.country].filter(Boolean).join(', ')}</span>
+        <span className="novapay:whitespace-pre-line">
+          {[seller.address, seller.country].filter(Boolean).join(', ')}
+        </span>
       )}
       {seller?.registrationNumber && (
         <span>
@@ -301,17 +353,16 @@ export function OrderTotal() {
 }
 
 /**
- * "Powered by Quasar", who sells and the seller's support email, at the same place on every step (WCAG 3.2.6). @internal
+ * "Powered by TUWA Quasar", who sells and the seller's support email, at the same place on every step (WCAG 3.2.6). @internal
  */
 export function SummaryFooter() {
-  const { checkout, labels } = useCheckoutContext();
+  const { checkout, labels, locale } = useCheckoutContext();
   return (
     <div className="novapay:flex novapay:flex-col novapay:gap-1 novapay:text-[11px] novapay:text-[var(--tuwa-text-secondary)]">
       <span>{labels.summary.poweredBy}</span>
-      <SellerRole />
       {checkout?.merchant.supportEmail && (
         <span>
-          {labels.summary.help}:{' '}
+          {locale.startsWith('zh') ? `${labels.summary.help}：` : `${labels.summary.help}: `}
           <a
             href={`mailto:${checkout.merchant.supportEmail}`}
             className={cn('novapay:text-[var(--tuwa-text-accent)] novapay:underline', focusRing)}
@@ -406,7 +457,7 @@ function PageOrderLine({ line }: { line: CheckoutView['invoice']['lineItems'][nu
   const amount = formatFiat(minorToDecimal(line.netMinor), locale);
   const unit = formatFiat(line.unitPrice, locale);
   return (
-    <li className={cn(pageRow, 'novapay:text-[13px]')}>
+    <li className={cn(pageRow, 'novapay:items-baseline novapay:text-[13px]')}>
       <span className="novapay:flex novapay:min-w-0 novapay:flex-col">
         <span className="novapay:break-words">{line.name}</span>
         {line.description && (

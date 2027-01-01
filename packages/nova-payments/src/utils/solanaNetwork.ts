@@ -20,6 +20,12 @@ export interface SolanaNetworkHint {
   hint?: string;
 }
 
+/** The cluster of a Solana payment that is made with test coins; `undefined` on mainnet and on another chain family. */
+const testClusterOf = (chainId: string) => {
+  const cluster = chainId.startsWith('solana:') ? getSolanaCluster(chainId) : undefined;
+  return cluster === 'mainnet' ? undefined : cluster;
+};
+
 const capitalized = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 /**
@@ -36,8 +42,8 @@ export function solanaNetworkHint(
   wallet: CheckoutWallet | null,
   labels: NovaPaymentsLabels,
 ): SolanaNetworkHint | null {
-  const cluster = chainId.startsWith('solana:') ? getSolanaCluster(chainId) : undefined;
-  if (!cluster || cluster === 'mainnet') return null;
+  const cluster = testClusterOf(chainId);
+  if (!cluster) return null;
   const values = { network: networkName(chainId), cluster: capitalized(cluster), wallet: wallet?.name ?? '' };
   const hintLabel =
     wallet?.family !== 'solana'
@@ -52,6 +58,23 @@ export function solanaNetworkHint(
     text: formatLabel(labels.pay.solanaNetworkText, values),
     ...(hintLabel ? { hint: formatLabel(hintLabel, values) } : {}),
   };
+}
+
+/**
+ * What the Solana Pay code of a token on a test network says to a buyer with Phantom. In its Testnet Mode the scanner of
+ * Phantom shows the amount without the token and looks for SOL: a wallet that holds the token reads as one without the
+ * money. It reads a code for SOL there.
+ *
+ * @param instructions - What the code asks for: its CAIP-2 chain, its token (`native` for SOL) and the symbol of that.
+ * @param labels - The labels of the checkout.
+ * @returns The note, or `null` for SOL, for mainnet and for other chain families.
+ */
+export function phantomScanNote(
+  { chainId, token, symbol }: { chainId: string; token: string; symbol: string },
+  labels: NovaPaymentsLabels,
+): string | null {
+  if (token === 'native' || !testClusterOf(chainId)) return null;
+  return formatLabel(labels.qr.phantomScanNote, { symbol, network: networkName(chainId) });
 }
 
 /**

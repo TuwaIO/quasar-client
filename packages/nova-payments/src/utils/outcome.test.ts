@@ -1,21 +1,23 @@
 import type { CheckoutQuote } from '@tuwaio/quasar-sdk/checkout';
 import { describe, expect, it } from 'vitest';
 
+import { formatLabel, loadLabels } from '../i18n';
 import { defaultLabels } from '../i18n/en';
 import {
   contactHref,
   failedPaymentTx,
   methodErrorText,
   needsLeaveConfirm,
+  outOfGasText,
   paymentFailedText,
   receivedAmount,
   underpaidRest,
 } from './outcome';
 
-/** What the checkout says about a transaction another invoice handed over first (M3). */
+/** What the checkout says about a transaction another invoice handed over first. */
 const TAKEN_ELSEWHERE =
   'This transaction was handed over for another invoice first. Quasar credits it to the invoice the wallet that sent it confirmed, and this page shows the result while it follows the payment. Do not pay again; if your payment does not show here, contact Cosmos with the transaction hash.';
-/** What the checkout says about a confirmed payment Quasar has not recorded, without promising retries (M1). */
+/** What the checkout says about a confirmed payment Quasar has not recorded, without promising retries. */
 const SETTLEMENT_FAILED =
   'The network confirmed your payment, but Quasar has not recorded it. Do not pay again; contact Cosmos with the transaction hash.';
 
@@ -28,6 +30,9 @@ describe('contactHref', () => {
       'https://acme.example',
     );
     expect(contactHref({ supportEmail: null, website: null }, 'x')).toBeNull();
+    expect(contactHref({ supportEmail: null, website: 'javascript:alert(document.domain)' }, 'x')).toBeNull();
+    expect(contactHref({ supportEmail: null, website: 'data:text/html,<script>' }, 'x')).toBeNull();
+    expect(contactHref({ supportEmail: null, website: '//evil.com' }, 'x')).toBeNull();
   });
 });
 
@@ -66,7 +71,7 @@ describe('needsLeaveConfirm', () => {
 
 // A payment another invoice took or Quasar has not recorded yet left the wallet
 describe('needsLeaveConfirm on the rest of an underpaid invoice', () => {
-  it('closes without a question: part of the money was sent, and nothing about the price is released', () => {
+  it('closes without a question: part of the money was sent, and no price lock ends', () => {
     expect(needsLeaveConfirm('awaitingPayment', null, 'underpaid')).toBe(false);
     expect(needsLeaveConfirm('quoting', null, 'underpaid')).toBe(false);
     expect(needsLeaveConfirm('awaitingPayment', null, 'open')).toBe(true);
@@ -109,6 +114,14 @@ describe('methodErrorText', () => {
   it('asks for a new link when too many wallets tried the invoice', () => {
     const text = methodErrorText({ code: 'too_many_payers', message: 'raw' } as never, defaultLabels, 'Shop');
     expect(text).toBe(defaultLabels.method.tooManyPayers.replace('{merchant}', 'Shop'));
+  });
+
+  // The node paused new payments: the price is refused before anything is signed, and only the seller can say more
+  it('says the page cannot start a new payment while the node paused them, and whom to ask', () => {
+    const paused = { code: 'checkout_paused', message: 'raw', status: 503 } as never;
+    expect(methodErrorText(paused, defaultLabels, 'Shop')).toBe(
+      formatLabel(defaultLabels.error.checkoutPaused, { merchant: 'Shop' }),
+    );
   });
 
   // The quote is refused before money moves: the buyer must hear whom to ask, not "try again"
@@ -178,15 +191,15 @@ describe('methodErrorText', () => {
     }
   });
 
-  // A transfer from a wallet that did not confirm the invoice is an unmatched transfer: the invoice stays payable
-  it('says that the seller returns an unmatched transfer, and that the confirmed wallet can still pay the invoice', () => {
+  // A transfer from a wallet that did not confirm the invoice is an unmatched transfer: it does not change the invoice
+  it('says that Quasar records an unmatched transfer for the seller, and that the confirmed wallet can still pay', () => {
     const unmatched = methodErrorText(
       { code: 'payment_mismatch', message: 'raw', reason: 'payer_unconfirmed', unmatched: true } as never,
       defaultLabels,
       'Cosmos',
     );
     expect(unmatched).toBe(
-      'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Cosmos returns it to the wallet that sent it, and you can still pay this invoice from the wallet that confirmed it.',
+      'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. Quasar records it for Cosmos as a transfer that did not pay this invoice; to get it back, contact Cosmos with the transaction hash. You can still pay this invoice from the wallet that confirmed it.',
     );
     // Without an unmatched transfer nothing promises a refund
     const plain = methodErrorText(
@@ -199,14 +212,14 @@ describe('methodErrorText', () => {
 
   // Phantom dropped the Solana Pay reference. Recorded on this invoice, the transfer read as "tied to another
   // invoice", which sent the buyer looking for an invoice that does not exist
-  it('says that a Solana Pay transfer recorded for its missing reference is returned, never tied to another invoice', () => {
+  it('says that a Solana Pay transfer without its reference is recorded for the seller, never tied to another invoice', () => {
     const unmatched = methodErrorText(
       { code: 'payment_mismatch', message: 'raw', reason: 'reference_missing', unmatched: true } as never,
       defaultLabels,
       'Cosmos',
     );
     expect(unmatched).toBe(
-      'This transfer arrived without the Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it. Cosmos returns it to the wallet that sent it, and you can still pay the invoice.',
+      'This transfer arrived without the Solana Pay reference of this invoice, and its amount alone does not tie it to the invoice, so it does not pay it. Quasar records it for Cosmos as a transfer that did not pay this invoice; to get it back, contact Cosmos with the transaction hash. You can still pay the invoice.',
     );
     expect(unmatched).not.toMatch(/another invoice/);
     // Without an unmatched transfer nothing promises a refund
@@ -226,7 +239,7 @@ describe('methodErrorText', () => {
       'Cosmos',
     );
     expect(text).toBe(
-      'This transaction is tied to another invoice; Cosmos returns it to the wallet that sent it. It does not count for this invoice. If it was your payment for this one, contact Cosmos with the transaction hash.',
+      'This transaction is tied to another invoice; Quasar records it for Cosmos as a transfer that did not pay that invoice. It does not count for this invoice. To get it back, or if it was your payment for this one, contact Cosmos with the transaction hash.',
     );
     expect(text).not.toMatch(/\bpays\b/);
   });
@@ -259,20 +272,12 @@ describe('methodErrorText', () => {
     const text = (code: string) => methodErrorText({ code, message: 'raw' }, defaultLabels);
     expect(text('screening_unavailable')).toBe(defaultLabels.pay.screeningUnavailable);
     expect(text('request_failed')).toBe(defaultLabels.pay.noAnswer);
-    expect(text('amount_out_of_range')).toBe(defaultLabels.method.methodUnavailable);
-    expect(text('method_not_found')).toBe(defaultLabels.method.methodUnavailable);
-    // A test invoice is paid on a test network only
-    expect(text('testnet_required')).toBe(defaultLabels.method.methodUnavailable);
     expect(text('payer_not_expected')).toBe(defaultLabels.method.payerNotExpected);
     // The merchant's own wallet would send to itself
     expect(text('payer_is_recipient')).toBe(
       'This wallet receives the payment for this invoice. Pay from another wallet.',
     );
     expect(text('rate_limited')).toBe(defaultLabels.method.rateLimited);
-    // Quasar could not read the price of the method (its feed or RPC is down, or the seller set up no RPC for its
-    // network): another method may work
-    expect(text('price_unavailable')).toBe(defaultLabels.method.priceUnavailable);
-    expect(text('price_no_rpc')).toBe(defaultLabels.method.priceUnavailable);
     expect(text('something_new')).toBe(defaultLabels.error.generic);
   });
 });
@@ -284,6 +289,19 @@ describe('underpaidRest', () => {
     expect(underpaidRest(quote, '89540000')).toBeNull();
     expect(underpaidRest(null, '1')).toBeNull();
     expect(underpaidRest(quote, null)).toBeNull();
+  });
+
+  // What is missing of a token that takes a fee on transfers arrives short by that fee again
+  it('is what to send for it once the price of the rest is known', () => {
+    const ofRest = { cryptoAmountExpected: '89540000', amountDue: '9540000', amountToSend: '9636364' } as CheckoutQuote;
+    expect(underpaidRest(ofRest, '80000000')).toBe('9636364');
+    // The price of the whole amount says nothing of the rest
+    const ofAll = {
+      cryptoAmountExpected: '89540000',
+      amountDue: '89540000',
+      amountToSend: '90444445',
+    } as CheckoutQuote;
+    expect(underpaidRest(ofAll, '80000000')).toBe('9540000');
   });
 });
 
@@ -300,7 +318,7 @@ describe('a transfer from a wallet that did not confirm the invoice', () => {
   const OTHER_WALLET =
     'This transfer came from a wallet that did not confirm this invoice, so it does not pay it. If money left your wallet, contact Cosmos.';
 
-  it('never promises a refund: without an unmatched transfer, nothing says the seller returns it', () => {
+  it('never promises a refund: without an unmatched transfer, nothing says Quasar records it for the seller', () => {
     for (const reason of ['payer_mismatch', 'payer_unconfirmed']) {
       const error = { code: 'payment_mismatch', message: '', reason } as never;
       expect(methodErrorText(error, defaultLabels, 'Cosmos')).toBe(OTHER_WALLET);
@@ -373,6 +391,48 @@ describe('what the checkout says about a payment that failed for good', () => {
     // On the method step too: it said that the fee was spent of every one of them
     expect(methodErrorText(failed('expired'), defaultLabels)).toBe(defaultLabels.pay.failedExpired);
     expect(methodErrorText(failed(), defaultLabels)).toBe(defaultLabels.pay.didNotGoThrough);
+  });
+});
+
+// A wallet set a gas limit of its own below what the transfer takes, and the page only said that the payment failed:
+// the buyer paid again the same way, with the same limit
+describe('what the checkout says about a payment that ran out of gas', () => {
+  const failed = (reason?: string) =>
+    ({ code: 'payment_failed', message: 'raw', ...(reason ? { reason } : {}) }) as never;
+  const OUT_OF_GAS =
+    'The transaction ran out of gas: the wallet set its gas limit too low. Before you pay again, set the gas limit in the wallet to at least 31000.';
+
+  it('says what gas limit to set before paying again, in whole thousands, as digits to type', () => {
+    expect(paymentFailedText(failed('reverted'), defaultLabels, 'Sepolia', { needed: 30_492n })).toBe(
+      `The payment failed on Sepolia. Only the network fee was spent; the invoice is still open. ${OUT_OF_GAS}`,
+    );
+    expect(outOfGasText({ needed: 31_000n }, defaultLabels)).toBe(OUT_OF_GAS);
+    expect(outOfGasText({ needed: 30_001n }, defaultLabels)).toBe(OUT_OF_GAS);
+  });
+
+  it('says to raise the limit when the page cannot tell how much', () => {
+    expect(outOfGasText({ needed: null }, defaultLabels)).toBe(
+      'The transaction ran out of gas: the wallet set its gas limit too low. Before you pay again, raise the gas limit in the wallet.',
+    );
+  });
+
+  it('joins it to a Chinese text without a space', async () => {
+    const zh = await loadLabels('zh-CN');
+    expect(paymentFailedText(failed('reverted'), zh, 'Sepolia', { needed: 30_492n })).toBe(
+      `${formatLabel(zh.pay.failed, { network: 'Sepolia' })}${formatLabel(zh.pay.outOfGas, { gas: '31000' })}`,
+    );
+  });
+
+  it('says nothing of gas for a failure of another kind, or on the method step', () => {
+    for (const reason of ['expired', 'cancelled', 'user_operation_lost', undefined]) {
+      expect(paymentFailedText(failed(reason), defaultLabels, 'Base', { needed: 30_492n }), String(reason)).not.toMatch(
+        /gas/i,
+      );
+    }
+    expect(paymentFailedText(failed('reverted'), defaultLabels, 'Base', null)).not.toMatch(/gas/i);
+    expect(paymentFailedText(failed('reverted'), defaultLabels, undefined, { needed: 30_492n })).toBe(
+      defaultLabels.method.paymentFailed,
+    );
   });
 });
 

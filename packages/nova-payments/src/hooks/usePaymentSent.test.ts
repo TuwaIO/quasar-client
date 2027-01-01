@@ -71,7 +71,7 @@ describe('usePaymentSent', () => {
   });
 
   // The wallet sent the transaction, but the store says nothing of it yet (an invoice the seller cancelled meanwhile
-  // keeps its outcome while Quasar takes the payment): it may arrive, so never "nothing was charged"
+  // keeps its outcome while Quasar records the payment): it may arrive, so never "nothing was charged"
   it('counts a payment once the wallet returned its hash, before the store says anything', () => {
     expect(sentOn(first, stateOf('cancelled', { paymentOnTheWay: false }))).toBe(false);
     expect(sentOn(first, stateOf('cancelled', { paymentOnTheWay: false }), '0xsent')).toBe(true);
